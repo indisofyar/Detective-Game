@@ -35,13 +35,13 @@ export class Game {
   private toastEl = h('div', { class: 'toasts', 'aria-live': 'polite' });
   readonly overlayEl = h('div', { class: 'overlays' });
   private fxEl = h('div', { class: 'fx' });
-  private grainCanvas: HTMLCanvasElement;
 
   private room: Room3D;
 
   busy = false;
   cameraMode = false;
   notebookUnseen = false;
+  private talkOpen = false;
   onLine: ((line: Line) => void) | null = null;
 
   readonly notebook: Notebook;
@@ -62,9 +62,6 @@ export class Game {
     this.stage = stage;
     this.room = new Room3D();
     this.viewport.append(this.room.domElement, this.exitLayer);
-
-    this.grainCanvas = this.createGrainOverlay();
-    this.fxEl.append(this.grainCanvas);
 
     stage.append(this.viewport, this.hudEl, this.promptEl, this.overlayEl, this.sayEl, this.toastEl, this.fxEl);
     if (debug) stage.classList.add('debug');
@@ -102,39 +99,6 @@ export class Game {
     await this.enterScene();
   }
 
-  private createGrainOverlay(): HTMLCanvasElement {
-    const c = document.createElement('canvas');
-    c.width = 320;
-    c.height = 180;
-    c.className = 'grain-canvas';
-    const ctx = c.getContext('2d');
-    if (!ctx) return c;
-
-    // Pre-bake 3 lightweight paper-crayon grain frames and step at 5 fps
-    const frames = [0, 1, 2].map(() => {
-      const img = ctx.createImageData(c.width, c.height);
-      const d = img.data;
-      for (let i = 0; i < d.length; i += 4) {
-        const base = 228 + Math.floor(Math.random() * 27);
-        const fleck = Math.random() < 0.045 ? -48 : 0;
-        d[i] = Math.max(0, base + fleck);
-        d[i + 1] = Math.max(0, base - 3 + fleck);
-        d[i + 2] = Math.max(0, base - 10 + fleck);
-        d[i + 3] = 255;
-      }
-      return img;
-    });
-    ctx.putImageData(frames[0], 0, 0);
-
-    let idx = 0;
-    window.setInterval(() => {
-      if (reducedMotion()) return;
-      idx = (idx + 1) % frames.length;
-      ctx.putImageData(frames[idx], 0, 0);
-    }, 200);
-    return c;
-  }
-
   // ------------------------------------------------------------------ actions
 
   async run(actions: Action[]): Promise<void> {
@@ -144,7 +108,9 @@ export class Game {
       else if ('flag' in a) setFlag(this.state, a.flag);
       else if ('goto' in a) await this.goto(a.goto);
       else if ('talk' in a) {
+        this.talkOpen = true;
         await this.talk.open(a.talk);
+        this.talkOpen = false;
         await this.maybeCliffhanger();
       } else if ('effect' in a) await this.effect(a.effect);
       else if ('photoReel' in a) await this.photoReel(a.photoReel);
@@ -193,7 +159,7 @@ export class Game {
       const portraitKey = ch ? (ch.portraits[line.mood ?? 'neutral'] ?? ch.portraits.neutral) : null;
       const textEl = h('p', { class: 'say-text' });
       this.sayEl.replaceChildren(
-        portraitKey && line.who === 'tabby' ? h('img', { class: 'say-portrait', src: artUrl(portraitKey), alt: '', 'data-art': portraitKey }) : '',
+        portraitKey && (line.who === 'tabby' || !this.talkOpen) ? h('img', { class: 'say-portrait', src: artUrl(portraitKey), alt: '', 'data-art': portraitKey }) : '',
         h('div', { class: 'say-body' },
           ch ? h('div', { class: 'say-name', style: `color:${ch.color}` }, ch.name) : '',
           textEl,
@@ -529,6 +495,8 @@ export class Game {
     if ((e.key === 'e' || e.key === 'E' || e.key === 'Enter' || e.key === ' ') && this.near) {
       e.preventDefault();
       void this.interact(this.near);
+    } else if (e.key === 'Escape' && this.cameraMode) {
+      this.toggleCamera();
     } else if (e.key === 'c' || e.key === 'C') this.toggleCamera();
     else if (e.key === 'n' || e.key === 'N') this.openNotebook();
     else if (e.key === 'm' || e.key === 'M') sound.setMuted(!sound.muted);
@@ -620,9 +588,11 @@ export class Game {
 
   async talkTo(conversation: string): Promise<void> {
     this.busy = true;
+    this.talkOpen = true;
     this.room.setZoom(1.14);
     await this.talk.open(conversation);
     this.room.setZoom(1.0);
+    this.talkOpen = false;
     this.busy = false;
     await this.maybeCliffhanger();
     this.render();

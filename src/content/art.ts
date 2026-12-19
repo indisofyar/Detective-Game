@@ -2,9 +2,11 @@
 // Every entry is preloaded and decoded upfront before the game starts.
 
 export const art = {
-  // Empty B3 torn-paper isometric diorama room plates (16:9)
+  // Empty B3 torn-paper isometric diorama room plates (16:9, A/B hand-drawn boil frames)
   'bg.trattoria': 'art/backgrounds/trattoria.jpg',
+  'bg.trattoria.b': 'art/backgrounds/trattoria-b.jpg',
   'bg.mall-entrance': 'art/backgrounds/mall-entrance.jpg',
+  'bg.mall-entrance.b': 'art/backgrounds/mall-entrance-b.jpg',
   'bg.mall-entrance-dark': 'art/backgrounds/mall-entrance-dark.jpg',
 
   // B3 depth-sorted isometric foreground prop cutouts (transparent PNG)

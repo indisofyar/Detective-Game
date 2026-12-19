@@ -367,12 +367,8 @@ button.chip:hover:not(:disabled) { transform: translateY(-2px); }
 .end-screen .muted { color: #cfc6df; }
 .neon-text { color: #ffd4e3; text-shadow: 0 0 14px var(--blush), 0 0 38px var(--blush); }
 
-/* ------------------------------------------------------------- tactile grain & lighting effects */
+/* ------------------------------------------------------------- lighting effects */
 .fx { position: absolute; inset: 0; pointer-events: none; z-index: 60; }
-.grain-canvas {
-  position: absolute; inset: 0; width: 100%; height: 100%;
-  mix-blend-mode: multiply; opacity: 0.2;
-}
 .flash { position: absolute; inset: 0; background: #fffaf0; animation: flash .38s ease-out forwards; }
 @keyframes flash { from { opacity: 1; } to { opacity: 0; } }
 

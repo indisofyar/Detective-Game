@@ -108,6 +108,9 @@ export class Room3D {
   private actors = new Map<string, SpriteEntity>();
   private warmGlows: { mesh: THREE.Mesh; baseOpacity: number }[] = [];
   private neonGlowMesh: THREE.Mesh | null = null;
+  private backdropMat: THREE.MeshBasicMaterial | null = null;
+  private backdropTexA: THREE.Texture | null = null;
+  private backdropTexB: THREE.Texture | null = null;
   private lightsOut = false;
   private neonActive = false;
 
@@ -283,14 +286,19 @@ export class Room3D {
   render(dt: number, reducedMotion: boolean): void {
     this.animTime += dt;
 
-    // 1. Stepped 5 fps hand-drawn micro-boil on cutouts (alive, never jittery!)
+    // 1. Stepped hand-drawn boil: flick between the two illustrated room textures
+    //    plus a subtle micro-boil on cutouts (alive, never jittery!)
     if (!reducedMotion) {
       this.boilTimer += dt;
-      if (this.boilTimer >= 0.2) {
+      if (this.boilTimer >= 0.3) {
         this.boilTimer = 0;
-        this.boilStep = (this.boilStep + 1) % 3;
-        const jx = (this.boilStep - 1) * 0.65;
-        const jy = ((this.boilStep % 2) - 0.5) * 0.65;
+        this.boilStep = (this.boilStep + 1) % 2;
+        if (this.backdropMat && this.backdropTexA && this.backdropTexB) {
+          this.backdropMat.map = this.boilStep === 0 ? this.backdropTexA : this.backdropTexB;
+          this.backdropMat.needsUpdate = true;
+        }
+        const jx = this.boilStep === 0 ? -0.4 : 0.4;
+        const jy = this.boilStep === 0 ? 0.3 : -0.3;
         for (const b of this.boilObjects) {
           b.obj.position.x = b.baseX + jx;
           b.obj.position.y = b.baseY + jy;
@@ -411,16 +419,23 @@ export class Room3D {
     this.actors.clear();
     this.warmGlows = [];
     this.neonGlowMesh = null;
+    this.backdropMat = null;
+    this.backdropTexA = null;
+    this.backdropTexB = null;
   }
 
   // =========================================================================
   // 2.5D Illustrated Plane & Depth-Sorted Cutout Helpers
   // =========================================================================
 
-  private addBackdrop(artKey: string): void {
-    const tex = this.getArtTexture(artKey);
-    const mat = new THREE.MeshBasicMaterial({ map: tex });
+  private addBackdrop(artKeyA: string, artKeyB?: string): void {
+    const texA = this.getArtTexture(artKeyA);
+    const texB = artKeyB ? this.getArtTexture(artKeyB) : null;
+    const mat = new THREE.MeshBasicMaterial({ map: texA });
     this.tintableMats.push(mat);
+    this.backdropMat = mat;
+    this.backdropTexA = texA;
+    this.backdropTexB = texB;
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(STAGE_W, STAGE_H), mat);
     mesh.position.set(STAGE_W / 2, STAGE_H / 2, -50);
     this.roomGroup.add(mesh);
@@ -438,9 +453,11 @@ export class Room3D {
     const width = height * aspect;
 
     if (withShadow) {
+      const shadowMat = new THREE.MeshBasicMaterial({ map: this.shadowTex, transparent: true, opacity: 0.45, depthWrite: false });
+      this.tintableMats.push(shadowMat);
       const shadow = new THREE.Mesh(
         new THREE.PlaneGeometry(width * 0.76, width * 0.24),
-        new THREE.MeshBasicMaterial({ map: this.shadowTex, transparent: true, opacity: 0.45, depthWrite: false }),
+        shadowMat,
       );
       shadow.position.set(0, 4, -0.02);
       group.add(shadow);
@@ -508,7 +525,7 @@ export class Room3D {
   // =========================================================================
 
   private buildTrattoria(): void {
-    this.addBackdrop('bg.trattoria');
+    this.addBackdrop('bg.trattoria', 'bg.trattoria.b');
 
     // Subtle animated warm golden glow over the window sunbeams on the floor
     const winGlow = new THREE.Mesh(
@@ -618,7 +635,7 @@ export class Room3D {
   // =========================================================================
 
   private buildMallEntrance(showGerald: boolean): void {
-    this.addBackdrop('bg.mall-entrance');
+    this.addBackdrop('bg.mall-entrance', 'bg.mall-entrance.b');
 
     // Subtle animated warm golden glow pulsing over the B3 corner floor lamp pool
     const lampGlow = new THREE.Mesh(

@@ -30,7 +30,7 @@ export const art = {
   'portrait.gerald.nervous': 'art/characters/gerald-nervous.png',
 
   // Flash photos: 5:4, shown inside an instant-photo frame
-  'photo.bill': 'art/photos/bill.jpg',
+  'photo.bill': 'art/photos/bill-b3.svg',
   'photo.phone': 'art/photos/phone.jpg',
   'photo.checklist': 'art/photos/checklist.jpg',
   'photo.tablecloth': 'art/photos/tablecloth.jpg',

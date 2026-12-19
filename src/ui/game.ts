@@ -460,6 +460,7 @@ export class Game {
   }
 
   private updateOverlays(): void {
+    this.exitLayer.hidden = this.busy;
     // Position exit pills near their 3D doorways
     for (const ex3d of this.room.allExits()) {
       const btn = this.exitButtons.get(ex3d.to);

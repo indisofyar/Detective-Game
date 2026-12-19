@@ -673,12 +673,15 @@ export class Room3D {
     u: number;
     v: number;
     height: number;
+    scaleX?: number;
     obstacle?: [number, number];
     targetKey?: string;
     boil?: boolean;
   }): [number, number] {
     const tex = this.getArtTexture(opts.artKey);
     const ent = this.createSpriteEntity(tex, null, opts.height, true);
+    const sxScale = opts.scaleX ?? 1;
+    if (sxScale !== 1) ent.group.scale.x = sxScale;
     const [sx, sy] = this.syncEntityTransform(ent, opts.u, opts.v);
     this.roomGroup.add(ent.group);
 
@@ -692,7 +695,7 @@ export class Room3D {
     }
     if (opts.targetKey) {
       const img = tex.image as HTMLImageElement | undefined;
-      const w = opts.height * (img && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1.0);
+      const w = opts.height * (img && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1.0) * sxScale;
       this.clickRects.push({
         x0: sx - w * 0.45,
         y0: sy - opts.height * 0.92,
@@ -720,15 +723,17 @@ export class Room3D {
     this.roomGroup.add(winGlow);
     this.warmGlows.push({ mesh: winGlow, baseOpacity: 0.28 });
 
-    // --- Three real B3 depth-sorted dining tables (Tabby walks behind AND in front of all 3!) ---
+    // --- Three real B3 depth-sorted dining tables (aligned to the widened 18.5° isometric floor plane!) ---
+    const ISO_SCALE_X = 1.315;
     // Center table (with candle, receipt & phone — Tabby woke up under this one!)
     const isDinner = this.mood === 'dinner';
     const [cTx, cTy] = this.addForegroundProp({
       artKey: 'prop.table-clues',
-      u: 0.64,
-      v: 0.70,
-      height: 175,
-      obstacle: [0.11, 0.11],
+      u: 0.57,
+      v: 0.62,
+      height: 170,
+      scaleX: ISO_SCALE_X,
+      obstacle: [0.10, 0.10],
       targetKey: 'h:tablecloth',
     });
     // Grab the empty table group we just added so we can swap it cleanly for the 4-seat dinner table during cold open
@@ -737,18 +742,19 @@ export class Room3D {
 
     this.targets.set('h:tablecloth', {
       key: 'h:tablecloth',
-      stand: [0.66, 0.8],
-      anchor: new THREE.Vector3(cTx, cTy - 178, 0),
+      stand: [0.60, 0.74],
+      anchor: new THREE.Vector3(cTx, cTy - 174, 0),
     });
 
     // --- Unified grounded 4-seat Dinner Club table (visible ONLY during the warm 'dinner' cold open!) ---
     const dinnerTex = this.getArtTexture('prop.table-dinner-occupied');
-    const dinnerEnt = this.createSpriteEntity(dinnerTex, null, 252, true);
+    const dinnerEnt = this.createSpriteEntity(dinnerTex, null, 248, true);
+    dinnerEnt.group.scale.x = 1.15;
     dinnerEnt.group.position.set(cTx, STAGE_H - (cTy + 8), cTy * 0.05);
     dinnerEnt.group.visible = isDinner;
     this.roomGroup.add(dinnerEnt.group);
     this.dinnerOnlyObjs.push(dinnerEnt.group);
-    this.boilObjects.push({ obj: dinnerEnt.mesh, baseX: 0, baseY: 252 / 2 });
+    this.boilObjects.push({ obj: dinnerEnt.mesh, baseX: 0, baseY: 248 / 2 });
 
     // Extra warm golden candlelight pools around the dining tables during the warm dinner cold open!
     const tableGlow = new THREE.Mesh(
@@ -768,35 +774,37 @@ export class Room3D {
     this.dinnerGlows.push({ mesh: roomWarmth, baseOpacity: 0.20 });
 
     // Specific click regions for The Bill (center-left of table top) & My Phone (upper-right of table top)
-    this.clickRects.push({ x0: cTx - 22, y0: cTy - 135, x1: cTx + 28, y1: cTy - 88, targetKey: 'h:bill' });
+    this.clickRects.push({ x0: cTx - 28, y0: cTy - 132, x1: cTx + 34, y1: cTy - 86, targetKey: 'h:bill' });
     this.targets.set('h:bill', {
       key: 'h:bill',
-      stand: [0.54, 0.8],
-      anchor: new THREE.Vector3(cTx - 10, cTy - 155, 0),
+      stand: [0.48, 0.74],
+      anchor: new THREE.Vector3(cTx - 12, cTy - 152, 0),
     });
 
-    this.clickRects.push({ x0: cTx + 28, y0: cTy - 150, x1: cTx + 76, y1: cTy - 104, targetKey: 'h:phone' });
+    this.clickRects.push({ x0: cTx + 34, y0: cTy - 148, x1: cTx + 96, y1: cTy - 100, targetKey: 'h:phone' });
     this.targets.set('h:phone', {
       key: 'h:phone',
-      stand: [0.77, 0.7],
-      anchor: new THREE.Vector3(cTx + 44, cTy - 160, 0),
+      stand: [0.71, 0.62],
+      anchor: new THREE.Vector3(cTx + 56, cTy - 156, 0),
     });
 
-    // Front-left dining table (candle)
+    // Front-left dining table (candle) — balanced near the arched windows
     this.addForegroundProp({
       artKey: 'prop.table-candle',
-      u: 0.24,
-      v: 0.72,
-      height: 164,
+      u: 0.22,
+      v: 0.68,
+      height: 158,
+      scaleX: ISO_SCALE_X,
       obstacle: [0.09, 0.09],
     });
 
-    // Right dining table (salt & pepper)
+    // Right dining table (salt & pepper) — balanced opposite the left table, clear of EXIT doorway
     this.addForegroundProp({
       artKey: 'prop.table-shakers',
-      u: 0.82,
-      v: 0.42,
-      height: 164,
+      u: 0.80,
+      v: 0.36,
+      height: 158,
+      scaleX: ISO_SCALE_X,
       obstacle: [0.09, 0.09],
     });
 
@@ -870,21 +878,22 @@ export class Room3D {
     this.roomGroup.add(this.neonGlowMesh);
 
     // --- Real B3 Depth-Sorted Foreground Cutout Props ---
-    // Wooden mall bench (exact B3 position along bottom-right edge — open lane for Gerald's torch!)
+    // Wooden mall bench aligned to the widened 18.5° isometric floor plane, neatly hugging the front-right edge
     this.addForegroundProp({
       artKey: 'prop.mall-bench',
-      u: 0.87,
-      v: 0.68,
-      height: 128,
-      obstacle: [0.08, 0.14],
+      u: 0.89,
+      v: 0.56,
+      height: 124,
+      scaleX: 1.315,
+      obstacle: [0.08, 0.15],
     });
 
-    // Front potted palm (near bottom corner — clear of Tabby's spawn!)
+    // Potted palm tucked cleanly beside the near end of the bench as a cohesive mall seating nook
     const [pX, pY] = this.addForegroundProp({
       artKey: 'prop.mall-palm',
-      u: 0.66,
-      v: 0.90,
-      height: 98,
+      u: 0.88,
+      v: 0.85,
+      height: 100,
       obstacle: [0.06, 0.06],
       targetKey: 'h:palm',
     });
@@ -892,8 +901,8 @@ export class Room3D {
     this.clickRects.push({ x0: tx(274), y0: ty(332), x1: tx(392), y1: ty(505), targetKey: 'h:palm' });
     this.targets.set('h:palm', {
       key: 'h:palm',
-      stand: [0.46, 0.78],
-      anchor: new THREE.Vector3(pX, pY - 130, 0),
+      stand: [0.76, 0.82],
+      anchor: new THREE.Vector3(pX, pY - 108, 0),
     });
 
     // --- Gerald (full-body B3 sleepy basset hound paper standee with boots + flashlight beam!) ---

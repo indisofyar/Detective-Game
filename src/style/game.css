@@ -385,7 +385,7 @@ button.chip:hover:not(:disabled) { transform: translateY(-2px); }
 #stage.cinematic .hud { opacity: 0; pointer-events: none; }
 .hud { transition: opacity .45s ease; }
 
-body.dinner-warm, #stage.dinner-warm { background: #f5d8a4; }
+body.dinner-warm, #stage.dinner-warm { background: #f3dfb8; }
 body.trattoria-dark, #stage.trattoria-dark { background: #4f5572; }
 #stage.trattoria-dark .place { background: rgba(36, 31, 51, 0.88); color: var(--paper-bright); border-color: var(--paper-bright); }
 

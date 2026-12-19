@@ -741,47 +741,31 @@ export class Room3D {
       anchor: new THREE.Vector3(cTx, cTy - 178, 0),
     });
 
-    // --- Layered 4-seat Dinner Club table (visible ONLY during the warm 'dinner' cold open!) ---
-    const tableZ = cTy * 0.05;
-    const addDinnerLayer = (artKey: string, sx: number, sy: number, height: number, z: number, animate = false): SpriteEntity => {
-      const tex = this.getArtTexture(artKey);
-      const ent = this.createSpriteEntity(tex, null, height, false);
-      ent.group.position.set(sx, STAGE_H - sy, z);
-      ent.group.visible = isDinner;
-      this.roomGroup.add(ent.group);
-      this.dinnerOnlyObjs.push(ent.group);
-      if (animate) this.dinnerActors.push(ent);
-      return ent;
-    };
-
-    // 1. Back-left & back-right wooden chair backrests (behind Roz & Bea)
-    addDinnerLayer('prop.table-dinner-back', cTx, cTy, 175, tableZ - 0.8);
-    // 2. Roz (sitting in back-left chair) & Bea (sitting in back-right chair), tucked cleanly behind the tabletop!
-    addDinnerLayer('sprite.roz', cTx - 48, cTy - 104, 114, tableZ - 0.4, true);
-    addDinnerLayer('sprite.bea', cTx + 38, cTy - 100, 98, tableZ - 0.4, true);
-    // 3. Checkered tabletop + lit candle + front-right chair (in front of Roz & Bea!)
-    addDinnerLayer('prop.table-dinner-top', cTx, cTy, 175, tableZ);
-    // 4. Front-left wooden chair + seated Tabby (left) & seated Dot (right) facing across the table!
-    addDinnerLayer('prop.chair-front-left', cTx - 82, cTy + 4, 114, tableZ + 0.2);
-    addDinnerLayer('sprite.tabby.seated', cTx - 64, cTy - 24, 108, tableZ + 0.5, true);
-    addDinnerLayer('sprite.dot', cTx + 64, cTy - 24, 96, tableZ + 0.5, true);
+    // --- Unified grounded 4-seat Dinner Club table (visible ONLY during the warm 'dinner' cold open!) ---
+    const dinnerTex = this.getArtTexture('prop.table-dinner-occupied');
+    const dinnerEnt = this.createSpriteEntity(dinnerTex, null, 252, true);
+    dinnerEnt.group.position.set(cTx, STAGE_H - (cTy + 8), cTy * 0.05);
+    dinnerEnt.group.visible = isDinner;
+    this.roomGroup.add(dinnerEnt.group);
+    this.dinnerOnlyObjs.push(dinnerEnt.group);
+    this.boilObjects.push({ obj: dinnerEnt.mesh, baseX: 0, baseY: 252 / 2 });
 
     // Extra warm golden candlelight pools around the dining tables during the warm dinner cold open!
     const tableGlow = new THREE.Mesh(
       new THREE.PlaneGeometry(540, 340),
-      new THREE.MeshBasicMaterial({ map: this.amberGlowTex, transparent: true, opacity: 0.46, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ map: this.amberGlowTex, transparent: true, opacity: 0.42, depthWrite: false }),
     );
-    tableGlow.position.set(cTx, STAGE_H - (cTy - 92), tableZ + 0.1);
+    tableGlow.position.set(cTx, STAGE_H - (cTy - 95), cTy * 0.05 + 0.2);
     this.roomGroup.add(tableGlow);
-    this.dinnerGlows.push({ mesh: tableGlow, baseOpacity: 0.46 });
+    this.dinnerGlows.push({ mesh: tableGlow, baseOpacity: 0.42 });
 
     const roomWarmth = new THREE.Mesh(
       new THREE.PlaneGeometry(1080, 600),
-      new THREE.MeshBasicMaterial({ map: this.amberGlowTex, transparent: true, opacity: 0.22, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ map: this.amberGlowTex, transparent: true, opacity: 0.20, depthWrite: false }),
     );
     roomWarmth.position.set(STAGE_W / 2, STAGE_H / 2 + 20, -1.5);
     this.roomGroup.add(roomWarmth);
-    this.dinnerGlows.push({ mesh: roomWarmth, baseOpacity: 0.22 });
+    this.dinnerGlows.push({ mesh: roomWarmth, baseOpacity: 0.20 });
 
     // Specific click regions for The Bill (center-left of table top) & My Phone (upper-right of table top)
     this.clickRects.push({ x0: cTx - 22, y0: cTy - 135, x1: cTx + 28, y1: cTy - 88, targetKey: 'h:bill' });

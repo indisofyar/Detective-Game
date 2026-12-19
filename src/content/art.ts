@@ -11,9 +11,7 @@ export const art = {
 
   // B3 depth-sorted isometric foreground prop cutouts (transparent PNG)
   'prop.table-clues': 'art/b3/table-clues.png',
-  'prop.table-dinner-back': 'art/b3/table-dinner-back.png',
-  'prop.table-dinner-top': 'art/b3/table-dinner-top.png',
-  'prop.chair-front-left': 'art/b3/chair-front-left.png',
+  'prop.table-dinner-occupied': 'art/b3/table-dinner-occupied.png',
   'prop.table-candle': 'art/b3/table-candle.png',
   'prop.table-shakers': 'art/b3/table-shakers.png',
   'prop.mall-bench': 'art/b3/mall-bench.png',
@@ -26,7 +24,6 @@ export const art = {
   // B3 paper-cutout character standees (transparent PNG with cream sticker border)
   'sprite.tabby': 'art/characters/tabby-front.png',
   'sprite.tabby.walk': 'art/characters/tabby-side.png',
-  'sprite.tabby.seated': 'art/characters/tabby-seated.png',
   'sprite.gerald': 'art/characters/gerald.png',
   'sprite.bea': 'art/characters/bea-seated.png',
   'sprite.roz': 'art/characters/roz-seated.png',

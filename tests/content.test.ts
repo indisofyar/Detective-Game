@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { art } from '../src/content/art';
+import { chapters } from '../src/content/chapters';
 import { characters } from '../src/content/characters';
 import { conversations } from '../src/content/conversations';
 import { deductions } from '../src/content/deductions';
@@ -98,6 +99,13 @@ describe('content references', () => {
   it('every word in the notebook can be found somewhere', () => {
     const found = new Set(refs.words);
     expect(words.filter((w) => !found.has(w.id)).map((w) => w.id)).toEqual([]);
+  });
+  it('every chapter starts in a real scene with real words', () => {
+    for (const c of chapters) {
+      const st = c.state();
+      expect(scenes[st.scene], c.id).toBeTruthy();
+      expect(st.words.filter((w) => !wordIds.has(w)), c.id).toEqual([]);
+    }
   });
   it('every character has a neutral portrait', () => {
     for (const ch of Object.values(characters)) expect(ch.portraits.neutral).toBeTruthy();

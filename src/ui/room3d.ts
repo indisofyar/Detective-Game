@@ -27,6 +27,8 @@ export interface RoomTarget3D {
   stand: [number, number];
   /** Stage-space anchor (x, y) where the floating prompt bubble hovers. */
   anchor: THREE.Vector3;
+  /** Where its sparkle sits, in stage px, if not the middle of its tap area. Must be inside the tap area. */
+  spark?: [number, number];
 }
 
 export interface RoomExit3D {
@@ -74,6 +76,8 @@ interface ClickRect {
   y1: number;
   targetKey?: string;
   exitTo?: string;
+  /** A piece of furniture: tapping it walks to this floor spot in front of it, not to the floor behind it. */
+  walk?: [number, number];
 }
 
 interface SpriteEntity {
@@ -110,6 +114,13 @@ const DINNER_BG = 0xf3dfb8;
 const TRATTORIA_DARK_BG = 0x4f5571;
 
 // Walkable floor bounds in (u, v), and the pathfinding grid step.
+// The table Tabby wakes under, and where she crawls out. Stand points round it follow it.
+const CLUE_TABLE: [number, number] = [0.62, 0.68];
+const WAKE_SPOT: [number, number] = [0.78, 0.86];
+const nearTable = (du: number, dv: number): [number, number] => [CLUE_TABLE[0] + du, CLUE_TABLE[1] + dv];
+
+/** Smallest tap area, in stage px (about 9 mm on a phone). */
+const MIN_TAP = 64;
 const U_MIN = 0.1;
 const U_MAX = 0.91;
 const GRID = 0.02;
@@ -270,7 +281,7 @@ export class Room3D {
 
     if (sc.id === 'trattoria') {
       this.buildTrattoria();
-      this.pos.set(opts.spawn ? opts.spawn[0] : 0.72, opts.spawn ? opts.spawn[1] : 0.8);
+      this.pos.set(...(opts.spawn ?? WAKE_SPOT));
     } else {
       this.buildMallEntrance(opts.showGerald ?? true);
       this.pos.set(opts.spawn ? opts.spawn[0] : 0.36, opts.spawn ? opts.spawn[1] : 0.60);
@@ -303,7 +314,7 @@ export class Room3D {
     if (this.tabby) {
       this.tabby.group.visible = !isDinner;
       if (mood === 'dark') {
-        this.pos.set(0.72, 0.8);
+        this.pos.set(...WAKE_SPOT);
         this.tabby.facing = -1;
         this.tabby.flipScale = -1;
       }
@@ -314,9 +325,19 @@ export class Room3D {
 
   spawnForScene(sceneId: string, fromSide?: 'left' | 'right'): [number, number] {
     if (sceneId === 'trattoria') {
-      return fromSide === 'right' ? [0.72, 0.12] : [0.72, 0.8];
+      return fromSide === 'right' ? [0.84, 0.3] : WAKE_SPOT;
     }
     return [0.36, 0.60];
+  }
+
+  /** The middle of a thing's tap area, in stage px (before the camera), for its sparkle. */
+  tapPoint(key: string): [number, number] | undefined {
+    const spark = this.targets.get(key)?.spark;
+    if (spark) return spark;
+    const rects = this.clickRects.filter((r) => r.targetKey === key);
+    if (!rects.length) return undefined;
+    const r = rects.reduce((a, b) => ((a.x1 - a.x0) * (a.y1 - a.y0) <= (b.x1 - b.x0) * (b.y1 - b.y0) ? a : b));
+    return [(r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2];
   }
 
   /** Shows or hides the drawings that belong to a hotspot. */
@@ -403,7 +424,18 @@ export class Room3D {
     // When tap areas overlap, the smallest wins (the phone on the table beats the
     // tablecloth and the podium behind it).
     const area = (r: ClickRect) => (r.x1 - r.x0) * (r.y1 - r.y0);
-    const hits = this.clickRects.filter((r) => wx >= r.x0 && wx <= r.x1 && wy >= r.y0 && wy <= r.y1);
+    // Fingers are blunt: every tap area is at least MIN_TAP px each way around its middle.
+    const grown = (r: ClickRect) => {
+      const cx = (r.x0 + r.x1) / 2;
+      const cy = (r.y0 + r.y1) / 2;
+      const hw = Math.max(r.x1 - r.x0, MIN_TAP) / 2;
+      const hh = Math.max(r.y1 - r.y0, MIN_TAP) / 2;
+      return { x0: cx - hw, x1: cx + hw, y0: cy - hh, y1: cy + hh };
+    };
+    const hits = this.clickRects.filter((r) => {
+      const g = grown(r);
+      return wx >= g.x0 && wx <= g.x1 && wy >= g.y0 && wy <= g.y1 && !this.hiddenTargets.has(r.targetKey ?? '');
+    });
     // A character's box counts as half its size, so they beat big things behind them
     // but not the small things on a desk in front of them.
     const weight = (r: ClickRect) => (this.hiddenTargets.has(r.targetKey ?? '') ? Infinity : area(r) * (r.targetKey?.startsWith('c:') ? 0.5 : 1));
@@ -411,6 +443,7 @@ export class Room3D {
     const hit = hits[0];
     if (hit?.exitTo) return { exitTo: hit.exitTo };
     if (hit?.targetKey) return { targetKey: hit.targetKey };
+    if (hit?.walk) return { floor: hit.walk };
 
     const [u, v] = stageToUV(wx, wy);
     if (u >= -0.06 && u <= 1.06 && v >= -0.06 && v <= 1.06) {
@@ -926,6 +959,8 @@ export class Room3D {
     scaleX?: number;
     obstacle?: [number, number];
     targetKey?: string;
+    /** Tapping it walks Tabby to the floor in front of it. */
+    walkTo?: boolean;
     boil?: boolean;
   }): [number, number] {
     const tex = opts.tex ?? this.getArtTexture(opts.artKey);
@@ -943,7 +978,7 @@ export class Room3D {
       const [ru, rv] = opts.obstacle;
       this.obstacles.push({ u: opts.u - ru, v: opts.v - rv, ru, rv });
     }
-    if (opts.targetKey) {
+    if (opts.targetKey || opts.walkTo) {
       const w = opts.height * (aspectOf(tex) ?? 1.0) * sxScale;
       this.clickRects.push({
         x0: sx - w * 0.45,
@@ -951,6 +986,7 @@ export class Room3D {
         x1: sx + w * 0.45,
         y1: sy,
         targetKey: opts.targetKey,
+        walk: opts.targetKey ? undefined : [clamp(opts.u + 0.05, U_MIN, U_MAX), clamp(opts.v + 0.05, U_MIN, U_MAX)],
       });
     }
     return [sx, sy];
@@ -1012,8 +1048,8 @@ export class Room3D {
     const isDinner = this.mood === 'dinner';
     const [cTx, cTy] = this.addForegroundProp({
       artKey: 'prop.table-clues',
-      u: 0.57,
-      v: 0.62,
+      u: CLUE_TABLE[0],
+      v: CLUE_TABLE[1],
       height: 170,
       scaleX: ISO_SCALE_X,
       obstacle: [0.10, 0.10],
@@ -1025,7 +1061,9 @@ export class Room3D {
 
     this.targets.set('h:tablecloth', {
       key: 'h:tablecloth',
-      stand: [0.60, 0.74],
+      stand: nearTable(0.03, 0.12),
+      // On the hanging cloth, clear of Tabby when she crawls out
+      spark: [cTx - 72, cTy - 44],
       anchor: new THREE.Vector3(cTx, cTy - 174, 0),
     });
 
@@ -1085,31 +1123,32 @@ export class Room3D {
     this.clickRects.push({ x0: cTx - 84, y0: cTy - 146, x1: cTx + 46, y1: cTy - 88, targetKey: 'h:seats' });
     this.targets.set('h:seats', {
       key: 'h:seats',
-      stand: [0.46, 0.76],
+      stand: nearTable(-0.11, 0.14),
       anchor: new THREE.Vector3(cTx - 20, cTy - 156, 0),
     });
     this.clickRects.push({ x0: cTx - 80, y0: cTy - 112, x1: cTx - 52, y1: cTy - 76, targetKey: 'h:glass' });
     this.targets.set('h:glass', {
       key: 'h:glass',
-      stand: [0.46, 0.8],
+      stand: nearTable(-0.11, 0.18),
       anchor: new THREE.Vector3(cTx - 66, cTy - 116, 0),
     });
 
     this.clickRects.push({ x0: cTx + 34, y0: cTy - 148, x1: cTx + 96, y1: cTy - 100, targetKey: 'h:phone' });
     this.targets.set('h:phone', {
       key: 'h:phone',
-      stand: [0.71, 0.62],
+      stand: nearTable(0.14, 0.0),
       anchor: new THREE.Vector3(cTx + 56, cTy - 156, 0),
     });
 
     // Front-left dining table (candle) — balanced near the arched windows
     const [lTx, lTy] = this.addForegroundProp({
       artKey: 'prop.table-candle',
-      u: 0.22,
-      v: 0.68,
+      u: 0.26,
+      v: 0.72,
       height: 158,
       scaleX: ISO_SCALE_X,
       obstacle: [0.09, 0.09],
+      walkTo: true,
     });
 
     // Window light also lands on the tops of the two tables nearest the windows
@@ -1119,11 +1158,12 @@ export class Room3D {
     // Right dining table (salt & pepper) — balanced opposite the left table, clear of EXIT doorway
     this.addForegroundProp({
       artKey: 'prop.table-shakers',
-      u: 0.80,
-      v: 0.36,
+      u: 0.66,
+      v: 0.3,
       height: 158,
       scaleX: ISO_SCALE_X,
       obstacle: [0.09, 0.09],
+      walkTo: true,
     });
 
     // --- Background wall props baked cleanly into the widened B3 room plate ---
@@ -1156,6 +1196,7 @@ export class Room3D {
     this.clickRects.push({ x0: tx(330), y0: ty(150), x1: tx(586), y1: ty(410), targetKey: 'h:windows' });
     this.targets.set('h:windows', {
       key: 'h:windows',
+      spark: [285, 300],
       stand: [0.14, 0.42],
       anchor: new THREE.Vector3(tx(460), ty(210), 0),
     });
@@ -1297,6 +1338,7 @@ export class Room3D {
       height: 124,
       scaleX: 1.315,
       obstacle: [0.08, 0.15],
+      walkTo: true,
     });
 
     // Potted palm tucked cleanly beside the near end of the bench as a cohesive mall seating nook

@@ -1,4 +1,6 @@
+import type * as THREE from 'three';
 import { artUrl } from '../content/art';
+import { chapters } from '../content/chapters';
 import { characters } from '../content/characters';
 import { deductions } from '../content/deductions';
 import { cliffhanger, coldOpen, scenes } from '../content/scenes';
@@ -46,6 +48,7 @@ export class Game {
   cameraMode = false;
   notebookUnseen = false;
   private talkOpen = false;
+  private paused = false;
   onLine: ((line: Line) => void) | null = null;
 
   readonly notebook: Notebook;
@@ -301,9 +304,9 @@ export class Game {
     this.sparkleLayer.replaceChildren(
       ...this.targets
         .filter((t) => t.verb === 'Look')
-        .map((t, i) => {
+        .map((t) => {
           const seen = this.state.flags.includes(`seen:${this.scene.id}:${t.key}`);
-          const el = h('span', { class: `sparkle${seen ? ' seen' : ''}`, style: `animation-delay:${(i * 0.37) % 1.6}s` }, '✦');
+          const el = h('span', { class: `sparkle${seen ? ' seen' : ''}` }, '✦');
           this.sparkles.set(t.key, el);
           return el;
         }),
@@ -377,11 +380,17 @@ export class Game {
           'button',
           {
             class: `hud-btn notebook-btn${this.notebookUnseen ? ' unseen' : ''}`,
+            'aria-label': 'Notebook',
             'aria-keyshortcuts': 'N',
             onclick: () => this.openNotebook(),
           },
           notebookIcon(),
           h('span', {}, 'Notebook'),
+        ),
+        h(
+          'button',
+          { class: 'hud-btn pause-btn', 'aria-label': 'Pause', 'aria-keyshortcuts': 'Escape', onclick: () => void this.pause() },
+          pauseIcon(),
         ),
       ),
     );
@@ -391,6 +400,53 @@ export class Game {
     if (this.busy || !this.state.flags.includes('has-camera')) return;
     this.cameraMode = !this.cameraMode;
     this.room.setZoom(this.cameraMode ? 1.08 : 1.0);
+    this.render();
+  }
+
+  /** The pause menu: resume, sound, chapters, start again. */
+  async pause(): Promise<void> {
+    if (this.busy || this.paused) return;
+    this.paused = true;
+    this.busy = true;
+    this.goal = null;
+    this.keys.clear();
+    this.cameraMode = false;
+    this.room.setZoom(1.0);
+    this.render();
+    await new Promise<void>((resolve) => {
+      const soundBtn = h('button', { class: 'big-btn secondary' });
+      const label = () => (soundBtn.textContent = sound.muted ? 'Sound: off' : 'Sound: on');
+      label();
+      soundBtn.addEventListener('click', () => {
+        sound.setMuted(!sound.muted);
+        label();
+      });
+      const menu = h('div', { class: 'pause-menu' });
+      const main = () =>
+        menu.replaceChildren(
+          h('h2', { class: 'pause-title' }, 'Paused'),
+          h('button', { class: 'big-btn', onclick: () => { layer.remove(); resolve(); } }, 'Resume'),
+          soundBtn,
+          h('button', { class: 'big-btn secondary', onclick: () => chaptersView() }, 'Chapters'),
+          h('button', { class: 'big-btn secondary', onclick: () => { clearSave(); location.reload(); } }, 'Start again'),
+        );
+      const chaptersView = () =>
+        menu.replaceChildren(
+          h('h2', { class: 'pause-title' }, 'Chapters'),
+          ...chapters.map((c, i) =>
+            h('button', { class: 'chapter-btn', onclick: () => { location.href = `${location.pathname}?chapter=${c.id}`; } },
+              h('span', { class: 'chapter-num' }, String(i + 1)),
+              h('span', { class: 'chapter-text' }, h('b', {}, c.title), h('small', {}, c.sub)),
+            ),
+          ),
+          h('button', { class: 'big-btn secondary', onclick: () => main() }, 'Back'),
+        );
+      main();
+      const layer = h('div', { class: 'pause-layer' }, menu);
+      this.overlayEl.append(layer);
+    });
+    this.paused = false;
+    this.busy = false;
     this.render();
   }
 
@@ -471,11 +527,12 @@ export class Game {
     this.exitLayer.hidden = this.busy;
     this.sparkleLayer.hidden = this.busy;
     for (const [key, el] of this.sparkles) {
-      const t3d = this.room.getTarget(key);
-      if (!t3d) continue;
-      const [sx, sy] = this.room.projectToStage(t3d.anchor);
+      // On the middle of its tap area, so tapping the sparkle always uses the thing.
+      const p = this.room.tapPoint(key);
+      if (!p) continue;
+      const [sx, sy] = this.room.projectToStage({ x: p[0], y: p[1] } as THREE.Vector3);
       el.style.left = `${sx}px`;
-      el.style.top = `${sy + 18}px`;
+      el.style.top = `${sy}px`;
     }
     // Position exit pills near their 3D doorways
     for (const ex3d of this.room.allExits()) {
@@ -532,6 +589,8 @@ export class Game {
     if ((e.key === 'e' || e.key === 'E' || e.key === 'Enter' || e.key === ' ') && this.near) {
       e.preventDefault();
       void this.interact(this.near);
+    } else if (e.key === 'Escape' && !this.cameraMode) {
+      void this.pause();
     } else if (e.key === 'Escape' && this.cameraMode) {
       this.toggleCamera();
     } else if (e.key === 'c' || e.key === 'C') this.toggleCamera();
@@ -963,5 +1022,6 @@ const cameraIcon = () =>
   svgIcon(
     '<path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/>',
   );
+const pauseIcon = () => svgIcon('<path d="M8 5v14M16 5v14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>');
 const notebookIcon = () =>
   svgIcon('<path d="M6 3h12v18H6z M9 3v18 M11 8h5 M11 12h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>');

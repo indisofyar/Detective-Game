@@ -10,10 +10,11 @@ import '@fontsource/ibm-plex-mono/500.css';
 import './style/theme.css';
 import './style/game.css';
 
+import { chapters } from './content/chapters';
 import { START_SCENE, scenes } from './content/scenes';
 import { words } from './content/words';
 import { preloadAllArt } from './engine/preloader';
-import { clearSave, load, newGame } from './engine/state';
+import { clearSave, load, newGame, save } from './engine/state';
 import { h } from './ui/dom';
 import { Game } from './ui/game';
 import { sound } from './ui/sound';
@@ -70,11 +71,26 @@ function titleScreen() {
         { class: 'title-actions' },
         saved ? h('button', { class: 'big-btn', onclick: () => begin(false) }, 'Continue') : '',
         h('button', { class: `big-btn${saved ? ' secondary' : ''}`, onclick: () => begin(true) }, saved ? 'New game' : 'Start'),
+        h('button', { class: 'big-btn secondary', onclick: () => showChapters() }, 'Chapters'),
       ),
     ),
     h('p', { class: 'title-note' }, 'First playable slice · 3/4 crayon diorama'),
   );
   stage.append(screen);
+
+  function showChapters() {
+    const list = h('div', { class: 'chapter-list' },
+      h('h2', { class: 'chapter-head' }, 'Chapters'),
+      ...chapters.map((c, i) =>
+        h('button', { class: 'chapter-btn', onclick: () => { screen.remove(); startChapter(c.id); } },
+          h('span', { class: 'chapter-num' }, String(i + 1)),
+          h('span', { class: 'chapter-text' }, h('b', {}, c.title), h('small', {}, c.sub)),
+        ),
+      ),
+      h('button', { class: 'big-btn secondary', onclick: () => list.remove() }, 'Back'),
+    );
+    screen.append(list);
+  }
 
   function begin(fresh: boolean) {
     screen.remove();
@@ -84,6 +100,17 @@ function titleScreen() {
     expose(game);
     void game.start(fresh);
   }
+}
+
+/** Starts the game at a chapter, replacing any save. */
+function startChapter(id: string) {
+  const ch = chapters.find((c) => c.id === id) ?? chapters[0];
+  clearSave();
+  const state = ch.state();
+  save(state);
+  const game = new Game(stage, state, debug);
+  expose(game);
+  void game.start(!!ch.coldOpen);
 }
 
 async function boot() {
@@ -102,7 +129,12 @@ async function boot() {
   // ?scene=mall-entrance jumps straight to a scene (skips the cold open).
   // ?words=all hands you every word. Both are for testing.
   const jump = params.get('scene');
-  if (jump && scenes[jump]) {
+  const chapter = params.get('chapter');
+  if (chapter) {
+    // The pause menu's chapter list reloads with ?chapter=<id>; drop it so a refresh resumes normally.
+    history.replaceState(null, '', location.pathname);
+    startChapter(chapter);
+  } else if (jump && scenes[jump]) {
     const state = newGame(jump);
     if (params.get('words') === 'all') state.words = words.map((w) => w.id);
     const game = new Game(stage, state, debug);

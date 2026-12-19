@@ -24,15 +24,36 @@ const debug = params.has('debug');
 const stage = document.getElementById('stage')!;
 
 // Fit the 1280x720 stage to the window, letterboxed on warm paper.
+// The game is landscape only: on a phone held upright the stage is turned
+// sideways (where the browser can't lock the screen), so it always plays wide.
+const isPhone = window.matchMedia('(pointer: coarse)').matches;
 function fit() {
   const vw = window.visualViewport?.width ?? window.innerWidth;
   const vh = window.visualViewport?.height ?? window.innerHeight;
-  const scale = Math.min(vw / 1280, vh / 720);
-  stage.style.transform = `translate(-50%, -50%) scale(${scale})`;
+  const turn = isPhone && vh > vw;
+  const scale = turn ? Math.min(vh / 1280, vw / 720) : Math.min(vw / 1280, vh / 720);
+  stage.style.transform = `translate(-50%, -50%)${turn ? ' rotate(90deg)' : ''} scale(${scale})`;
+  stage.dataset.turned = turn ? 'true' : 'false';
+  stage.dataset.scale = String(scale);
 }
 window.addEventListener('resize', fit);
 window.visualViewport?.addEventListener('resize', fit);
 fit();
+
+// Where the browser allows it (Android), go full screen and lock to landscape
+// on the first tap. iOS Safari can't lock, so the turned stage above covers it.
+if (isPhone) {
+  const lock = async () => {
+    try {
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
+      await (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape');
+    } catch {
+      // Not supported here: the turned stage keeps it landscape.
+    }
+    fit();
+  };
+  window.addEventListener('pointerup', () => void lock(), { once: true });
+}
 
 function titleScreen() {
   const saved = load();
@@ -60,6 +81,7 @@ function titleScreen() {
     if (fresh) clearSave();
     const state = (!fresh && load()) || newGame(START_SCENE);
     const game = new Game(stage, state, debug);
+    expose(game);
     void game.start(fresh);
   }
 }
@@ -83,7 +105,9 @@ async function boot() {
   if (jump && scenes[jump]) {
     const state = newGame(jump);
     if (params.get('words') === 'all') state.words = words.map((w) => w.id);
-    void new Game(stage, state, debug).start(false);
+    const game = new Game(stage, state, debug);
+    expose(game);
+    void game.start(false);
   } else {
     titleScreen();
   }
@@ -91,11 +115,8 @@ async function boot() {
 
 void boot();
 
-// Phones held upright get a gentle nudge to turn sideways.
-const rotate = h(
-  'div',
-  { class: 'rotate-hint' },
-  h('p', {}, 'Turn your phone sideways for the best view.'),
-  h('button', { class: 'big-btn', onclick: () => rotate.remove() }, 'Play anyway'),
-);
-document.body.append(rotate);
+
+/** The browser playthrough test drives the game through this handle. */
+function expose(game: Game) {
+  (window as unknown as { __game: Game }).__game = game;
+}

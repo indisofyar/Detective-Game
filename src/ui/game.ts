@@ -6,7 +6,7 @@ import { voices } from '../content/sounds';
 import { wordById } from '../content/words';
 import { check, clearSave, giveWords, save, setFlag, type GameState } from '../engine/state';
 import type { Action, CharacterPlacement, Exit, Hotspot, Line, PhotoShot, Scene } from '../engine/types';
-import { h, nextTap, reducedMotion, wait } from './dom';
+import { h, nextTap, reducedMotion, toStagePoint, wait } from './dom';
 import { Notebook } from './notebook';
 import { Room3D } from './room3d';
 import { sound } from './sound';
@@ -49,7 +49,7 @@ export class Game {
   private seenCases = new Set<string>();
 
   // Movement (3D XZ world coordinates)
-  private goal: { to: [number, number]; then?: () => Promise<void> } | null = null;
+  private goal: { path: [number, number][]; then?: () => Promise<void>; stuckFor: number } | null = null;
   private keys = new Set<string>();
   private targets: Target[] = [];
   private exitButtons = new Map<string, HTMLElement>();
@@ -70,10 +70,6 @@ export class Game {
     for (const d of deductions) if (check(state, d.when)) this.seenCases.add(d.id);
 
     this.viewport.addEventListener('click', (e) => this.onTapWorld(e));
-    this.promptEl.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (this.near) void this.interact(this.near);
-    });
     window.addEventListener('keydown', (e) => this.onKey(e, true));
     window.addEventListener('keyup', (e) => this.onKey(e, false));
     window.addEventListener('blur', () => this.keys.clear());
@@ -393,19 +389,7 @@ export class Game {
         this.room.moveByScreenDir(sdx, sdy, SPEED_UV, dt);
         moving = true;
       } else if (this.goal) {
-        const gx = this.goal.to[0] - this.room.pos.x;
-        const gz = this.goal.to[1] - this.room.pos.y;
-        const dist = Math.hypot(gx, gz);
-        if (dist < 0.035) {
-          const then = this.goal.then;
-          this.goal = null;
-          if (then) void then();
-        } else {
-          const step = Math.min(dist, SPEED_UV * dt);
-          this.room.moveByWorldDelta((gx / dist) * step, (gz / dist) * step);
-          this.room.faceToward(this.goal.to[0], this.goal.to[1]);
-          moving = true;
-        }
+        moving = this.followPath(this.goal, dt);
       }
     }
 
@@ -511,10 +495,7 @@ export class Game {
       return;
     }
 
-    const rect = this.stage.getBoundingClientRect();
-    const k = rect.width / STAGE_W;
-    const sx = (e.clientX - rect.left) / k;
-    const sy = (e.clientY - rect.top) / k;
+    const [sx, sy] = toStagePoint(this.stage, e.clientX, e.clientY);
     const pick = this.room.pickAtStage(sx, sy);
 
     if (pick.exitTo) {
@@ -527,12 +508,54 @@ export class Game {
       if (!t || !t3d) return;
       const dist = Math.hypot(t3d.stand[0] - this.room.pos.x, t3d.stand[1] - this.room.pos.y);
       if (dist < REACH_UV) void this.interact(t);
-      else this.goal = { to: [...t3d.stand], then: () => this.interact(t) };
+      else this.walkTo(t3d.stand, () => this.interact(t));
       return;
     }
     if (pick.floor) {
-      this.goal = { to: pick.floor };
+      this.walkTo(pick.floor);
     }
+  }
+
+  /** Walks Tabby to (u, v) around furniture, then runs `then` when she gets there. */
+  private walkTo(to: [number, number], then?: () => Promise<void>): void {
+    const path = this.room.findPath(to[0], to[1]);
+    if (!path.length) {
+      // Nowhere to go: still use the thing if it's within reach.
+      if (then && Math.hypot(to[0] - this.room.pos.x, to[1] - this.room.pos.y) < REACH_UV) void then();
+      return;
+    }
+    this.goal = { path, then, stuckFor: 0 };
+  }
+
+  /** One frame of walking along the current path. Returns whether Tabby moved. */
+  private followPath(goal: NonNullable<Game['goal']>, dt: number): boolean {
+    const [tu, tv] = goal.path[0];
+    const gx = tu - this.room.pos.x;
+    const gz = tv - this.room.pos.y;
+    const dist = Math.hypot(gx, gz);
+    if (dist < 0.02) {
+      goal.path.shift();
+      if (!goal.path.length) {
+        this.goal = null;
+        if (goal.then) void goal.then();
+      }
+      return goal.path.length > 0;
+    }
+    const step = Math.min(dist, SPEED_UV * dt);
+    const before = [this.room.pos.x, this.room.pos.y];
+    this.room.moveByWorldDelta((gx / dist) * step, (gz / dist) * step);
+    this.room.faceToward(tu, tv);
+    // Blocked (a corner clipped): give up after a moment instead of walking on the spot,
+    // and still use the thing if it's close enough.
+    const moved = Math.hypot(this.room.pos.x - before[0], this.room.pos.y - before[1]);
+    goal.stuckFor = moved < step * 0.25 ? goal.stuckFor + dt : 0;
+    if (goal.stuckFor > 0.35) {
+      this.goal = null;
+      const end = goal.path[goal.path.length - 1];
+      if (goal.then && Math.hypot(end[0] - this.room.pos.x, end[1] - this.room.pos.y) < REACH_UV) void goal.then();
+      return false;
+    }
+    return true;
   }
 
   private walkToExit(exitTo: string): void {
@@ -541,7 +564,7 @@ export class Game {
     if (!exit || !ex3d) return;
     const dist = Math.hypot(ex3d.pos[0] - this.room.pos.x, ex3d.pos[1] - this.room.pos.y);
     if (dist <= ex3d.radius + 0.05) void this.useExit(exit);
-    else this.goal = { to: [...ex3d.pos], then: () => this.useExit(exit) };
+    else this.walkTo(ex3d.pos, () => this.useExit(exit));
   }
 
   private async interact(t: Target): Promise<void> {

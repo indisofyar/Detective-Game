@@ -62,6 +62,11 @@ const HALF_W = 368;
 const HALF_H = 162;
 
 const PAPER_BG = 0xf5ecdc;
+
+// Walkable floor bounds in (u, v), and the pathfinding grid step.
+const U_MIN = 0.1;
+const U_MAX = 0.91;
+const GRID = 0.02;
 const NORMAL_TINT = new THREE.Color(0xffffff);
 const DARK_TINT = new THREE.Color(0x3a4269);
 
@@ -167,11 +172,16 @@ export class Room3D {
 
     if (sc.id === 'trattoria') {
       this.buildTrattoria();
-      this.pos.set(opts.spawn ? opts.spawn[0] : 0.56, opts.spawn ? opts.spawn[1] : 0.74);
+      this.pos.set(opts.spawn ? opts.spawn[0] : 0.72, opts.spawn ? opts.spawn[1] : 0.8);
     } else {
       this.buildMallEntrance(opts.showGerald ?? true);
       this.pos.set(opts.spawn ? opts.spawn[0] : 0.36, opts.spawn ? opts.spawn[1] : 0.60);
     }
+
+    // A stand point inside furniture can never be reached: move it to the nearest free spot.
+    for (const t of this.targets.values()) t.stand = this.nearestFree(t.stand[0], t.stand[1]);
+    for (const e of this.exits) e.pos = this.nearestFree(e.pos[0], e.pos[1]);
+    if (!this.isFree(this.pos.x, this.pos.y)) this.pos.set(...this.nearestFree(this.pos.x, this.pos.y));
 
     // Genuine B3 Tabby paper-cutout standee (idle with notebook + cheerful walk stride!)
     const idleTex = this.getArtTexture(characters.tabby.sprite);
@@ -185,7 +195,7 @@ export class Room3D {
 
   spawnForScene(sceneId: string, fromSide?: 'left' | 'right'): [number, number] {
     if (sceneId === 'trattoria') {
-      return fromSide === 'right' ? [0.82, 0.22] : [0.56, 0.74];
+      return fromSide === 'right' ? [0.72, 0.12] : [0.72, 0.8];
     }
     return [0.36, 0.60];
   }
@@ -233,9 +243,9 @@ export class Room3D {
   }
 
   moveByWorldDelta(du: number, dv: number): void {
-    const nextU = clamp(this.pos.x + du, 0.1, 0.91);
+    const nextU = clamp(this.pos.x + du, U_MIN, U_MAX);
     if (!this.collides(nextU, this.pos.y)) this.pos.x = nextU;
-    const nextV = clamp(this.pos.y + dv, 0.1, 0.91);
+    const nextV = clamp(this.pos.y + dv, U_MIN, U_MAX);
     if (!this.collides(this.pos.x, nextV)) this.pos.y = nextV;
   }
 
@@ -398,8 +408,120 @@ export class Room3D {
     }
   }
 
+  /** True if Tabby can stand at (u, v): inside the floor and clear of furniture. */
+  isFree(u: number, v: number): boolean {
+    return u >= U_MIN && u <= U_MAX && v >= U_MIN && v <= U_MAX && !this.collides(u, v);
+  }
+
+  /** The free spot nearest to (u, v), so a target whose stand point sits in furniture is still reachable. */
+  nearestFree(u: number, v: number): [number, number] {
+    if (this.isFree(u, v)) return [u, v];
+    for (let r = GRID; r < 0.4; r += GRID) {
+      let best: [number, number] | null = null;
+      let bestD = Infinity;
+      for (let a = 0; a < 32; a++) {
+        const cu = u + Math.cos((a / 32) * Math.PI * 2) * r;
+        const cv = v + Math.sin((a / 32) * Math.PI * 2) * r;
+        if (!this.isFree(cu, cv)) continue;
+        // Prefer spots Tabby can already walk to from where she stands.
+        const d = Math.hypot(cu - this.pos.x, cv - this.pos.y);
+        if (d < bestD) {
+          bestD = d;
+          best = [cu, cv];
+        }
+      }
+      if (best) return best;
+    }
+    return [u, v];
+  }
+
+  /** True if a straight walk from a to b doesn't clip furniture. */
+  private clearLine(a: [number, number], b: [number, number]): boolean {
+    const steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / (GRID / 2));
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      if (!this.isFree(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Waypoints from Tabby's position to (u, v) around furniture (A* on a small grid,
+   * then smoothed to straight runs). Ends at the nearest free spot if (u, v) is blocked.
+   * Returns [] if there's no way there.
+   */
+  findPath(u: number, v: number): [number, number][] {
+    const start: [number, number] = [this.pos.x, this.pos.y];
+    const goal = this.nearestFree(u, v);
+    if (this.clearLine(start, goal)) return [goal];
+
+    const n = Math.round((U_MAX - U_MIN) / GRID) + 1;
+    const cell = (x: number) => Math.max(0, Math.min(n - 1, Math.round((x - U_MIN) / GRID)));
+    const at = (i: number): [number, number] => [U_MIN + (i % n) * GRID, U_MIN + Math.floor(i / n) * GRID];
+    const free = (i: number) => {
+      const [cu, cv] = at(i);
+      return this.isFree(cu, cv);
+    };
+    const s = cell(start[1]) * n + cell(start[0]);
+    const g = cell(goal[1]) * n + cell(goal[0]);
+    const h = (i: number) => Math.hypot(at(i)[0] - at(g)[0], at(i)[1] - at(g)[1]);
+    const cost = new Map<number, number>([[s, 0]]);
+    const from = new Map<number, number>();
+    const open = new Set<number>([s]);
+    let found = false;
+    while (open.size) {
+      let cur = -1;
+      let curF = Infinity;
+      for (const i of open) {
+        const f = (cost.get(i) ?? Infinity) + h(i);
+        if (f < curF) {
+          curF = f;
+          cur = i;
+        }
+      }
+      if (cur === g) {
+        found = true;
+        break;
+      }
+      open.delete(cur);
+      const cx = cur % n;
+      const cy = Math.floor(cur / n);
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const nx = cx + dx;
+          const ny = cy + dy;
+          if (nx < 0 || ny < 0 || nx >= n || ny >= n) continue;
+          const ni = ny * n + nx;
+          if (ni !== g && !free(ni)) continue;
+          const c = (cost.get(cur) ?? 0) + Math.hypot(dx, dy) * GRID;
+          if (c < (cost.get(ni) ?? Infinity)) {
+            cost.set(ni, c);
+            from.set(ni, cur);
+            open.add(ni);
+          }
+        }
+      }
+    }
+    if (!found) return [];
+
+    const cells: [number, number][] = [];
+    for (let i: number | undefined = g; i !== undefined && i !== s; i = from.get(i)) cells.unshift(at(i));
+    cells[cells.length - 1] = goal;
+    // Keep only the corners: skip any waypoint Tabby can walk past in a straight line.
+    const path: [number, number][] = [];
+    let last = start;
+    for (let i = 0; i < cells.length; i++) {
+      const next = cells[i + 1];
+      if (next && this.clearLine(last, next)) continue;
+      path.push(cells[i]);
+      last = cells[i];
+    }
+    return path;
+  }
+
   private collides(u: number, v: number): boolean {
-    const r = 0.065;
+    const r = 0.045; // Tabby's own footprint
     for (const o of this.obstacles) {
       if (Math.abs(u - o.u) < o.ru + r && Math.abs(v - o.v) < o.rv + r) return true;
     }
@@ -504,7 +626,9 @@ export class Room3D {
       this.boilObjects.push({ obj: ent.mesh, baseX: 0, baseY: opts.height / 2 });
     }
     if (opts.obstacle) {
-      this.obstacles.push({ u: opts.u, v: opts.v, ru: opts.obstacle[0], rv: opts.obstacle[1] });
+      // A cutout stands on its front corner, so its footprint sits behind (up-screen of) its feet.
+      const [ru, rv] = opts.obstacle;
+      this.obstacles.push({ u: opts.u - ru, v: opts.v - rv, ru, rv });
     }
     if (opts.targetKey) {
       const img = tex.image as HTMLImageElement | undefined;
@@ -540,15 +664,15 @@ export class Room3D {
     // Center table (with candle, receipt & phone — Tabby woke up under this one!)
     const [cTx, cTy] = this.addForegroundProp({
       artKey: 'prop.table-clues',
-      u: 0.50,
-      v: 0.44,
+      u: 0.64,
+      v: 0.70,
       height: 175,
       obstacle: [0.11, 0.11],
       targetKey: 'h:tablecloth',
     });
     this.targets.set('h:tablecloth', {
       key: 'h:tablecloth',
-      stand: [0.52, 0.64],
+      stand: [0.66, 0.8],
       anchor: new THREE.Vector3(cTx, cTy - 178, 0),
     });
 
@@ -556,22 +680,22 @@ export class Room3D {
     this.clickRects.push({ x0: cTx - 22, y0: cTy - 135, x1: cTx + 28, y1: cTy - 88, targetKey: 'h:bill' });
     this.targets.set('h:bill', {
       key: 'h:bill',
-      stand: [0.43, 0.62],
+      stand: [0.54, 0.8],
       anchor: new THREE.Vector3(cTx - 10, cTy - 155, 0),
     });
 
     this.clickRects.push({ x0: cTx + 28, y0: cTy - 150, x1: cTx + 76, y1: cTy - 104, targetKey: 'h:phone' });
     this.targets.set('h:phone', {
       key: 'h:phone',
-      stand: [0.64, 0.56],
+      stand: [0.77, 0.7],
       anchor: new THREE.Vector3(cTx + 44, cTy - 160, 0),
     });
 
     // Front-left dining table (candle)
     this.addForegroundProp({
       artKey: 'prop.table-candle',
-      u: 0.25,
-      v: 0.74,
+      u: 0.26,
+      v: 0.72,
       height: 164,
       obstacle: [0.10, 0.10],
     });
@@ -579,19 +703,19 @@ export class Room3D {
     // Right dining table (salt & pepper)
     this.addForegroundProp({
       artKey: 'prop.table-shakers',
-      u: 0.78,
-      v: 0.58,
+      u: 0.8,
+      v: 0.4,
       height: 164,
       obstacle: [0.10, 0.10],
     });
 
     // --- Background wall props baked cleanly into the B3 room plate ---
     // Host podium & closing checklist (back corner)
-    this.obstacles.push({ u: 0.08, v: 0.14, ru: 0.10, rv: 0.10 });
+    this.obstacles.push({ u: 0.18, v: 0.18, ru: 0.06, rv: 0.06 });
     this.clickRects.push({ x0: 600, y0: 270, x1: 682, y1: 400, targetKey: 'h:checklist' });
     this.targets.set('h:checklist', {
       key: 'h:checklist',
-      stand: [0.19, 0.24],
+      stand: [0.34, 0.25],
       anchor: new THREE.Vector3(642, 265, 0),
     });
 
@@ -599,7 +723,7 @@ export class Room3D {
     this.clickRects.push({ x0: 656, y0: 186, x1: 710, y1: 248, targetKey: 'h:clock' });
     this.targets.set('h:clock', {
       key: 'h:clock',
-      stand: [0.24, 0.14],
+      stand: [0.32, 0.12],
       anchor: new THREE.Vector3(682, 180, 0),
     });
 
@@ -607,7 +731,7 @@ export class Room3D {
     this.clickRects.push({ x0: 710, y0: 215, x1: 874, y1: 334, targetKey: 'h:paintings' });
     this.targets.set('h:paintings', {
       key: 'h:paintings',
-      stand: [0.54, 0.14],
+      stand: [0.5, 0.12],
       anchor: new THREE.Vector3(792, 210, 0),
     });
 
@@ -615,7 +739,7 @@ export class Room3D {
     this.clickRects.push({ x0: 330, y0: 150, x1: 586, y1: 410, targetKey: 'h:windows' });
     this.targets.set('h:windows', {
       key: 'h:windows',
-      stand: [0.14, 0.56],
+      stand: [0.14, 0.42],
       anchor: new THREE.Vector3(460, 210, 0),
     });
 
@@ -625,7 +749,7 @@ export class Room3D {
       to: 'mall-entrance',
       side: 'right',
       pos: [0.88, 0.14],
-      radius: 0.16,
+      radius: 0.12,
       anchor: new THREE.Vector3(972, 248, 0),
     });
   }
@@ -702,7 +826,7 @@ export class Room3D {
     this.roomGroup.add(torchBeam);
     this.warmGlows.push({ mesh: torchBeam, baseOpacity: 0.72 });
 
-    this.obstacles.push({ u: geraldU, v: geraldV, ru: 0.08, rv: 0.08 });
+    this.obstacles.push({ u: geraldU - 0.03, v: geraldV - 0.03, ru: 0.05, rv: 0.05 });
     this.clickRects.push({ x0: gX - 58, y0: gY - 180, x1: gX + 64, y1: gY, targetKey: 'c:gerald' });
     this.targets.set('c:gerald', {
       key: 'c:gerald',
@@ -728,7 +852,7 @@ export class Room3D {
     });
 
     // Corner floor lamp obstacle so Tabby walks cleanly around the lamp base
-    this.obstacles.push({ u: 0.12, v: 0.24, ru: 0.06, rv: 0.06 });
+    this.obstacles.push({ u: 0.14, v: 0.31, ru: 0.05, rv: 0.05 });
 
     // Exit back to La Dolce Notte (recessed blush-pink doorway on left wall)
     this.clickRects.push({ x0: 344, y0: 222, x1: 454, y1: 422, exitTo: 'trattoria' });

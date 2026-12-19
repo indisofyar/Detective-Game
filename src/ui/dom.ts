@@ -44,3 +44,15 @@ export function nextTap(el: HTMLElement): Promise<void> {
     window.addEventListener('keydown', onKey);
   });
 }
+
+/**
+ * A screen point (clientX, clientY) in 1280x720 stage pixels. Works when the
+ * stage is scaled, and when it's turned 90° on a phone held upright.
+ */
+export function toStagePoint(stage: HTMLElement, clientX: number, clientY: number): [number, number] {
+  const r = stage.getBoundingClientRect();
+  const s = Number(stage.dataset.scale) || r.width / 1280;
+  const dx = clientX - (r.left + r.width / 2);
+  const dy = clientY - (r.top + r.height / 2);
+  return stage.dataset.turned === 'true' ? [640 + dy / s, 360 - dx / s] : [640 + dx / s, 360 + dy / s];
+}

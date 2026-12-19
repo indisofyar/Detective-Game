@@ -44,7 +44,8 @@ button:disabled { cursor: default; }
 
 /* Floating Editorial Storybook prompt bubble */
 .prompt {
-  position: absolute; transform: translate(-50%, -100%); z-index: 15;
+  /* Taps go through to the room, so the bubble never hides what's behind it. */
+  position: absolute; transform: translate(-50%, -100%); z-index: 15; pointer-events: none;
   min-height: 46px; padding: 8px 20px; white-space: nowrap;
   font-family: var(--font-display); font-weight: 700; font-size: 21px; color: var(--ink);
   background: var(--paper-bright); border: 2.5px solid var(--ink); border-radius: 18px;
@@ -376,16 +377,6 @@ button.chip:hover:not(:disabled) { transform: translateY(-2px); }
 @keyframes blackout { 0% { filter: brightness(1); } 15% { filter: brightness(.25); } 25% { filter: brightness(.85); } 45%, 100% { filter: brightness(0); } }
 #stage.lights-out { background: #1f243b; }
 #stage.lights-out .place { background: rgba(36, 31, 51, 0.85); color: var(--paper-bright); border-color: var(--paper-bright); }
-
-/* ------------------------------------------------------------- phones held upright */
-.rotate-hint { display: none; }
-@media (orientation: portrait) and (max-width: 700px) {
-  .rotate-hint {
-    display: flex; position: fixed; inset: 0; z-index: 100;
-    flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 30px; text-align: center;
-    background: var(--paper); color: var(--ink); font-size: 20px;
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .notebook-btn.unseen, .say-next { animation: none; }

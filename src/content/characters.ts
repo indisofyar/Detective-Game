@@ -26,4 +26,34 @@ export const characters: Record<string, Character> = {
     spriteFaces: 'left',
     color: '#c8d2ec',
   },
+  bea: {
+    id: 'bea',
+    name: 'Bea',
+    portraits: {
+      neutral: 'portrait.bea.neutral',
+    },
+    sprite: 'sprite.bea',
+    spriteFaces: 'right',
+    color: '#f0b878',
+  },
+  roz: {
+    id: 'roz',
+    name: 'Roz',
+    portraits: {
+      neutral: 'portrait.roz.neutral',
+    },
+    sprite: 'sprite.roz',
+    spriteFaces: 'left',
+    color: '#c6d0e8',
+  },
+  dot: {
+    id: 'dot',
+    name: 'Dot',
+    portraits: {
+      neutral: 'portrait.dot.neutral',
+    },
+    sprite: 'sprite.dot',
+    spriteFaces: 'left',
+    color: '#e59a7c',
+  },
 };

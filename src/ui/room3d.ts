@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { characters } from '../content/characters';
 import { getCachedImage } from '../engine/preloader';
-import type { Scene } from '../engine/types';
+import type { RoomMood, Scene } from '../engine/types';
 import { makeLightPoolTexture, makeShadowBlobTexture, makeTorchBeamTexture } from './textures';
 
 export interface RoomTarget3D {
@@ -51,23 +51,32 @@ interface SpriteEntity {
 const STAGE_W = 1280;
 const STAGE_H = 720;
 
-// Exact isometric walkable floor diamond measured from the B3 16:9 clean plates:
-//   (u=0, v=0) -> back corner (640, 326)
-//   (u=1, v=0) -> right corner (1008, 488)
-//   (u=0, v=1) -> left corner (272, 488)
-//   (u=1, v=1) -> front-bottom corner (640, 650)
+// Mobile-first wider rectangular isometric floor diamond (widened 1.34x horizontally):
+//   (u=0, v=0) -> back corner (640, 325)
+//   (u=1, v=0) -> right corner (1133, 490)
+//   (u=0, v=1) -> left corner (147, 490)
+//   (u=1, v=1) -> front-bottom corner (640, 655)
+const SCALE_X = 1.34;
+const SCALE_Y = 1.02;
 const ORIGIN_X = 640;
-const ORIGIN_Y = 326;
-const HALF_W = 368;
-const HALF_H = 162;
+const ORIGIN_Y = 325;
+const HALF_W = 493;
+const HALF_H = 165;
 
-const PAPER_BG = 0xf5ecdc;
+const tx = (x: number) => Math.round(STAGE_W / 2 + (x - STAGE_W / 2) * SCALE_X);
+const ty = (y: number) => Math.round(STAGE_H / 2 + (y - STAGE_H / 2) * SCALE_Y);
+
+const PAPER_BG = 0xf5eedc;
+const DINNER_BG = 0xf5d8a4;
+const TRATTORIA_DARK_BG = 0x4f5572;
 
 // Walkable floor bounds in (u, v), and the pathfinding grid step.
 const U_MIN = 0.1;
 const U_MAX = 0.91;
 const GRID = 0.02;
 const NORMAL_TINT = new THREE.Color(0xffffff);
+const DINNER_TINT = new THREE.Color(0xffe7be);
+const TRATTORIA_DARK_TINT = new THREE.Color(0x525b84);
 const DARK_TINT = new THREE.Color(0x3a4269);
 
 /** Converts normalized room floor coords (u, v) in [0..1] to 1280x720 stage coords. */
@@ -111,11 +120,14 @@ export class Room3D {
 
   private tabby!: SpriteEntity;
   private actors = new Map<string, SpriteEntity>();
+  private dinnerActors: SpriteEntity[] = [];
   private warmGlows: { mesh: THREE.Mesh; baseOpacity: number }[] = [];
+  private dinnerGlows: { mesh: THREE.Mesh; baseOpacity: number }[] = [];
   private neonGlowMesh: THREE.Mesh | null = null;
   private backdropMat: THREE.MeshBasicMaterial | null = null;
   private backdropTexA: THREE.Texture | null = null;
   private backdropTexB: THREE.Texture | null = null;
+  private mood: RoomMood = 'normal';
   private lightsOut = false;
   private neonActive = false;
 
@@ -165,10 +177,11 @@ export class Room3D {
   }
 
   /** Builds the 2.5D illustrated diorama for the given scene id. */
-  loadScene(sc: Scene, opts: { spawn?: [number, number]; lightsOut?: boolean; showGerald?: boolean } = {}): void {
+  loadScene(sc: Scene, opts: { spawn?: [number, number]; lightsOut?: boolean; showGerald?: boolean; mood?: RoomMood } = {}): void {
     this.clearRoom();
     this.lightsOut = !!opts.lightsOut;
     this.neonActive = false;
+    this.mood = opts.mood ?? (sc.id === 'trattoria' ? 'dark' : 'normal');
 
     if (sc.id === 'trattoria') {
       this.buildTrattoria();
@@ -183,13 +196,37 @@ export class Room3D {
     for (const e of this.exits) e.pos = this.nearestFree(e.pos[0], e.pos[1]);
     if (!this.isFree(this.pos.x, this.pos.y)) this.pos.set(...this.nearestFree(this.pos.x, this.pos.y));
 
-    // Genuine B3 Tabby paper-cutout standee (idle with notebook + cheerful walk stride!)
+    // Genuine B3 Tabby paper-cutout standee (full-body with boots, idle + walk stride)
     const idleTex = this.getArtTexture(characters.tabby.sprite);
     const walkTex = characters.tabby.spriteWalk ? this.getArtTexture(characters.tabby.spriteWalk) : null;
-    this.tabby = this.createSpriteEntity(idleTex, walkTex, 152, true);
+    this.tabby = this.createSpriteEntity(idleTex, walkTex, 166, true);
+    if (this.mood === 'dinner' && sc.id === 'trattoria') {
+      this.pos.set(0.47, 0.72);
+      this.tabby.facing = 1;
+      this.tabby.flipScale = 1;
+    }
     this.syncEntityTransform(this.tabby, this.pos.x, this.pos.y);
     this.roomGroup.add(this.tabby.group);
 
+    this.applyLightingState();
+  }
+
+  setRoomMood(mood: RoomMood): void {
+    this.mood = mood;
+    const isDinner = mood === 'dinner';
+    for (const a of this.dinnerActors) a.group.visible = isDinner;
+    if (this.tabby) {
+      if (isDinner) {
+        this.pos.set(0.47, 0.72);
+        this.tabby.facing = 1;
+        this.tabby.flipScale = 1;
+      } else if (mood === 'dark') {
+        this.pos.set(0.72, 0.8);
+        this.tabby.facing = -1;
+        this.tabby.flipScale = -1;
+      }
+      this.syncEntityTransform(this.tabby, this.pos.x, this.pos.y);
+    }
     this.applyLightingState();
   }
 
@@ -344,12 +381,18 @@ export class Room3D {
       }
     }
 
-    // 3. Gerald gentle idle sway
+    // 3. Gerald & dinner friends gentle idle sway
     if (!reducedMotion) {
       for (const actor of this.actors.values()) {
         if (!actor.group.visible) continue;
         actor.mesh.position.y = actor.height / 2 + Math.sin(this.animTime * 2.1 + 0.8) * 1.6;
         actor.mesh.rotation.z = Math.sin(this.animTime * 1.4) * 0.01;
+      }
+      for (let i = 0; i < this.dinnerActors.length; i++) {
+        const actor = this.dinnerActors[i];
+        if (!actor.group.visible) continue;
+        actor.mesh.position.y = actor.height / 2 + Math.sin(this.animTime * 2.6 + i * 1.7) * 2.2;
+        actor.mesh.rotation.z = Math.sin(this.animTime * 1.9 + i * 1.1) * 0.018;
       }
     }
 
@@ -357,7 +400,10 @@ export class Room3D {
     if (!this.lightsOut) {
       const pulse = reducedMotion ? 1 : 0.88 + Math.sin(this.animTime * 2.9) * 0.12 + Math.sin(this.animTime * 6.7) * 0.04;
       for (const g of this.warmGlows) {
-        (g.mesh.material as THREE.MeshBasicMaterial).opacity = g.baseOpacity * pulse;
+        if (g.mesh.visible) (g.mesh.material as THREE.MeshBasicMaterial).opacity = g.baseOpacity * pulse;
+      }
+      for (const g of this.dinnerGlows) {
+        if (g.mesh.visible) (g.mesh.material as THREE.MeshBasicMaterial).opacity = g.baseOpacity * pulse;
       }
     }
 
@@ -393,13 +439,27 @@ export class Room3D {
   }
 
   private applyLightingState(): void {
-    const tint = this.lightsOut ? DARK_TINT : NORMAL_TINT;
+    let tint = NORMAL_TINT;
     if (this.lightsOut) {
+      tint = DARK_TINT;
       this.renderer.setClearColor(0x1f243b, 1);
       for (const g of this.warmGlows) g.mesh.visible = false;
+      for (const g of this.dinnerGlows) g.mesh.visible = false;
+    } else if (this.mood === 'dinner') {
+      tint = DINNER_TINT;
+      this.renderer.setClearColor(DINNER_BG, 1);
+      for (const g of this.warmGlows) g.mesh.visible = true;
+      for (const g of this.dinnerGlows) g.mesh.visible = true;
+    } else if (this.mood === 'dark') {
+      tint = TRATTORIA_DARK_TINT;
+      this.renderer.setClearColor(TRATTORIA_DARK_BG, 1);
+      for (const g of this.warmGlows) g.mesh.visible = false;
+      for (const g of this.dinnerGlows) g.mesh.visible = false;
     } else {
+      tint = NORMAL_TINT;
       this.renderer.setClearColor(PAPER_BG, 1);
       for (const g of this.warmGlows) g.mesh.visible = true;
+      for (const g of this.dinnerGlows) g.mesh.visible = false;
     }
     for (const m of this.tintableMats) {
       m.color.copy(tint);
@@ -537,7 +597,9 @@ export class Room3D {
     this.targets.clear();
     this.exits = [];
     this.actors.clear();
+    this.dinnerActors = [];
     this.warmGlows = [];
+    this.dinnerGlows = [];
     this.neonGlowMesh = null;
     this.backdropMat = null;
     this.backdropTexA = null;
@@ -649,14 +711,14 @@ export class Room3D {
   private buildTrattoria(): void {
     this.addBackdrop('bg.trattoria', 'bg.trattoria.b');
 
-    // Subtle animated warm golden glow over the window sunbeams on the floor
+    // Warm golden glow over the window sunbeams on the floor (on during dinner, off in dark mode)
     const winGlow = new THREE.Mesh(
-      new THREE.PlaneGeometry(340, 200),
-      new THREE.MeshBasicMaterial({ map: this.amberGlowTex, transparent: true, opacity: 0.2, depthWrite: false }),
+      new THREE.PlaneGeometry(460, 220),
+      new THREE.MeshBasicMaterial({ map: this.amberGlowTex, transparent: true, opacity: 0.28, depthWrite: false }),
     );
-    winGlow.position.set(490, STAGE_H - 465, -2);
+    winGlow.position.set(tx(490), STAGE_H - ty(465), -2);
     this.roomGroup.add(winGlow);
-    this.warmGlows.push({ mesh: winGlow, baseOpacity: 0.2 });
+    this.warmGlows.push({ mesh: winGlow, baseOpacity: 0.28 });
 
     // --- Three real B3 depth-sorted dining tables (Tabby walks behind AND in front of all 3!) ---
     // Center table (with candle, receipt & phone — Tabby woke up under this one!)
@@ -673,6 +735,39 @@ export class Room3D {
       stand: [0.66, 0.8],
       anchor: new THREE.Vector3(cTx, cTy - 178, 0),
     });
+
+    // Extra warm golden candlelight pools around the dining tables during the warm dinner cold open!
+    const tableGlow = new THREE.Mesh(
+      new THREE.PlaneGeometry(540, 340),
+      new THREE.MeshBasicMaterial({ map: this.amberGlowTex, transparent: true, opacity: 0.56, depthWrite: false }),
+    );
+    tableGlow.position.set(cTx, STAGE_H - (cTy - 92), 45);
+    this.roomGroup.add(tableGlow);
+    this.dinnerGlows.push({ mesh: tableGlow, baseOpacity: 0.56 });
+
+    const roomWarmth = new THREE.Mesh(
+      new THREE.PlaneGeometry(1080, 600),
+      new THREE.MeshBasicMaterial({ map: this.amberGlowTex, transparent: true, opacity: 0.24, depthWrite: false }),
+    );
+    roomWarmth.position.set(STAGE_W / 2, STAGE_H / 2 + 20, 44);
+    this.roomGroup.add(roomWarmth);
+    this.dinnerGlows.push({ mesh: roomWarmth, baseOpacity: 0.24 });
+
+    // Dinner Club friends gathered around the center table (visible ONLY during the 'dinner' cold open!)
+    const isDinner = this.mood === 'dinner';
+    const friends: { key: 'bea' | 'roz' | 'dot'; u: number; v: number; height: number }[] = [
+      { key: 'bea', u: 0.48, v: 0.56, height: 150 },
+      { key: 'roz', u: 0.61, v: 0.47, height: 164 },
+      { key: 'dot', u: 0.75, v: 0.57, height: 134 },
+    ];
+    for (const f of friends) {
+      const tex = this.getArtTexture(characters[f.key].sprite);
+      const ent = this.createSpriteEntity(tex, null, f.height, true);
+      this.syncEntityTransform(ent, f.u, f.v);
+      ent.group.visible = isDinner;
+      this.roomGroup.add(ent.group);
+      this.dinnerActors.push(ent);
+    }
 
     // Specific click regions for The Bill (center-left of table top) & My Phone (upper-right of table top)
     this.clickRects.push({ x0: cTx - 22, y0: cTy - 135, x1: cTx + 28, y1: cTy - 88, targetKey: 'h:bill' });
@@ -692,68 +787,68 @@ export class Room3D {
     // Front-left dining table (candle)
     this.addForegroundProp({
       artKey: 'prop.table-candle',
-      u: 0.26,
+      u: 0.24,
       v: 0.72,
       height: 164,
-      obstacle: [0.10, 0.10],
+      obstacle: [0.09, 0.09],
     });
 
     // Right dining table (salt & pepper)
     this.addForegroundProp({
       artKey: 'prop.table-shakers',
-      u: 0.8,
-      v: 0.4,
+      u: 0.82,
+      v: 0.42,
       height: 164,
-      obstacle: [0.10, 0.10],
+      obstacle: [0.09, 0.09],
     });
 
-    // --- Background wall props baked cleanly into the B3 room plate ---
+    // --- Background wall props baked cleanly into the widened B3 room plate ---
     // Host podium & closing checklist (back corner)
     this.obstacles.push({ u: 0.18, v: 0.18, ru: 0.06, rv: 0.06 });
-    this.clickRects.push({ x0: 600, y0: 270, x1: 682, y1: 400, targetKey: 'h:checklist' });
+    this.clickRects.push({ x0: tx(600), y0: ty(270), x1: tx(682), y1: ty(400), targetKey: 'h:checklist' });
     this.targets.set('h:checklist', {
       key: 'h:checklist',
       stand: [0.34, 0.25],
-      anchor: new THREE.Vector3(642, 265, 0),
+      anchor: new THREE.Vector3(tx(642), ty(265), 0),
     });
 
     // Wall clock (2:00)
-    this.clickRects.push({ x0: 656, y0: 186, x1: 710, y1: 248, targetKey: 'h:clock' });
+    this.clickRects.push({ x0: tx(656), y0: ty(186), x1: tx(710), y1: ty(248), targetKey: 'h:clock' });
     this.targets.set('h:clock', {
       key: 'h:clock',
       stand: [0.32, 0.12],
-      anchor: new THREE.Vector3(682, 180, 0),
+      anchor: new THREE.Vector3(tx(682), ty(180), 0),
     });
 
     // Framed Italian paintings
-    this.clickRects.push({ x0: 710, y0: 215, x1: 874, y1: 334, targetKey: 'h:paintings' });
+    this.clickRects.push({ x0: tx(710), y0: ty(215), x1: tx(874), y1: ty(334), targetKey: 'h:paintings' });
     this.targets.set('h:paintings', {
       key: 'h:paintings',
       stand: [0.5, 0.12],
-      anchor: new THREE.Vector3(792, 210, 0),
+      anchor: new THREE.Vector3(tx(792), ty(210), 0),
     });
 
     // Arched glowing windows on back-left wall
-    this.clickRects.push({ x0: 330, y0: 150, x1: 586, y1: 410, targetKey: 'h:windows' });
+    this.clickRects.push({ x0: tx(330), y0: ty(150), x1: tx(586), y1: ty(410), targetKey: 'h:windows' });
     this.targets.set('h:windows', {
       key: 'h:windows',
       stand: [0.14, 0.42],
-      anchor: new THREE.Vector3(460, 210, 0),
+      anchor: new THREE.Vector3(tx(460), ty(210), 0),
     });
 
     // Exit doorway into Starlight Mall (far-right of back-right wall)
-    this.clickRects.push({ x0: 882, y0: 260, x1: 985, y1: 470, exitTo: 'mall-entrance' });
+    this.clickRects.push({ x0: tx(882), y0: ty(260), x1: tx(985), y1: ty(470), exitTo: 'mall-entrance' });
     this.exits.push({
       to: 'mall-entrance',
       side: 'right',
       pos: [0.88, 0.14],
       radius: 0.12,
-      anchor: new THREE.Vector3(972, 248, 0),
+      anchor: new THREE.Vector3(tx(958), ty(222), 0),
     });
   }
 
   // =========================================================================
-  // Scene 2: Starlight Mall Main Entrance (100% Genuine B3 Reference Plate!)
+  // Scene 2: Starlight Mall Main Entrance (Widened B3 Reference Plate!)
   // =========================================================================
 
   private buildMallEntrance(showGerald: boolean): void {
@@ -761,19 +856,19 @@ export class Room3D {
 
     // Subtle animated warm golden glow pulsing over the B3 corner floor lamp pool
     const lampGlow = new THREE.Mesh(
-      new THREE.PlaneGeometry(250, 260),
+      new THREE.PlaneGeometry(310, 265),
       new THREE.MeshBasicMaterial({ map: this.amberGlowTex, transparent: true, opacity: 0.22, depthWrite: false }),
     );
-    lampGlow.position.set(568, STAGE_H - 345, -2);
+    lampGlow.position.set(tx(568), STAGE_H - ty(345), -2);
     this.roomGroup.add(lampGlow);
     this.warmGlows.push({ mesh: lampGlow, baseOpacity: 0.22 });
 
     // Dynamic blush-pink neon glow pouring out of the Trattoria doorway (blazes at cliffhanger!)
     this.neonGlowMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(340, 240),
+      new THREE.PlaneGeometry(420, 245),
       new THREE.MeshBasicMaterial({ map: this.pinkGlowTex, transparent: true, opacity: 0.24, depthWrite: false }),
     );
-    this.neonGlowMesh.position.set(428, STAGE_H - 455, -1);
+    this.neonGlowMesh.position.set(tx(428), STAGE_H - ty(455), -1);
     this.roomGroup.add(this.neonGlowMesh);
 
     // --- Real B3 Depth-Sorted Foreground Cutout Props ---
@@ -782,32 +877,32 @@ export class Room3D {
       artKey: 'prop.mall-bench',
       u: 0.87,
       v: 0.68,
-      height: 158,
-      obstacle: [0.09, 0.16],
+      height: 128,
+      obstacle: [0.08, 0.14],
     });
 
-    // Front potted palm (exact B3 position near bottom corner — clear of Tabby's spawn!)
+    // Front potted palm (near bottom corner — clear of Tabby's spawn!)
     const [pX, pY] = this.addForegroundProp({
       artKey: 'prop.mall-palm',
       u: 0.66,
       v: 0.90,
-      height: 124,
-      obstacle: [0.07, 0.07],
+      height: 98,
+      obstacle: [0.06, 0.06],
       targetKey: 'h:palm',
     });
     // Also allow clicking the left potted palm baked against the left wall!
-    this.clickRects.push({ x0: 274, y0: 332, x1: 392, y1: 505, targetKey: 'h:palm' });
+    this.clickRects.push({ x0: tx(274), y0: ty(332), x1: tx(392), y1: ty(505), targetKey: 'h:palm' });
     this.targets.set('h:palm', {
       key: 'h:palm',
       stand: [0.46, 0.78],
       anchor: new THREE.Vector3(pX, pY - 130, 0),
     });
 
-    // --- Gerald (100% genuine B3 sleepy basset hound paper standee + flashlight beam!) ---
+    // --- Gerald (full-body B3 sleepy basset hound paper standee with boots + flashlight beam!) ---
     const geraldU = 0.50;
     const geraldV = 0.36;
     const geraldTex = this.getArtTexture(characters.gerald.sprite);
-    const gerald = this.createSpriteEntity(geraldTex, null, 184, true);
+    const gerald = this.createSpriteEntity(geraldTex, null, 198, true);
     const [gX, gY] = this.syncEntityTransform(gerald, geraldU, geraldV);
     gerald.group.visible = showGerald;
     this.roomGroup.add(gerald.group);
@@ -815,51 +910,51 @@ export class Room3D {
 
     // Gerald's warm golden stippled crayon flashlight beam shining down-right toward the bench!
     const torchBeam = new THREE.Mesh(
-      new THREE.PlaneGeometry(175, 95),
+      new THREE.PlaneGeometry(185, 95),
       new THREE.MeshBasicMaterial({ map: this.torchTex, transparent: true, opacity: 0.72, depthWrite: false }),
     );
-    torchBeam.position.set(gX + 110, STAGE_H - (gY - 12), -0.5);
+    torchBeam.position.set(gX + 112, STAGE_H - (gY - 22), -0.5);
     torchBeam.rotation.z = -0.35;
     torchBeam.visible = showGerald;
     this.roomGroup.add(torchBeam);
     this.warmGlows.push({ mesh: torchBeam, baseOpacity: 0.72 });
 
     this.obstacles.push({ u: geraldU - 0.03, v: geraldV - 0.03, ru: 0.05, rv: 0.05 });
-    this.clickRects.push({ x0: gX - 58, y0: gY - 180, x1: gX + 64, y1: gY, targetKey: 'c:gerald' });
+    this.clickRects.push({ x0: gX - 58, y0: gY - 196, x1: gX + 64, y1: gY, targetKey: 'c:gerald' });
     this.targets.set('c:gerald', {
       key: 'c:gerald',
       stand: [geraldU - 0.14, geraldV + 0.16],
-      anchor: new THREE.Vector3(gX, gY - 190, 0),
+      anchor: new THREE.Vector3(gX, gY - 204, 0),
     });
 
     // --- Background Mall Wall Props ---
     // Corrugated security shutters + STARLIGHT MALL entrance
-    this.clickRects.push({ x0: 694, y0: 210, x1: 936, y1: 452, targetKey: 'h:shutters' });
+    this.clickRects.push({ x0: tx(694), y0: ty(210), x1: tx(936), y1: ty(452), targetKey: 'h:shutters' });
     this.targets.set('h:shutters', {
       key: 'h:shutters',
       stand: [0.54, 0.14],
-      anchor: new THREE.Vector3(815, 250, 0),
+      anchor: new THREE.Vector3(tx(815), ty(250), 0),
     });
 
     // Security keypad panel
-    this.clickRects.push({ x0: 938, y0: 356, x1: 990, y1: 432, targetKey: 'h:panel' });
+    this.clickRects.push({ x0: tx(938), y0: ty(356), x1: tx(990), y1: ty(432), targetKey: 'h:panel' });
     this.targets.set('h:panel', {
       key: 'h:panel',
       stand: [0.82, 0.15],
-      anchor: new THREE.Vector3(962, 345, 0),
+      anchor: new THREE.Vector3(tx(962), ty(345), 0),
     });
 
     // Corner floor lamp obstacle so Tabby walks cleanly around the lamp base
     this.obstacles.push({ u: 0.14, v: 0.31, ru: 0.05, rv: 0.05 });
 
     // Exit back to La Dolce Notte (recessed blush-pink doorway on left wall)
-    this.clickRects.push({ x0: 344, y0: 222, x1: 454, y1: 422, exitTo: 'trattoria' });
+    this.clickRects.push({ x0: tx(344), y0: ty(222), x1: tx(454), y1: ty(422), exitTo: 'trattoria' });
     this.exits.push({
       to: 'trattoria',
       side: 'left',
       pos: [0.14, 0.56],
       radius: 0.16,
-      anchor: new THREE.Vector3(398, 212, 0),
+      anchor: new THREE.Vector3(tx(398), ty(212), 0),
     });
   }
 }

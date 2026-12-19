@@ -34,13 +34,17 @@ export interface Line {
   sfx?: SoundKey;
 }
 
+export type RoomMood = 'dinner' | 'dark' | 'normal';
+
 export type Action =
   | { say: Line | Line[] }
   | { give: string[] }
   | { flag: string }
   | { goto: string }
   | { talk: string }
-  | { effect: 'blackout' | 'flash' | 'neon' }
+  | { effect: 'blackout' | 'flash' | 'neon' | 'fade-to-black' | 'fade-from-black' }
+  | { roomMood: RoomMood }
+  | { wait: number }
   | { photoReel: ArtKey[] }
   | { title: string; sub?: string }
   /** Plays a sound; `wait` holds the next action for that many ms. */

@@ -5,7 +5,7 @@ import { cliffhanger, coldOpen, scenes } from '../content/scenes';
 import { voices } from '../content/sounds';
 import { wordById } from '../content/words';
 import { check, clearSave, giveWords, save, setFlag, type GameState } from '../engine/state';
-import type { Action, CharacterPlacement, Exit, Hotspot, Line, PhotoShot, Scene } from '../engine/types';
+import type { Action, CharacterPlacement, Exit, Hotspot, Line, PhotoShot, RoomMood, Scene } from '../engine/types';
 import { h, nextTap, reducedMotion, toStagePoint, wait } from './dom';
 import { Notebook } from './notebook';
 import { Room3D } from './room3d';
@@ -35,6 +35,7 @@ export class Game {
   private toastEl = h('div', { class: 'toasts', 'aria-live': 'polite' });
   readonly overlayEl = h('div', { class: 'overlays' });
   private fxEl = h('div', { class: 'fx' });
+  private fadeEl: HTMLElement | null = null;
 
   private room: Room3D;
 
@@ -83,13 +84,14 @@ export class Game {
     const savedPos = this.state.pos;
     // Guard against legacy pixel / old 3D coordinates in older localStorage saves
     const valid3D = savedPos && savedPos[0] >= 0.06 && savedPos[0] <= 0.94 && savedPos[1] >= 0.06 && savedPos[1] <= 0.94 ? savedPos : undefined;
-    this.loadCurrentScene(valid3D);
+    const initialMood: RoomMood | undefined = isNewGame && this.state.scene === 'trattoria' ? 'dinner' : undefined;
+    this.loadCurrentScene(valid3D, initialMood);
     requestAnimationFrame((t) => this.frame(t));
     if (isNewGame) {
       this.busy = true;
-      this.viewport.classList.add('hidden-scene');
+      this.stage.classList.add('cinematic');
       await this.run(coldOpen);
-      this.viewport.classList.remove('hidden-scene');
+      this.stage.classList.remove('cinematic');
       this.busy = false;
     }
     await this.enterScene();
@@ -109,12 +111,14 @@ export class Game {
         this.talkOpen = false;
         await this.maybeCliffhanger();
       } else if ('effect' in a) await this.effect(a.effect);
+      else if ('roomMood' in a) this.setRoomMood(a.roomMood);
       else if ('photoReel' in a) await this.photoReel(a.photoReel);
       else if ('title' in a) await this.titleCard(a.title, a.sub);
       else if ('sfx' in a) {
         sound.play(a.sfx);
         if (a.wait) await wait(a.wait);
-      } else if ('end' in a) await this.endScreen();
+      } else if ('wait' in a) await wait(reducedMotion() ? 0 : a.wait);
+      else if ('end' in a) await this.endScreen();
       this.persist();
     }
   }
@@ -225,12 +229,28 @@ export class Game {
     await this.enterScene();
   }
 
-  private loadCurrentScene(spawn?: [number, number]): void {
+  private loadCurrentScene(spawn?: [number, number], mood?: RoomMood): void {
     const s = this.scene;
     const lightsOut = this.state.flags.includes('lights-out');
     const showGerald = s.characters.some((c) => c.character === 'gerald' && check(this.state, c.when));
-    this.room.loadScene(s, { spawn, lightsOut, showGerald });
+    const effectiveMood: RoomMood = mood ?? (s.id === 'trattoria' ? 'dark' : 'normal');
+    this.room.loadScene(s, { spawn, lightsOut, showGerald, mood: effectiveMood });
+    this.syncStageMood(lightsOut ? 'dark' : effectiveMood);
     this.render();
+  }
+
+  private setRoomMood(mood: RoomMood): void {
+    this.room.setRoomMood(mood);
+    this.syncStageMood(mood);
+  }
+
+  private syncStageMood(mood: RoomMood): void {
+    const isDark = mood === 'dark';
+    const isDinner = mood === 'dinner';
+    this.stage.classList.toggle('trattoria-dark', isDark);
+    this.stage.classList.toggle('dinner-warm', isDinner);
+    document.body.classList.toggle('trattoria-dark', isDark);
+    document.body.classList.toggle('dinner-warm', isDinner);
   }
 
   private async enterScene(): Promise<void> {
@@ -671,13 +691,29 @@ export class Game {
 
   // ------------------------------------------------------------------ effects
 
-  async effect(kind: 'blackout' | 'flash' | 'neon'): Promise<void> {
+  async effect(kind: 'blackout' | 'flash' | 'neon' | 'fade-to-black' | 'fade-from-black'): Promise<void> {
     const motion = !reducedMotion();
     if (kind === 'flash') {
       const f = h('div', { class: 'flash' });
       this.fxEl.append(f);
       await wait(motion ? 380 : 0);
       f.remove();
+    } else if (kind === 'fade-to-black') {
+      if (!this.fadeEl) {
+        this.fadeEl = h('div', { class: 'fade-black' });
+        this.overlayEl.append(this.fadeEl);
+      }
+      // Force layout before adding .in so CSS transition fires smoothly
+      void this.fadeEl.offsetWidth;
+      this.fadeEl.classList.add('in');
+      await wait(motion ? 750 : 0);
+    } else if (kind === 'fade-from-black') {
+      if (this.fadeEl) {
+        this.fadeEl.classList.remove('in');
+        await wait(motion ? 800 : 0);
+        this.fadeEl.remove();
+        this.fadeEl = null;
+      }
     } else if (kind === 'blackout') {
       sound.play('blackout');
       this.stage.classList.add('blackout');

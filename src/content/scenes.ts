@@ -180,7 +180,7 @@ const mallEntrance: Scene = {
   onFirstEnter: [
     { say: [
       { who: 'tabby', mood: 'worried', text: 'The shutters are down. "CLOSING 10 PM. See you tomorrow!" Very cheerful.' },
-      { who: 'narrator', text: 'A torch beam swings across the tiles, followed slowly by a basset hound in a cap.' },
+      { who: 'narrator', text: 'A torch beam sweeps the ceiling, not the floor, followed slowly by a basset hound in a cap, holding a battered notebook.' },
     ] },
     { talk: 'gerald' },
   ],
@@ -218,7 +218,6 @@ const mallEntrance: Scene = {
       height: 290,
       facing: 'left',
       conversation: 'gerald',
-      when: { notFlags: ['lights-out'] },
       photo: {
         id: 'gerald',
         art: 'photo.gerald-cheek',
@@ -226,7 +225,7 @@ const mallEntrance: Scene = {
         then: [
           { sfx: 'gerald.cheek' },
           { say: [
-            { who: 'gerald', mood: 'nervous', text: 'Ah! My eyes. The old guard is momentarily blinded.' },
+            { who: 'gerald', mood: 'nervous', text: 'Ah! A flash! Was that her? Did you get her?' },
             { who: 'tabby', mood: 'smug', text: 'The flash caught it: rows of little square dents on his cheek. Q, W, E... a keyboard.' },
           ] },
           { give: ['keyboard-cheek'] },
@@ -248,9 +247,14 @@ export const cliffhanger: Action[] = [
   { flag: 'lights-out' },
   { say: [
     { who: 'narrator', text: 'Every light in Starlight Mall goes out at once.' },
-    { who: 'gerald', mood: 'nervous', text: 'That is not part of the system.' },
-    { who: 'narrator', text: 'Then, back across the atrium, a pink glow. The neon over La Dolce Notte flickers on. By itself.' },
+    { who: 'tabby', mood: 'worried', text: 'Gerald? Is that the system?' },
+    { who: 'gerald', mood: 'nervous', text: 'That is not the system.' },
   ] },
   { effect: 'neon' },
+  { say: [
+    { who: 'narrator', text: 'Back across the atrium, a pink glow. The neon over La Dolce Notte flickers on. By itself.' },
+    { who: 'gerald', mood: 'nervous', text: "She's here." },
+    { who: 'narrator', text: 'He sounds terrified. He also sounds delighted.' },
+  ] },
   { end: true },
 ];

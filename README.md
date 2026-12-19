@@ -12,7 +12,7 @@ the spirit of Duck Detective, rather than pointing and clicking.
 | Room | What it tests |
 | --- | --- |
 | La Dolce Notte (the trattoria) | Walking, looking, flash photos, the "Where are my friends?" case page |
-| Starlight Mall main entrance | Card conversation with Gerald the night guard, showing a clue, the cliffhanger |
+| Starlight Mall main entrance | Gerald, the night guard who keeps a ghost log: card conversation, catching his lie with a photo and a clue, the cliffhanger |
 
 Controls: arrow keys or WASD to walk, Space/Enter/E to interact with the
 nearest thing, C for the camera, N for the notebook, M to mute sound. On a phone, tap the floor
@@ -33,12 +33,13 @@ setting in Settings > Pages > Source: GitHub Actions).
 
 ## How it's built
 
-TypeScript and Vite, with plain HTML and CSS for both the scenes and the UI.
-A room is a wide background strip with a scrolling camera, a walking Tabby
-sprite, characters and hotspots placed in world pixels, which DOM handles well
-and keeps the art easy to swap. If later scenes need lots of
-animation, a canvas engine like Phaser can render the scene layer without
-changing the content files.
+TypeScript and Vite. Each room is an illustrated isometric diorama drawn with
+three.js (`src/ui/room3d.ts`): a painted room plate, cut-out furniture and
+paper standees sorted by depth. Positions on the floor are (u, v) from 0 to 1,
+furniture has a footprint Tabby walks around (tap-to-walk finds a path), and
+each thing you can use has a tap area and a spot Tabby walks to. The UI
+(captions, talk cards, notebook) is plain HTML and CSS on top. Phones always
+play in landscape: the game turns itself sideways if the phone is upright.
 
 ```
 src/

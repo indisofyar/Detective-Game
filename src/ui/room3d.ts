@@ -218,10 +218,6 @@ export class Room3D {
 
   setLightsOut(out: boolean): void {
     this.lightsOut = out;
-    if (out) {
-      const gerald = this.actors.get('gerald');
-      if (gerald) gerald.group.visible = false;
-    }
     this.applyLightingState();
   }
 
@@ -270,9 +266,11 @@ export class Room3D {
     const wx = STAGE_W / 2 + (stageX - STAGE_W / 2) / this.camZoom + this.camOffsetX;
     const wy = STAGE_H / 2 + (stageY - STAGE_H / 2) / this.camZoom + this.camOffsetY;
 
-    // Check foreground-most click rects first (reverse order so foreground props beat background!)
-    for (let i = this.clickRects.length - 1; i >= 0; i--) {
-      const r = this.clickRects[i];
+    // Characters stand in front of everything, then foreground-most rects first
+    // (reverse order so foreground props beat background).
+    const order = [...this.clickRects].reverse();
+    order.sort((a, b) => Number(!!b.targetKey?.startsWith('c:')) - Number(!!a.targetKey?.startsWith('c:')));
+    for (const r of order) {
       if (wx >= r.x0 && wx <= r.x1 && wy >= r.y0 && wy <= r.y1) {
         if (r.exitTo) return { exitTo: r.exitTo };
         if (r.targetKey) return { targetKey: r.targetKey };

@@ -33,6 +33,7 @@ for (const s of Object.values(scenes)) {
   refs.art.push(s.background, ...(s.backgroundWhen ?? []).map((b) => b.art));
   walkActions(s.onFirstEnter, refs);
   for (const hs of s.hotspots) {
+    if (hs.art) refs.art.push(hs.art);
     walkActions(hs.look, refs);
     if (hs.photo) { refs.art.push(hs.photo.art); walkActions(hs.photo.then, refs); }
     refs.words.push(...condWords(hs.when));
@@ -56,7 +57,7 @@ for (const d of deductions) {
   refs.words.push(...blanksOf(d).map((b) => b.answer), ...condWords(d.when));
   walkActions(d.onSolve, refs);
 }
-for (const ch of Object.values(characters)) refs.art.push(ch.sprite, ...Object.values(ch.portraits));
+for (const ch of Object.values(characters)) refs.art.push(ch.sprite, ...(ch.spriteWalk ? [ch.spriteWalk] : []), ...Object.values(ch.portraits));
 
 describe('content references', () => {
   it('every word id exists', () => {
@@ -86,21 +87,31 @@ describe('content references', () => {
 
 describe('deductions', () => {
   it('reports how many blanks are right, and offers the hint after enough tries', () => {
-    const d = deductions.find((x) => x.id === 'why-locked')!;
+    const d = deductions.find((x) => x.id === 'where-friends')!;
     const s = newGame('trattoria');
-    const r1 = submitDeduction(s, d, { b1: 'headcount', b2: 'taxi' });
-    expect(r1).toMatchObject({ correct: 1, total: 5, solved: false, showHint: false });
-    const r2 = submitDeduction(s, d, { b1: 'headcount' });
+    const r1 = submitDeduction(s, d, { b1: 'bea', b2: 'dot' });
+    expect(r1).toMatchObject({ correct: 1, total: 3, solved: false, showHint: false });
+    const r2 = submitDeduction(s, d, { b1: 'bea' });
     expect(r2.showHint).toBe(true);
     const full = Object.fromEntries(blanksOf(d).map((b) => [b.blank, b.answer]));
     expect(submitDeduction(s, d, full).solved).toBe(true);
-    expect(s.solved).toContain('why-locked');
+    expect(s.solved).toContain('where-friends');
   });
 });
 
 describe('the slice can be finished', () => {
   // Plays the critical path through state alone: every word each deduction
   // needs must be obtainable before that deduction is required.
+  it('every hotspot and character stands inside its room', () => {
+    for (const sc of Object.values(scenes)) {
+      for (const hs of sc.hotspots) {
+        const [x, y, w, hh] = hs.rect;
+        expect(x >= 0 && y >= 0 && x + w <= sc.width && y + hh <= 720, `${sc.id}/${hs.id}`).toBe(true);
+        if (hs.stand) expect(hs.stand[1] >= sc.floor.top && hs.stand[1] <= sc.floor.bottom, `${sc.id}/${hs.id} stand`).toBe(true);
+      }
+      for (const c of sc.characters) expect(c.at[0] > 0 && c.at[0] < sc.width, `${sc.id}/${c.character}`).toBe(true);
+    }
+  });
   it('every deduction answer can be found somewhere in the content', () => {
     const obtainable = new Set(refs.words.filter((w) => wordIds.has(w)));
     for (const d of deductions) for (const b of blanksOf(d)) expect(obtainable.has(b.answer)).toBe(true);

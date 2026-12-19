@@ -41,15 +41,22 @@ export type Action =
   | { title: string; sub?: string }
   | { end: true };
 
+// World coordinates: every scene is a strip 720px tall and `width` px wide
+// (1680 for a 21:9 background). x runs left to right, y top to bottom.
+
 export interface Hotspot {
   id: string;
   label: string;
-  /** Position on the 1280x720 stage, in percent: [left, top, width, height]. */
+  /** The tappable area on the background, in world px: [x, y, width, height]. */
   rect: [number, number, number, number];
+  /** A picture drawn to fill the rect, for things that aren't in the background art. */
+  art?: ArtKey;
+  /** Where Tabby stands to use it, in world px. Defaults to just below the rect. */
+  stand?: [number, number];
   when?: Condition;
-  /** Tapped normally. */
+  /** Interacted with normally. */
   look: Action[];
-  /** Tapped with the camera out. Leave out if it isn't worth a shot. */
+  /** Interacted with while the camera is out. Leave out if it isn't worth a shot. */
   photo?: PhotoShot;
 }
 
@@ -57,14 +64,17 @@ export interface PhotoShot {
   id: string;
   art: ArtKey;
   caption: string;
-  /** What Tabby says when the photo develops. */
+  /** What happens once the photo has developed. */
   then: Action[];
 }
 
 export interface CharacterPlacement {
   character: string;
-  /** Position on stage in percent: [left, top, width, height]. */
-  rect: [number, number, number, number];
+  /** Where their feet are, in world px. */
+  at: [number, number];
+  /** Drawn height in px at the front of the floor. */
+  height: number;
+  facing?: 'left' | 'right';
   when?: Condition;
   conversation: string;
   photo?: PhotoShot;
@@ -73,10 +83,12 @@ export interface CharacterPlacement {
 export interface Exit {
   to: string;
   label: string;
-  /** Where the exit arrow sits: [left, top] in percent. */
-  at: [number, number];
+  /** Which edge of the room it is on. Walking into that edge uses it. */
+  side: 'left' | 'right';
+  /** Where Tabby appears in the next scene, in its world px. */
+  spawn: [number, number];
   when?: Condition;
-  /** If set and the condition fails, the exit shows but says this instead. */
+  /** If set and the condition fails, the exit says this instead. */
   locked?: { when: Condition; say: Line[] };
 }
 
@@ -86,6 +98,12 @@ export interface Scene {
   background: ArtKey;
   /** Optional override of the background once a condition holds. */
   backgroundWhen?: { when: Condition; art: ArtKey }[];
+  /** World width in px (the height is always 720). */
+  width: number;
+  /** The walkable floor band: Tabby's feet stay between these y values. */
+  floor: { top: number; bottom: number };
+  /** Where Tabby starts on a new game or a jump to this scene. */
+  spawn: [number, number];
   /** Run once, the first time the player enters. */
   onFirstEnter?: Action[];
   hotspots: Hotspot[];
@@ -99,6 +117,10 @@ export interface Character {
   /** mood -> art key. Must include 'neutral'. */
   portraits: Record<string, ArtKey>;
   sprite: ArtKey;
+  /** Shown instead of `sprite` while walking (side view). */
+  spriteWalk?: ArtKey;
+  /** Which way the sprite art faces. Used to flip it when they turn. */
+  spriteFaces?: 'left' | 'right';
   /** The colour of their name in the dialogue box. */
   color: string;
 }

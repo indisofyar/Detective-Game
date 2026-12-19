@@ -1,5 +1,5 @@
 /*
-  Night film theme (Direction 02 from the art exploration).
+  Night film lighting in the rough-grain style of the Tabby designs.
   Every colour, font and texture the UI uses comes from these variables,
   so a new art direction is a new copy of this file, not a rewrite of the game.
 */
@@ -9,10 +9,10 @@
   --shadow: #15282b;       /* teal shadow */
   --wall: #1c2b2a;
   --fountain: #2f6f73;
-  --sodium: #ffb347;       /* sodium lamp */
+  --sodium: #f0a646;       /* sodium lamp */
   --lamp: #ff9a4d;
-  --exit: #ff3b2f;         /* exit sign, halation */
-  --paper: #efe3cf;        /* paper white */
+  --exit: #e8432f;         /* exit sign, halation */
+  --paper: #efe2c4;        /* paper white */
   --paper-ink: #1a1512;
   --muted: #a9b3ac;
   --neon: #ff5fa2;

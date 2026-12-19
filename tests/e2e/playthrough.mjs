@@ -45,14 +45,25 @@ async function advance(max = 60) {
   }
   throw new Error('advance(): never went idle');
 }
-const click = async (name) => {
-  await page.getByRole('button', { name, exact: false }).first().click();
+/** Waits until something starts talking (Tabby may have to walk there first). */
+async function waitForTalk(ms = 6000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await visible('.say, .photo-layer')) return;
+    await page.waitForTimeout(100);
+  }
+}
+/** Taps a thing in the room: Tabby walks up to it and uses it. */
+const use = async (name) => {
+  await page.getByRole('button', { name, exact: true }).first().click();
+  await waitForTalk();
   await advance();
 };
 const camera = () => page.locator('.camera-btn').click();
 async function photograph(name) {
   await camera();
-  await page.getByRole('button', { name }).first().click();
+  await page.getByRole('button', { name, exact: true }).first().click();
+  await waitForTalk();
   await page.waitForTimeout(1200);
   await advance();
 }
@@ -61,7 +72,7 @@ async function solve(title, chips) {
   await page.getByRole('tab', { name: 'Cases' }).click();
   await page.getByRole('button', { name: title }).click();
   for (const c of chips) await page.locator('.chips.pick .chip', { hasText: c }).first().click();
-  await shot(`case-${title.slice(0, 10).replace(/\W/g, '')}`);
+  await shot('05-case-page');
   await page.getByRole('button', { name: 'Check it' }).click();
   await page.waitForTimeout(1800);
   await advance();
@@ -80,73 +91,50 @@ await shot('02-cold-open');
 await advance();
 await shot('03-trattoria');
 
-// Scene 1: the Trattoria
-await click('My phone');
+// Walk with the keyboard for a moment.
+await page.keyboard.down('ArrowLeft');
+await page.waitForTimeout(600);
+await shot('04-walking');
+await page.keyboard.up('ArrowLeft');
+
+// The Trattoria: look, then flash photos
+await use('My phone');
+await use('Wall clock');
 await photograph('The bill');
-await shot('04-after-bill');
-await camera();
-await shot('05-camera-mode');
-await page.getByRole('button', { name: 'Tablecloth' }).click();
-await page.waitForTimeout(1500);
-await shot('06-photo-developed');
-await advance();
+await photograph('Tablecloth');
 await photograph("Maître d's podium");
-await click('Into the mall'); // locked until the first case is solved
+await use('Into the mall'); // locked until the case page is solved
 await solve('Where do my friends think I am?', ['Bea', 'taxi', 'Dot']);
 
-// Scene 2: the locked doors, Gerald
+// The locked doors: Gerald
 await page.getByRole('button', { name: 'Into the mall' }).click();
-await page.waitForTimeout(400);
+await waitForTalk(8000);
 await advance();
-await shot('07-gerald-talk');
+await shot('06-gerald-talk');
 await talkCard('The locked doors');
 await talkCard('Have you seen my friends?');
-await talkCard('Is anyone else here?');
 await page.getByRole('tab', { name: /Show a clue/ }).click();
-await shot('08-show-a-clue');
-await page.getByRole('button', { name: 'Leave' }).click();
-await photograph('Photograph Gerald');
-
-// Scene 3: food court, Mortimer
-await page.getByRole('button', { name: 'Food court' }).click();
-await page.waitForTimeout(400);
+await page.locator('.card.word', { hasText: 'taxi' }).click();
 await advance();
-await talkCard('Cleaning so late?');
-await page.getByRole('button', { name: 'Leave' }).click();
-await shot('09-food-court');
-await photograph('Photograph Mortimer');
-await page.getByRole('button', { name: 'Talk to Mortimer' }).click();
-await advance();
-await talkCard('The diary in your apron');
-await page.getByRole('button', { name: 'Leave' }).click();
+await page.getByRole('tab', { name: 'Ask about' }).click();
+await talkCard("So we're stuck here?");
 
-// Scene 4: the deduction page
-await solve('Why are the doors locked?', ['headcount', 'one short', 'tablecloth', 'all guests out', '"O."']);
-
-// Scene 5: the cliffhanger
-await page.getByRole('button', { name: 'Back to the entrance' }).click();
-await page.waitForTimeout(400);
-await page.getByRole('button', { name: 'Talk to Gerald' }).click();
-await advance();
-await talkCard('Someone hid me');
-await page.getByRole('tab', { name: /Show a clue/ }).click();
-await page.locator('.card.word', { hasText: 'loading dock' }).click();
 // The blackout and neon play between lines, so keep tapping until the end screen.
 for (let i = 0; i < 15 && !(await visible('.end-screen')); i++) {
   await advance();
   await page.waitForTimeout(900);
-  if (i === 1) await shot('10-blackout');
+  if (i === 1) await shot('07-blackout');
 }
-await shot('11-end');
+await shot('08-end');
 
 const ended = await visible('.end-screen');
 console.log(JSON.stringify({ ended, errors }, null, 2));
 
 // Phone in landscape
 const phone = await browser.newPage({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
-await phone.goto(url + '?scene=food-court&words=all');
+await phone.goto(url + '?scene=trattoria');
 await phone.waitForTimeout(800);
-await phone.screenshot({ path: `${out}/12-phone-landscape.png` });
+await phone.screenshot({ path: `${out}/09-phone-landscape.png` });
 
 await browser.close();
 if (!ended || errors.length) process.exit(1);

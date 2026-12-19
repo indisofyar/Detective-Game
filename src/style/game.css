@@ -15,45 +15,60 @@ button:disabled { cursor: default; }
   overflow: hidden; background: var(--night);
 }
 
-/* ------------------------------------------------------------- scene */
-.scene { position: absolute; inset: 0; filter: var(--scene-filter); transition: opacity .25s; }
-.scene.fade, .scene.hidden-scene { opacity: 0; }
-.scene .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* ------------------------------------------------------------- the room */
+.viewport { position: absolute; inset: 0; overflow: hidden; filter: var(--scene-filter); transition: opacity .25s; }
+.viewport.fade, .viewport.hidden-scene { opacity: 0; }
+.world { position: absolute; left: 0; top: 0; height: 720px; will-change: transform; }
+.world .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 
-.hotspot, .actor {
-  position: absolute; background: transparent; border: 0; padding: 0;
-  border-radius: 10px;
-}
-.hotspot:hover, .hotspot:focus-visible { background: rgba(255, 179, 71, .08); box-shadow: inset 0 0 0 2px rgba(255, 179, 71, .35); }
-.actor img { width: 100%; height: 100%; object-fit: contain; object-position: bottom; pointer-events: none; }
-.actor:hover img { filter: drop-shadow(0 0 10px rgba(255, 179, 71, .5)); }
+.hotspot { position: absolute; background: transparent; border: 0; padding: 0; border-radius: 10px; z-index: 1; }
+.hotspot .prop { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.hotspot:hover, .hotspot:focus-visible { background: rgba(240, 166, 70, .08); box-shadow: inset 0 0 0 2px rgba(240, 166, 70, .35); }
+.hotspot.shot::after { content: ''; position: absolute; right: 6px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--sodium); box-shadow: var(--halation); opacity: .8; }
+
+.sprite { position: absolute; transform: translate(-50%, -100%); background: none; border: 0; padding: 0; }
+.sprite img { height: 100%; width: auto; display: block; pointer-events: none; }
+.actor { cursor: pointer; }
+.actor:hover img, .actor:focus-visible img { filter: drop-shadow(0 0 8px rgba(240, 166, 70, .6)); }
+.tabby { pointer-events: none; }
+.tabby img { transform: translateY(var(--bob, 0)) rotate(var(--tilt, 0)) scaleX(var(--flip, 1)); transform-origin: 50% 100%; }
+.tabby .walk, .tabby.walking .idle { display: none; }
+.tabby.walking .walk { display: block; }
+.sprite::after { content: ''; position: absolute; left: 15%; right: 15%; bottom: -6px; height: 14px; border-radius: 50%; background: rgba(5, 12, 14, .45); z-index: -1; }
+
 .label {
   position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, -4px);
   white-space: nowrap; font-size: 18px; padding: 3px 10px; border-radius: 4px;
   background: rgba(12, 18, 20, .85); color: var(--paper); opacity: 0; transition: opacity .15s; pointer-events: none;
 }
-.actor .label { bottom: auto; top: 0; }
-.hotspot:hover .label, .hotspot:focus-visible .label, .actor:hover .label, .actor:focus-visible .label { opacity: 1; }
-.hotspot.shot::after { content: ''; position: absolute; right: 6px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--sodium); box-shadow: var(--halation); opacity: .8; }
+.hotspot:hover .label, .actor:hover .label { opacity: 1; }
+
+/* the "Look: The bill" bubble over whatever Tabby is next to */
+.prompt {
+  position: absolute; transform: translate(-50%, -100%); z-index: 15;
+  min-height: 48px; padding: 8px 18px; white-space: nowrap;
+  font-family: var(--font-hand); font-size: 22px; color: var(--paper-ink);
+  background: var(--paper); border: 0; border-radius: 24px; box-shadow: 0 4px 0 rgba(0, 0, 0, .35), var(--halation);
+  animation: pop .18s ease-out;
+}
+.prompt::after { content: ''; position: absolute; left: 50%; bottom: -9px; margin-left: -9px; border: 9px solid transparent; border-bottom: 0; border-top-color: var(--paper); }
+@keyframes pop { from { transform: translate(-50%, -80%) scale(.85); opacity: 0; } }
 
 .exit {
-  position: absolute; transform: translate(-50%, -50%);
+  position: absolute; top: 560px; z-index: 900;
   display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 16px;
   font-family: var(--font-hand); font-size: 22px; color: var(--sodium);
-  background: rgba(12, 18, 20, .7); border: 2px solid rgba(255, 179, 71, .5); border-radius: 30px;
-  box-shadow: var(--halation);
+  background: rgba(12, 18, 20, .7); border: 2px solid rgba(240, 166, 70, .5); border-radius: 30px; box-shadow: var(--halation);
 }
-.exit.left { transform: translate(0, -50%); }
-.exit:not(.left) { transform: translate(-100%, -50%); left: auto; }
-.exit .arrow { font-size: 26px; }
+.exit.right { transform: translateX(-100%); }
 .exit span { white-space: nowrap; }
+.exit .arrow { font-size: 26px; }
 .exit.locked { color: var(--muted); border-color: rgba(169, 179, 172, .4); box-shadow: none; }
 
-/* camera mode: viewfinder brackets and crosshair cursor */
-.scene.camera { cursor: crosshair; }
-.scene.camera::after {
-  content: ''; position: absolute; inset: 24px; pointer-events: none;
-  border: 3px solid transparent;
+/* camera mode: viewfinder brackets */
+.viewport.camera { cursor: crosshair; }
+.viewport.camera::after {
+  content: ''; position: absolute; inset: 24px; pointer-events: none; z-index: 950;
   background:
     linear-gradient(var(--paper), var(--paper)) top left / 60px 3px no-repeat,
     linear-gradient(var(--paper), var(--paper)) top left / 3px 60px no-repeat,
@@ -65,8 +80,8 @@ button:disabled { cursor: default; }
     linear-gradient(var(--paper), var(--paper)) bottom right / 3px 60px no-repeat;
   opacity: .8;
 }
-.scene.camera .hotspot { box-shadow: inset 0 0 0 2px rgba(239, 227, 207, .25); }
-.scene.camera .exit { opacity: .3; pointer-events: none; }
+.viewport.camera .hotspot { box-shadow: inset 0 0 0 2px rgba(239, 226, 196, .3); }
+.viewport.camera .exit { opacity: .3; pointer-events: none; }
 
 /* ------------------------------------------------------------- HUD */
 .hud { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 18px 22px; pointer-events: none; }
@@ -91,7 +106,7 @@ button:disabled { cursor: default; }
   padding: 20px 26px; background: rgba(12, 18, 20, .94); border: 1px solid #3b4a49; border-radius: 4px;
   box-shadow: var(--halation); cursor: pointer; z-index: 30;
 }
-.say-portrait { width: 120px; height: 120px; border-radius: 50%; object-fit: cover; flex: none; align-self: center; border: 2px solid #3b4a49; }
+.say-portrait { width: 120px; height: 120px; border-radius: 50%; object-fit: cover; object-position: 50% 8%; flex: none; align-self: center; border: 2px solid #3b4a49; background: var(--wall); }
 .say-body { flex: 1; position: relative; }
 .say-name { font-family: var(--font-hand); font-size: 26px; margin-bottom: 6px; }
 .say-text { margin: 0; font-size: 26px; line-height: 1.4; }
@@ -121,7 +136,7 @@ button:disabled { cursor: default; }
 
 /* talk view */
 .talk { background: linear-gradient(to top, rgba(8, 16, 18, .96) 30%, rgba(8, 16, 18, .65)); }
-.talk-portrait { position: absolute; left: 50%; top: 40px; width: 420px; height: 420px; transform: translateX(-50%); border-radius: 6px; box-shadow: 0 0 60px rgba(255, 90, 40, .2); object-fit: cover; }
+.talk-portrait { position: absolute; left: 50%; top: 10px; height: 470px; width: auto; max-width: 560px; transform: translateX(-50%); object-fit: contain; filter: drop-shadow(0 0 30px rgba(240, 120, 50, .25)); }
 .talk-name { position: absolute; left: 50%; top: 466px; transform: translateX(-50%); font-family: var(--font-hand); font-size: 34px; }
 .talk-tray { position: absolute; left: 30px; right: 30px; bottom: 20px; padding: 14px 18px; background: rgba(12, 18, 20, .95); border: 1px solid #3b4a49; border-radius: 6px; }
 .tray-tabs { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
@@ -235,16 +250,16 @@ button:disabled { cursor: default; }
   0% { transform: translate(0, 0); } 20% { transform: translate(-6%, 4%); } 40% { transform: translate(5%, -7%); }
   60% { transform: translate(-3%, 8%); } 80% { transform: translate(7%, 2%); } 100% { transform: translate(0, 0); }
 }
-.vignette { position: absolute; inset: 0; background: var(--vignette); pointer-events: none; }
+.vignette { position: absolute; inset: 0; background: var(--vignette); pointer-events: none; z-index: 940; }
 .flash { position: absolute; inset: 0; background: #fffaf0; animation: flash .38s ease-out forwards; }
 @keyframes flash { from { opacity: 1; } to { opacity: 0; } }
 
-#stage.blackout .scene { animation: blackout 1.4s forwards; }
+#stage.blackout .viewport { animation: blackout 1.4s forwards; }
 @keyframes blackout { 0% { filter: brightness(1); } 10% { filter: brightness(.2); } 16% { filter: brightness(.9); } 30%, 100% { filter: brightness(0); } }
-#stage.lights-out .scene { filter: brightness(.55) saturate(.8); }
-#stage.neon .scene::before {
-  content: ''; position: absolute; left: 0; top: 280px; width: 360px; height: 120px; z-index: 1;
-  background: radial-gradient(ellipse, rgba(255, 95, 162, .55), transparent 70%);
+#stage.lights-out .viewport { filter: brightness(.55) saturate(.8); }
+#stage.neon .viewport::before {
+  content: ''; position: absolute; left: -220px; top: 120px; width: 620px; height: 520px; z-index: 945; pointer-events: none;
+  background: radial-gradient(ellipse at 30% 50%, rgba(255, 95, 162, .6), transparent 65%);
   animation: flicker 2.2s steps(1) infinite;
 }
 @keyframes flicker { 0%, 12%, 16%, 40%, 100% { opacity: 1; } 10%, 14%, 38% { opacity: .15; } }
@@ -258,8 +273,10 @@ button:disabled { cursor: default; }
 /* ------------------------------------------------------------- debug (?debug) */
 #stage.debug .hotspot, #stage.debug .actor { box-shadow: inset 0 0 0 2px rgba(0, 255, 160, .8); }
 #stage.debug .hotspot .label, #stage.debug .actor .label { opacity: 1; background: rgba(0, 80, 50, .85); }
+.floor-band { position: absolute; left: 0; right: 0; background: rgba(0, 255, 160, .12); border-block: 2px dashed rgba(0, 255, 160, .7); pointer-events: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .grain, .notebook-btn.unseen, .say-next, #stage.neon .scene::before { animation: none; }
-  .card, .scene { transition: none; }
+  .grain, .notebook-btn.unseen, .say-next, #stage.neon .viewport::before { animation: none; }
+  .card, .viewport { transition: none; }
+  .prompt { animation: none; }
 }

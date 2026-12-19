@@ -7,39 +7,37 @@
 // See ART.md for sizes, and run the game with ?debug to see each key on screen.
 
 export const art = {
-  // Backgrounds: 1280x720 (or any 16:9; they are drawn to fill the stage)
-  'bg.trattoria': 'art/backgrounds/trattoria.svg',
-  'bg.mall-entrance': 'art/backgrounds/mall-entrance.svg',
-  'bg.mall-entrance-dark': 'art/backgrounds/mall-entrance-dark.svg',
-  'bg.food-court': 'art/backgrounds/food-court.svg',
+  // Backgrounds: one walkable room each, about 21:9 (drawn 720px tall in game)
+  'bg.trattoria': 'art/backgrounds/trattoria.jpg',
+  'bg.mall-entrance': 'art/backgrounds/mall-entrance.jpg',
+  'bg.mall-entrance-dark': 'art/backgrounds/mall-entrance-dark.jpg',
 
-  // Characters standing in a scene: transparent, about 420x640, feet at the bottom
-  'sprite.gerald': 'art/characters/gerald.svg',
-  'sprite.mortimer': 'art/characters/mortimer.svg',
+  // Small things drawn on top of a background (so they can be tapped and swapped)
+  'prop.bill': 'art/props/bill.svg',
+  'prop.phone': 'art/props/phone.svg',
 
-  // Dialogue portraits: square, about 400x400, one per mood
-  'portrait.tabby.neutral': 'art/characters/tabby-neutral.svg',
-  'portrait.tabby.worried': 'art/characters/tabby-worried.svg',
-  'portrait.tabby.smug': 'art/characters/tabby-smug.svg',
-  'portrait.gerald.neutral': 'art/characters/gerald-neutral.svg',
-  'portrait.gerald.sleepy': 'art/characters/gerald-sleepy.svg',
-  'portrait.gerald.nervous': 'art/characters/gerald-nervous.svg',
-  'portrait.mortimer.neutral': 'art/characters/mortimer-neutral.svg',
-  'portrait.mortimer.nervous': 'art/characters/mortimer-nervous.svg',
-  'portrait.mortimer.proud': 'art/characters/mortimer-proud.svg',
+  // Characters in a room: transparent PNG, feet at the bottom edge
+  'sprite.tabby': 'art/characters/tabby-front.png',
+  'sprite.tabby.walk': 'art/characters/tabby-side.png',
+  'sprite.gerald': 'art/characters/gerald.png',
 
-  // Flash photos: 480x400 (6:5), shown inside an instant-photo frame
-  'photo.bill': 'art/photos/bill.svg',
-  'photo.phone': 'art/photos/phone.svg',
-  'photo.clock': 'art/photos/clock.svg',
-  'photo.checklist': 'art/photos/checklist.svg',
-  'photo.tablecloth': 'art/photos/tablecloth.svg',
-  'photo.mortimer-apron': 'art/photos/mortimer-apron.svg',
+  // Dialogue portraits: transparent PNG, head and shoulders, one per mood
+  'portrait.tabby.neutral': 'art/characters/tabby-neutral.png',
+  'portrait.tabby.worried': 'art/characters/tabby-worried.png',
+  'portrait.tabby.smug': 'art/characters/tabby-smug.png',
+  'portrait.gerald.neutral': 'art/characters/gerald-neutral.png',
+  'portrait.gerald.sleepy': 'art/characters/gerald-sleepy.png',
+  'portrait.gerald.nervous': 'art/characters/gerald-nervous.png',
+
+  // Flash photos: 5:4, shown inside an instant-photo frame
+  'photo.bill': 'art/photos/bill.jpg',
+  'photo.phone': 'art/photos/phone.jpg',
+  'photo.checklist': 'art/photos/checklist.jpg',
+  'photo.tablecloth': 'art/photos/tablecloth.jpg',
   'photo.gerald-cheek': 'art/photos/gerald-cheek.svg',
-  'photo.footprints': 'art/photos/footprints.svg',
-  'photo.dinner-1': 'art/photos/dinner-1.svg',
-  'photo.dinner-2': 'art/photos/dinner-2.svg',
-  'photo.dinner-3': 'art/photos/dinner-3.svg',
+  'photo.dinner-1': 'art/photos/dinner-1.jpg',
+  'photo.dinner-2': 'art/photos/dinner-2.jpg',
+  'photo.dinner-3': 'art/photos/dinner-3.jpg',
 } as const satisfies Record<string, string>;
 
 export type ArtKeyName = keyof typeof art;

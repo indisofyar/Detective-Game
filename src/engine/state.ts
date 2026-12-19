@@ -1,7 +1,7 @@
 import type { Condition, Deduction } from './types';
 
 export interface GameState {
-  version: 1;
+  version: 2;
   scene: string;
   flags: string[];
   /** Word ids in the order they were found. */
@@ -14,14 +14,16 @@ export interface GameState {
   /** Talk cards already played, as "conversationId:cardId". */
   played: string[];
   film: number;
+  /** Where Tabby is standing, so a saved game resumes in the same spot. */
+  pos?: [number, number];
 }
 
 export const FILM_PER_ROLL = 12;
-const SAVE_KEY = 'tabby-slice-save-v1';
+const SAVE_KEY = 'tabby-slice-save-v2';
 
 export function newGame(startScene: string): GameState {
   return {
-    version: 1,
+    version: 2,
     scene: startScene,
     flags: [],
     words: [],
@@ -101,7 +103,7 @@ export function load(): GameState | null {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
     const s = JSON.parse(raw) as GameState;
-    return s.version === 1 ? s : null;
+    return s.version === 2 ? s : null;
   } catch {
     return null;
   }

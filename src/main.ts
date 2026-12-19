@@ -47,12 +47,11 @@ function titleScreen() {
   }
 }
 
-// ?scene=food-court jumps straight to a scene (skips the cold open).
+// ?scene=mall-entrance jumps straight to a scene (skips the cold open).
 // ?words=all hands you every word. Both are for testing.
 const jump = params.get('scene');
 if (jump && scenes[jump]) {
   const state = newGame(jump);
-  state.flags.push('knows-food-court');
   if (params.get('words') === 'all') state.words = words.map((w) => w.id);
   void new Game(stage, state, debug).start(false);
 } else {

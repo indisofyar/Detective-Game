@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 80" width="140" height="80">
+
+<defs>
+  <filter id="r" x="-10%" y="-10%" width="120%" height="120%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="5"/>
+    <feDisplacementMap in="SourceGraphic" scale="3"/>
+  </filter>
+  <filter id="n"><feTurbulence type="fractalNoise" baseFrequency="1.3" numOctaves="1" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="discrete" tableValues="0 1"/></feComponentTransfer></filter>
+  <filter id="g" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="8"/></filter>
+</defs>
+
+<g filter="url(#r)">
+  <ellipse cx="70" cy="42" rx="60" ry="24" fill="#f0a646" opacity="0.5" filter="url(#g)"/>
+  <path d="M18 30 L112 18 L122 48 L28 62 Z" fill="none" stroke="#e0762b" stroke-width="3" opacity="0.7" transform="translate(2 1.5)"/><path d="M18 30 L112 18 L122 48 L28 62 Z" fill="#1c1714" stroke="#2a1d16" stroke-width="2"/>
+  <path d="M30 34 L106 24 L113 45 L37 56 Z" fill="#f0a646" opacity="0.9"/>
+</g>
+<rect width="140" height="80" filter="url(#n)" opacity="0.12" style="mix-blend-mode:overlay"/>
+</svg>

@@ -25,31 +25,4 @@ export const deductions: Deduction[] = [
       ] },
     ],
   },
-  {
-    id: 'why-locked',
-    title: 'Why are the doors locked?',
-    when: { words: ['headcount'] },
-    parts: [
-      'The mall\'s new ',
-      { blank: 'b1', answer: 'headcount' },
-      ' came up ',
-      { blank: 'b2', answer: 'one-short' },
-      ' at midnight, so every door sealed. The missing one was me, asleep under the ',
-      { blank: 'b3', answer: 'tablecloth' },
-      '. Someone ticked ',
-      { blank: 'b4', answer: 'all-guests-out' },
-      ' so nobody would look for me, and signed it ',
-      { blank: 'b5', answer: 'sig-o' },
-      '.',
-    ],
-    hintAfter: 2,
-    hint: 'Gerald explained the system. Then go back to the Trattoria and photograph the closing checklist.',
-    onSolve: [
-      { say: [
-        { who: 'tabby', mood: 'smug', text: "I didn't lock us in. I was hidden, on purpose, so the mall would lock itself." },
-        { who: 'tabby', mood: 'worried', text: 'But whoever ticked that box had to leave before closing... so how did they get back in?' },
-        { who: 'narrator', text: 'New talk card for Gerald: "Someone hid me".' },
-      ] },
-    ],
-  },
 ];

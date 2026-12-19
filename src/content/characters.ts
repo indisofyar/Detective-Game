@@ -9,8 +9,10 @@ export const characters: Record<string, Character> = {
       worried: 'portrait.tabby.worried',
       smug: 'portrait.tabby.smug',
     },
-    sprite: 'portrait.tabby.neutral',
-    color: '#ffb347',
+    sprite: 'sprite.tabby',
+    spriteWalk: 'sprite.tabby.walk',
+    spriteFaces: 'right',
+    color: '#f0a646',
   },
   gerald: {
     id: 'gerald',
@@ -21,17 +23,7 @@ export const characters: Record<string, Character> = {
       nervous: 'portrait.gerald.nervous',
     },
     sprite: 'sprite.gerald',
+    spriteFaces: 'left',
     color: '#9fc7d6',
-  },
-  mortimer: {
-    id: 'mortimer',
-    name: 'Mortimer',
-    portraits: {
-      neutral: 'portrait.mortimer.neutral',
-      nervous: 'portrait.mortimer.nervous',
-      proud: 'portrait.mortimer.proud',
-    },
-    sprite: 'sprite.mortimer',
-    color: '#e7a1a0',
   },
 };

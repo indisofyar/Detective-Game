@@ -921,39 +921,41 @@ export function makeWindowLightTexture(hex: string): THREE.CanvasTexture {
   const rand = seededRand(57);
   const arch = (inset: number) => {
     ctx.beginPath();
-    ctx.moveTo(28 + inset, 384 - inset);
-    ctx.lineTo(28 + inset, 128);
-    ctx.arc(128, 128, 100 - inset, Math.PI, 0, false);
-    ctx.lineTo(228 - inset, 384 - inset);
+    ctx.moveTo(8 + inset, 392 - inset);
+    ctx.lineTo(8 + inset, 114);
+    ctx.ellipse(128, 114, 120 - inset, 106 - inset, 0, Math.PI, 0, false);
+    ctx.lineTo(248 - inset, 392 - inset);
     ctx.closePath();
   };
 
-  // Soft-edged arch of light
+  // Soft-edged arch of light kept cleanly inside the frame
   ctx.save();
   ctx.shadowColor = hex;
-  ctx.shadowBlur = 22;
+  ctx.shadowBlur = 8;
   ctx.fillStyle = hex;
-  arch(6);
+  arch(2);
   ctx.fill();
   ctx.restore();
 
-  // The window's bars cast soft dark lines through the light
+  // Exact mullions matching trattoria.jpg (vertical center, 3 horizontal bars, 2 fanlight spokes)
   ctx.globalCompositeOperation = 'destination-out';
-  ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+  ctx.strokeStyle = 'rgba(0,0,0,0.88)';
   ctx.shadowColor = 'rgba(0,0,0,1)';
-  ctx.shadowBlur = 6;
-  ctx.lineWidth = 11;
+  ctx.shadowBlur = 4;
+  ctx.lineWidth = 10;
   ctx.beginPath();
-  ctx.moveTo(128, 30);
-  ctx.lineTo(128, 384);
-  ctx.moveTo(28, 128);
-  ctx.lineTo(228, 128);
-  ctx.moveTo(28, 250);
-  ctx.lineTo(228, 250);
-  ctx.moveTo(128, 128);
-  ctx.lineTo(58, 58);
-  ctx.moveTo(128, 128);
-  ctx.lineTo(198, 58);
+  ctx.moveTo(125, 8);
+  ctx.lineTo(125, 392);
+  ctx.moveTo(8, 114);
+  ctx.lineTo(248, 114);
+  ctx.moveTo(8, 212);
+  ctx.lineTo(248, 212);
+  ctx.moveTo(8, 304);
+  ctx.lineTo(248, 304);
+  ctx.moveTo(125, 114);
+  ctx.lineTo(42, 36);
+  ctx.moveTo(125, 114);
+  ctx.lineTo(208, 36);
   ctx.stroke();
 
   // Crayon tooth
@@ -966,25 +968,39 @@ export function makeWindowLightTexture(hex: string): THREE.CanvasTexture {
   return toTexture(c);
 }
 
-/** A slanting beam of window light: bright at the window (top), fading to the floor (bottom), with faint rays. */
+/** A slanting beam of window light: rounded arch crown with soft top fade, fading smoothly to the floor. */
 export function makeWindowShaftTexture(hex: string): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(256, 256);
   const rand = seededRand(91);
+
   const grad = ctx.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0, hex + 'b0');
-  grad.addColorStop(0.6, hex + '48');
-  grad.addColorStop(1, hex + '00');
+  grad.addColorStop(0.0, hex + '00');
+  grad.addColorStop(0.16, hex + 'a8');
+  grad.addColorStop(0.58, hex + '44');
+  grad.addColorStop(1.0, hex + '00');
+
+  // Rounded arch crown so no straight diagonal cutoff shows above or across the window arch
+  ctx.save();
+  ctx.shadowColor = hex;
+  ctx.shadowBlur = 16;
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 256, 256);
+  ctx.beginPath();
+  ctx.moveTo(14, 256);
+  ctx.lineTo(14, 70);
+  ctx.ellipse(128, 70, 114, 70, 0, Math.PI, 0, false);
+  ctx.lineTo(242, 256);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
 
   // Soft side edges so the beam has no hard border
   ctx.globalCompositeOperation = 'destination-out';
-  for (const [x0, x1] of [[0, 40], [256, 216]] as const) {
+  for (const [x0, x1] of [[0, 38], [256, 218]] as const) {
     const edge = ctx.createLinearGradient(x0, 0, x1, 0);
     edge.addColorStop(0, 'rgba(0,0,0,1)');
     edge.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = edge;
-    ctx.fillRect(Math.min(x0, x1), 0, 40, 256);
+    ctx.fillRect(Math.min(x0, x1), 0, 38, 256);
   }
   // Faint rays, and crayon grain
   for (let i = 0; i < 9; i++) {

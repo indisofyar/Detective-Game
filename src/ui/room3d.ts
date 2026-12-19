@@ -1002,8 +1002,8 @@ export class Room3D {
 
     // Window light layers: cool silver-blue in 'dark' mood, warm golden in 'dinner' mood (both additive!)
     this.addWindowLights([
-      { v0: 0.6, v1: 0.82, sill: 40, top: 220 },
-      { v0: 0.17, v1: 0.4, sill: 34, top: 222 },
+      { v0: 0.616, v1: 0.827, sill: 44, top: 230 },
+      { v0: 0.199, v1: 0.404, sill: 40, top: 225 },
     ]);
 
     // --- Three real B3 depth-sorted dining tables (aligned to the widened 18.5° isometric floor plane!) ---

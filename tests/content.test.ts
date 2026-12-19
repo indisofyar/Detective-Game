@@ -4,6 +4,7 @@ import { characters } from '../src/content/characters';
 import { conversations } from '../src/content/conversations';
 import { deductions } from '../src/content/deductions';
 import { cliffhanger, coldOpen, scenes } from '../src/content/scenes';
+import { sounds } from '../src/content/sounds';
 import { words } from '../src/content/words';
 import { blanksOf, check, newGame, submitDeduction } from '../src/engine/state';
 import type { Action, Condition, Line } from '../src/engine/types';
@@ -66,6 +67,10 @@ describe('content references', () => {
   it('every art key is in the manifest, and every manifest file exists', () => {
     expect(refs.art.filter((k) => !(k in art))).toEqual([]);
     const missing = Object.values(art).filter((p) => !existsSync(join(__dirname, '..', 'public', p)));
+    expect(missing).toEqual([]);
+  });
+  it('every sound file in the manifest exists', () => {
+    const missing = Object.values(sounds).filter((p) => !existsSync(join(__dirname, '..', 'public', p)));
     expect(missing).toEqual([]);
   });
   it('every scene and conversation exists', () => {

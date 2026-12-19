@@ -15,7 +15,7 @@ the spirit of Duck Detective, rather than pointing and clicking.
 | Starlight Mall main entrance | Card conversation with Gerald the night guard, showing a clue, the cliffhanger |
 
 Controls: arrow keys or WASD to walk, Space/Enter/E to interact with the
-nearest thing, C for the camera, N for the notebook. On a phone, tap the floor
+nearest thing, C for the camera, N for the notebook, M to mute sound. On a phone, tap the floor
 to walk and tap a thing to walk up to it and use it.
 
 ## Play it
@@ -47,6 +47,7 @@ src/
     conversations.ts  card conversations, one block per character
     deductions.ts     case pages with blanks
     words.ts          every notebook word chip
+    sounds.ts         sound effect manifest: key -> file in public/sfx
     characters.ts     names, colours, portraits per mood
     art.ts            the art manifest: key -> file
   engine/         game state, conditions, deduction checking (no DOM)

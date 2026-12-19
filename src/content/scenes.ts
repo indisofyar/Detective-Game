@@ -60,7 +60,7 @@ const trattoria: Scene = {
       rect: [720, 318, 90, 50],
       art: 'prop.bill',
       stand: [765, 540],
-      look: [{ say: { who: 'tabby', text: 'The bill, on a saucer. Somebody paid it. Too dark to read the rest.' } }],
+      look: [{ sfx: 'paper' }, { say: { who: 'tabby', text: 'The bill, on a saucer. Somebody paid it. Too dark to read the rest.' } }],
       photo: {
         id: 'bill',
         art: 'photo.bill',
@@ -81,10 +81,11 @@ const trattoria: Scene = {
       art: 'prop.phone',
       stand: [975, 540],
       look: [
+        { sfx: 'phone.buzz' },
         { say: [
           { who: 'tabby', mood: 'worried', text: 'My phone. Three percent. Two messages.' },
-          { who: 'tabby', text: 'Bea, from Dinner Club: "glad u got home safe!! 🚕 x"' },
-          { who: 'tabby', mood: 'worried', text: 'Dot, at 2:14: "ur door\'s still open?? u ok??" Plus two missed calls.' },
+          { who: 'tabby', text: 'Bea, from Dinner Club: "glad u got home safe!! 🚕 x"', sfx: 'phone.message' },
+          { who: 'tabby', mood: 'worried', sfx: 'phone.message', text: 'Dot, at 2:14: "ur door\'s still open?? u ok??" Plus two missed calls.' },
           { who: 'tabby', mood: 'worried', text: "Home safe? In a taxi? I'm in a restaurant." },
         ] },
         { give: ['bea', 'taxi', 'home-safe', 'dot', 'door-open'] },
@@ -118,6 +119,7 @@ const trattoria: Scene = {
       rect: [525, 268, 140, 236],
       stand: [595, 560],
       look: [
+        { sfx: 'paper' },
         { say: { who: 'tabby', text: 'A clipboard on the podium. "Closing checklist". Some boxes are ticked. I can\'t read which in this light.' } },
         { give: ['checklist'] },
       ],
@@ -188,7 +190,7 @@ const mallEntrance: Scene = {
       label: 'Shutters',
       rect: [616, 220, 461, 251],
       stand: [846, 580],
-      look: [{ say: { who: 'tabby', text: "Steel shutters, glass doors behind. I could rattle them, but I'd only feel worse." } }],
+      look: [{ sfx: 'mall.shutters' }, { say: { who: 'tabby', text: "Steel shutters, glass doors behind. I could rattle them, but I'd only feel worse." } }],
     },
     {
       id: 'panel',
@@ -196,7 +198,8 @@ const mallEntrance: Scene = {
       rect: [1090, 300, 80, 85],
       stand: [1130, 580],
       look: [
-        { say: { who: 'tabby', text: 'A panel with a blinking red light. "HEADCOUNT MISMATCH. 1 UNACCOUNTED. LOCKDOWN UNTIL MANAGER OVERRIDE."' } },
+        { sfx: 'keypad.press', wait: 550 },
+        { say: { who: 'tabby', sfx: 'keypad.denied', text: 'A panel with a blinking red light. "HEADCOUNT MISMATCH. 1 UNACCOUNTED. LOCKDOWN UNTIL MANAGER OVERRIDE."' } },
         { give: ['headcount', 'one-short'] },
       ],
     },
@@ -205,7 +208,7 @@ const mallEntrance: Scene = {
       label: 'Potted palm',
       rect: [214, 214, 204, 284],
       stand: [316, 580],
-      look: [{ say: { who: 'tabby', text: "A plastic palm. Someone's left a gum wrapper in it. That's not a clue, that's just rude." } }],
+      look: [{ sfx: 'palm' }, { say: { who: 'tabby', text: "A plastic palm. Someone's left a gum wrapper in it. That's not a clue, that's just rude." } }],
     },
   ],
   characters: [
@@ -221,6 +224,7 @@ const mallEntrance: Scene = {
         art: 'photo.gerald-cheek',
         caption: 'Gerald, up close',
         then: [
+          { sfx: 'gerald.cheek' },
           { say: [
             { who: 'gerald', mood: 'nervous', text: 'Ah! My eyes. The old guard is momentarily blinded.' },
             { who: 'tabby', mood: 'smug', text: 'The flash caught it: rows of little square dents on his cheek. Q, W, E... a keyboard.' },

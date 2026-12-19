@@ -16,6 +16,7 @@ import { preloadAllArt } from './engine/preloader';
 import { clearSave, load, newGame } from './engine/state';
 import { h } from './ui/dom';
 import { Game } from './ui/game';
+import { sound } from './ui/sound';
 
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
@@ -64,6 +65,7 @@ function titleScreen() {
 }
 
 async function boot() {
+  sound.preload();
   const fill = h('div', { class: 'loader-fill' });
   const label = h('div', { class: 'loader-label' }, 'Sketching the mall…');
   const loader = h('div', { class: 'loader-screen' }, label, h('div', { class: 'loader-bar' }, fill));

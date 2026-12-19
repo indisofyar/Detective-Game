@@ -6,6 +6,7 @@ import { blanksOf, check, submitDeduction } from '../engine/state';
 import type { Deduction, PhotoShot, WordKind } from '../engine/types';
 import { h, reducedMotion, wait } from './dom';
 import type { Game } from './game';
+import { sound } from './sound';
 
 const KIND_LABEL: Record<WordKind, string> = {
   person: 'People',
@@ -31,6 +32,7 @@ export class Notebook {
       const body = h('div', { class: 'nb-body' });
       const tabs = h('div', { class: 'nb-tabs', role: 'tablist' });
       const close = async (after?: () => Promise<void>) => {
+        sound.play('notebook.close');
         view.remove();
         if (after) await after();
         this.game.busy = false;
@@ -116,6 +118,7 @@ export class Notebook {
             disabled: solved,
             'aria-label': w ? `Blank filled with ${w.text}. Tap to change.` : 'Empty blank',
             onclick: () => {
+              sound.play('word.pickup', 0.8);
               if (filled[part.blank] && selected === part.blank) filled[part.blank] = undefined;
               selected = part.blank;
               draw();
@@ -130,6 +133,7 @@ export class Notebook {
           onclick: () => {
             const target = selected ?? blanksOf(d).find((b) => !filled[b.blank])?.blank;
             if (!target) return;
+            sound.play('word.place');
             filled[target] = w.id;
             selected = blanksOf(d).find((b) => !filled[b.blank])?.blank;
             result.textContent = '';
@@ -158,11 +162,13 @@ export class Notebook {
       const r = submitDeduction(state, d, filled);
       this.game.persist();
       if (r.solved) {
+        sound.play('case.solved');
         draw();
         body.querySelector('.case-page')?.append(h('div', { class: 'stamp fresh' }, 'Solved'));
         await wait(reducedMotion() ? 200 : 1300);
         await close(() => this.game.run(d.onSolve));
       } else {
+        sound.play(r.correct === 0 ? 'case.wrong' : 'case.partial');
         draw();
         const msg = r.correct === 0 ? 'None of that is right yet.' : `${r.correct} of ${r.total} right. Something doesn't fit.`;
         body.querySelector('.nb-result')!.textContent = msg;

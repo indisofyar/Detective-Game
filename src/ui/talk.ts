@@ -6,6 +6,7 @@ import { check, setFlag } from '../engine/state';
 import type { Conversation, Line } from '../engine/types';
 import { h } from './dom';
 import type { Game } from './game';
+import { sound } from './sound';
 
 /**
  * Card conversations: the character's portrait fills the screen, and Tabby
@@ -60,9 +61,11 @@ export class Talk {
         const reply = conv.aboutWord[choice.id]?.find((r) => check(state, r.when));
         await this.game.say([{ who: 'tabby', text: `What do you know about "${word?.text ?? choice.id}"?` }]);
         if (reply) {
+          sound.play('clue.react');
           await this.game.say(reply.lines);
           if (reply.then) await this.game.run(reply.then);
         } else {
+          sound.play('clue.shrug');
           await this.game.say(conv.shrug);
         }
       }
@@ -90,12 +93,12 @@ export class Talk {
                 .filter((c) => check(state, c.when))
                 .map((c) => {
                   const played = state.played.includes(`${conv.id}:${c.id}`);
-                  return h('button', { class: `card topic${played ? ' played' : ''}`, onclick: () => resolve({ kind: 'card', id: c.id }) }, c.label);
+                  return h('button', { class: `card topic${played ? ' played' : ''}`, onclick: () => { sound.play('talk.card'); resolve({ kind: 'card', id: c.id }); } }, c.label);
                 })
             : state.words.map((id) => {
                 const w = wordById.get(id);
                 const played = state.played.includes(`${conv.id}:w:${id}`);
-                return h('button', { class: `card word kind-${w?.kind}${played ? ' played' : ''}`, onclick: () => resolve({ kind: 'word', id }) }, w?.text ?? id);
+                return h('button', { class: `card word kind-${w?.kind}${played ? ' played' : ''}`, onclick: () => { sound.play('talk.card'); resolve({ kind: 'word', id }); } }, w?.text ?? id);
               });
         tray.replaceChildren(
           h('div', { class: 'tray-tabs', role: 'tablist' },

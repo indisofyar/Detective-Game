@@ -2,12 +2,14 @@ import { artUrl } from '../content/art';
 import { characters } from '../content/characters';
 import { deductions } from '../content/deductions';
 import { cliffhanger, coldOpen, scenes } from '../content/scenes';
+import { voices } from '../content/sounds';
 import { wordById } from '../content/words';
 import { check, clearSave, giveWords, save, setFlag, type GameState } from '../engine/state';
 import type { Action, CharacterPlacement, Exit, Hotspot, Line, PhotoShot, Scene } from '../engine/types';
 import { h, nextTap, reducedMotion, wait } from './dom';
 import { Notebook } from './notebook';
 import { Room3D } from './room3d';
+import { sound } from './sound';
 import { Talk } from './talk';
 
 const STAGE_W = 1280;
@@ -54,6 +56,7 @@ export class Game {
   private near: Target | null = null;
   private lastFrame = 0;
   private exiting = false;
+  private promptKey: string | null = null;
 
   constructor(stage: HTMLElement, public state: GameState, readonly debug: boolean) {
     this.stage = stage;
@@ -146,7 +149,10 @@ export class Game {
       } else if ('effect' in a) await this.effect(a.effect);
       else if ('photoReel' in a) await this.photoReel(a.photoReel);
       else if ('title' in a) await this.titleCard(a.title, a.sub);
-      else if ('end' in a) await this.endScreen();
+      else if ('sfx' in a) {
+        sound.play(a.sfx);
+        if (a.wait) await wait(a.wait);
+      } else if ('end' in a) await this.endScreen();
       this.persist();
     }
   }
@@ -154,12 +160,14 @@ export class Game {
   private give(ids: string[]): void {
     const fresh = giveWords(this.state, ids);
     if (fresh.length) {
+      sound.play('word.new');
       this.toast('New in notebook', fresh.map((id) => wordById.get(id)?.text ?? id));
       this.notebookUnseen = true;
     }
     for (const d of deductions) {
       if (!this.seenCases.has(d.id) && check(this.state, d.when)) {
         this.seenCases.add(d.id);
+        if (!fresh.length) sound.play('word.new');
         this.toast('New case page', [d.title]);
         this.notebookUnseen = true;
       }
@@ -193,7 +201,11 @@ export class Game {
         ),
       );
       this.sayEl.classList.toggle('narrator', !ch);
+      if (line.sfx) sound.play(line.sfx);
+      const voice = voices[line.who];
+      const stopVoice = voice && !reducedMotion() ? sound.play(voice, 0.55) : null;
       await this.typewrite(textEl, line.text);
+      stopVoice?.();
       await nextTap(this.stage);
     }
     this.sayEl.hidden = true;
@@ -383,6 +395,7 @@ export class Game {
     this.goal = null;
     this.keys.clear();
     this.render();
+    sound.play('notebook.open');
     void this.notebook.open();
   }
 
@@ -457,6 +470,13 @@ export class Game {
       }
     }
     this.near = this.busy ? null : best;
+
+    // The wall clock ticks louder the closer Tabby gets to it.
+    const clock = this.scene.id === 'trattoria' ? this.room.getTarget('h:clock') : undefined;
+    if (clock) {
+      const d = Math.hypot(clock.stand[0] - this.room.pos.x, clock.stand[1] - this.room.pos.y);
+      sound.loop('clock.tick', 0.12 + 0.6 * Math.max(0, 1 - d / 6));
+    } else sound.stopLoop('clock.tick');
   }
 
   private updateOverlays(): void {
@@ -481,8 +501,11 @@ export class Game {
       this.promptEl.style.left = `${Math.max(110, Math.min(STAGE_W - 110, sx))}px`;
       this.promptEl.style.top = `${Math.max(96, Math.min(620, sy))}px`;
       this.promptEl.hidden = false;
+      if (this.promptKey !== n.key) sound.play('ui.prompt', 0.8);
+      this.promptKey = n.key;
     } else {
       this.promptEl.hidden = true;
+      this.promptKey = null;
     }
   }
 
@@ -515,6 +538,7 @@ export class Game {
       void this.interact(this.near);
     } else if (e.key === 'c' || e.key === 'C') this.toggleCamera();
     else if (e.key === 'n' || e.key === 'N') this.openNotebook();
+    else if (e.key === 'm' || e.key === 'M') sound.setMuted(!sound.muted);
   }
 
   /** Clicks / taps in the 3D room: walk to floor, or walk up to a prop/character/exit and use it. */
@@ -567,6 +591,7 @@ export class Game {
     const t3d = this.room.getTarget(t.key);
     if (t3d) this.room.faceToward(t3d.anchor.x, t3d.anchor.z);
 
+    if (!this.cameraMode) sound.play('ui.use');
     if (this.cameraMode) {
       if (t.photo) await this.shoot(t.photo);
       else await this.say([{ who: 'tabby', text: 'Not worth the film.' }]);
@@ -668,12 +693,14 @@ export class Game {
       await wait(motion ? 380 : 0);
       f.remove();
     } else if (kind === 'blackout') {
+      sound.play('blackout');
       this.stage.classList.add('blackout');
       await wait(motion ? 1100 : 0);
       this.room.setLightsOut(true);
       this.stage.classList.remove('blackout');
       this.stage.classList.add('lights-out');
     } else if (kind === 'neon') {
+      sound.play('neon');
       this.room.setNeonFlicker(true);
       this.stage.classList.add('neon');
       await wait(motion ? 2200 : 300);
@@ -684,6 +711,7 @@ export class Game {
     const layer = h('div', { class: 'reel' });
     this.overlayEl.append(layer);
     for (const art of arts) {
+      sound.play('coldopen.photo');
       await this.effect('flash');
       const p = h(
         'figure',
@@ -703,6 +731,7 @@ export class Game {
   private async titleCard(title: string, sub?: string): Promise<void> {
     const card = h('div', { class: 'title-card' }, h('div', { class: 'title-big' }, title), sub ? h('div', { class: 'title-sub' }, sub) : '');
     this.overlayEl.append(card);
+    sound.play('coldopen.clock');
     await Promise.race([wait(2600), nextTap(this.stage)]);
     card.classList.add('out');
     await wait(reducedMotion() ? 0 : 500);

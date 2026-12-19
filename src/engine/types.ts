@@ -1,3 +1,5 @@
+import type { SoundKey } from '../content/sounds';
+
 // Content types. Everything the player sees (scenes, lines, clues, puzzles)
 // is plain data written against these types in src/content/.
 
@@ -28,6 +30,8 @@ export interface Line {
   text: string;
   /** Portrait mood to show for this line, e.g. 'nervous'. */
   mood?: string;
+  /** A sound effect that plays as this line appears. */
+  sfx?: SoundKey;
 }
 
 export type Action =
@@ -39,6 +43,8 @@ export type Action =
   | { effect: 'blackout' | 'flash' | 'neon' }
   | { photoReel: ArtKey[] }
   | { title: string; sub?: string }
+  /** Plays a sound; `wait` holds the next action for that many ms. */
+  | { sfx: SoundKey; wait?: number }
   | { end: true };
 
 // World coordinates: every scene is a strip 720px tall and `width` px wide

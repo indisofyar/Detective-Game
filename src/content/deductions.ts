@@ -19,6 +19,7 @@ export const deductions: Deduction[] = [
     hintAfter: 2,
     hint: 'Check the messages on your phone.',
     onSolve: [
+      { sfx: 'exit.unlock' },
       { say: [
         { who: 'tabby', mood: 'worried', text: "Bea thinks I'm home. Dot knows I'm not. And I'm still here." },
         { who: 'tabby', text: "Somebody told them I'd left. Time to find out who's still in this mall." },

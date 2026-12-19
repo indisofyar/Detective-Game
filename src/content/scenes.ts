@@ -22,7 +22,7 @@ export const coldOpen: Action[] = [
       { who: 'bea', text: 'So good, to see you all, it’s been too long' },
       { who: 'roz', text: 'To dinner club, same questionable restaurant, same questionable friends' },
       { who: 'tabby', text: 'Always so good to see you guys ♡' },
-      { who: 'narrator', text: 'Four glasses of fizzy lemonade meet in the middle.' },
+      { who: 'narrator', text: 'Cheers' }, // narrator lines show in italics
     ],
   },
   { sfx: 'glass.clink' },

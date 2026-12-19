@@ -50,7 +50,7 @@ export class Game {
   private seenCases = new Set<string>();
 
   // Movement (3D XZ world coordinates)
-  private goal: { path: [number, number][]; then?: () => Promise<void>; stuckFor: number } | null = null;
+  private goal: { path: [number, number][]; then?: () => Promise<void>; stuckFor: number; replans?: number } | null = null;
   private keys = new Set<string>();
   private targets: Target[] = [];
   private exitButtons = new Map<string, HTMLElement>();
@@ -570,8 +570,18 @@ export class Game {
     const moved = Math.hypot(this.room.pos.x - before[0], this.room.pos.y - before[1]);
     goal.stuckFor = moved < step * 0.25 ? goal.stuckFor + dt : 0;
     if (goal.stuckFor > 0.35) {
-      this.goal = null;
       const end = goal.path[goal.path.length - 1];
+      // Clipped a corner: plan again from here, a couple of times, before giving up.
+      if ((goal.replans ?? 0) < 2) {
+        const path = this.room.findPath(end[0], end[1]);
+        if (path.length) {
+          goal.path = path;
+          goal.stuckFor = 0;
+          goal.replans = (goal.replans ?? 0) + 1;
+          return true;
+        }
+      }
+      this.goal = null;
       if (goal.then && Math.hypot(end[0] - this.room.pos.x, end[1] - this.room.pos.y) < REACH_UV) void goal.then();
       return false;
     }

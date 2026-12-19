@@ -51,7 +51,10 @@ async function advance(max = 80) {
       continue;
     }
     await page.waitForTimeout(400);
-    if (!(await visible('.say, .photo-layer, .reel, .title-card'))) return;
+    if (await visible('.say, .photo-layer, .reel, .title-card')) continue;
+    // Idle means the player can act: free to walk, or a talk/notebook is waiting for a choice.
+    const waiting = await page.evaluate(() => !window.__game?.busy);
+    if (waiting || (await visible('.talk-tray, .notebook, .end-screen'))) return;
   }
   fail('advance(): never went idle');
 }
@@ -84,7 +87,9 @@ async function tap(key, { wait = true } = {}) {
     const stage = document.getElementById('stage').getBoundingClientRect();
     const k = stage.width / 1280;
     window.__used = null;
-    return [stage.left + ((r.x0 + r.x1) / 2) * k, stage.top + ((r.y0 + r.y1) / 2) * k];
+    // Through the camera, which zooms in a little in camera mode.
+    const [x, y] = window.__game.room.projectToStage({ x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2 });
+    return [stage.left + x * k, stage.top + y * k];
   }, key);
   if (!point) fail(`nothing called ${key} in this room`);
   await page.mouse.click(point[0], point[1]);
@@ -96,7 +101,8 @@ async function tap(key, { wait = true } = {}) {
     if (used) fail(`tapped ${key} but Tabby used ${used}`);
     await page.waitForTimeout(100);
   }
-  fail(`tapped ${key} but Tabby never got there`);
+  const where = await page.evaluate(() => [window.__game.room.pos.x.toFixed(2), window.__game.room.pos.y.toFixed(2), window.__game.busy]);
+  fail(`tapped ${key} but Tabby never got there (stopped at ${where})`);
 }
 const use = async (key) => {
   await tap(key);
@@ -106,6 +112,7 @@ const use = async (key) => {
 const camera = () => page.locator('.camera-btn').click();
 async function photograph(key) {
   await camera();
+  await page.waitForTimeout(700); // let the camera zoom settle
   await tap(key);
   await page.waitForTimeout(1200);
   await advance();

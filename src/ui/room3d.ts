@@ -2,7 +2,13 @@ import * as THREE from 'three';
 import { characters } from '../content/characters';
 import { getCachedImage } from '../engine/preloader';
 import type { RoomMood, Scene } from '../engine/types';
-import { makeLightPoolTexture, makeShadowBlobTexture, makeTorchBeamTexture } from './textures';
+import {
+  makeLightPoolTexture,
+  makeShadowBlobTexture,
+  makeTorchBeamTexture,
+  makeWindowLightTexture,
+  makeWindowShaftTexture,
+} from './textures';
 
 export interface RoomTarget3D {
   key: string;
@@ -19,6 +25,28 @@ export interface RoomExit3D {
   pos: [number, number];
   radius: number;
   anchor: THREE.Vector3;
+}
+
+/**
+ * An arched window on the left wall that throws light into the room in some moods.
+ * v0..v1 is where it sits along the wall (larger v is further left on screen),
+ * sill and top are its heights above the floor in stage pixels.
+ */
+interface WindowLight {
+  v0: number;
+  v1: number;
+  sill: number;
+  top: number;
+}
+
+interface Mote {
+  mesh: THREE.Mesh;
+  /** Position inside the beam: a across, b down from window to floor. */
+  a: number;
+  b: number;
+  speed: number;
+  phase: number;
+  beam: number;
 }
 
 interface ObstacleUV {
@@ -79,6 +107,15 @@ const DINNER_TINT = new THREE.Color(0xffe7be);
 const TRATTORIA_DARK_TINT = new THREE.Color(0x525b84);
 const DARK_TINT = new THREE.Color(0x3a4269);
 
+// Night light through the trattoria windows: the mall's own after-hours lights,
+// a cool pale silver-blue. Characters standing in it are lit to LIT_TINT.
+const WINDOW_LIGHT = '#cfdcff';
+const LIT_TINT = new THREE.Color(0xb4bfe6);
+// How far into the room the light reaches per pixel of window height, and how
+// much it slants toward the front as it goes (room units).
+const LIGHT_REACH = 0.0024;
+const LIGHT_SLANT = 0.3;
+
 /** Converts normalized room floor coords (u, v) in [0..1] to 1280x720 stage coords. */
 function uvToStage(u: number, v: number): [number, number] {
   return [ORIGIN_X + (u - v) * HALF_W, ORIGIN_Y + (u + v) * HALF_H];
@@ -125,6 +162,16 @@ export class Room3D {
   private emptyTableObj: THREE.Object3D | null = null;
   private warmGlows: { mesh: THREE.Mesh; baseOpacity: number }[] = [];
   private dinnerGlows: { mesh: THREE.Mesh; baseOpacity: number }[] = [];
+  /** Window light shown only when the room is dark: glass, beams, floor pools and dust. */
+  private nightLight: { objs: THREE.Mesh[]; pools: [number, number][][]; beams: [number, number][][]; motes: Mote[] } = {
+    objs: [],
+    pools: [],
+    beams: [],
+    motes: [],
+  };
+  private windowLightTex = makeWindowLightTexture(WINDOW_LIGHT);
+  private windowShaftTex = makeWindowShaftTexture(WINDOW_LIGHT);
+  private tabbyLit = 0;
   private neonGlowMesh: THREE.Mesh | null = null;
   private backdropMat: THREE.MeshBasicMaterial | null = null;
   private backdropTexA: THREE.Texture | null = null;
@@ -303,14 +350,14 @@ export class Room3D {
 
     // Characters stand in front of everything, then foreground-most rects first
     // (reverse order so foreground props beat background).
-    const order = [...this.clickRects].reverse();
-    order.sort((a, b) => Number(!!b.targetKey?.startsWith('c:')) - Number(!!a.targetKey?.startsWith('c:')));
-    for (const r of order) {
-      if (wx >= r.x0 && wx <= r.x1 && wy >= r.y0 && wy <= r.y1) {
-        if (r.exitTo) return { exitTo: r.exitTo };
-        if (r.targetKey) return { targetKey: r.targetKey };
-      }
-    }
+    // When tap areas overlap, a character wins, then the smallest area (the phone
+    // on the table beats the tablecloth and the podium behind it).
+    const area = (r: ClickRect) => (r.x1 - r.x0) * (r.y1 - r.y0);
+    const hits = this.clickRects.filter((r) => wx >= r.x0 && wx <= r.x1 && wy >= r.y0 && wy <= r.y1);
+    hits.sort((a, b) => Number(!!b.targetKey?.startsWith('c:')) - Number(!!a.targetKey?.startsWith('c:')) || area(a) - area(b));
+    const hit = hits[0];
+    if (hit?.exitTo) return { exitTo: hit.exitTo };
+    if (hit?.targetKey) return { targetKey: hit.targetKey };
 
     const [u, v] = stageToUV(wx, wy);
     if (u >= -0.06 && u <= 1.06 && v >= -0.06 && v <= 1.06) {
@@ -419,6 +466,9 @@ export class Room3D {
       }
     }
 
+    // 5b. Window light at night
+    this.animateNightLight(dt, reducedMotion);
+
     // 6. Smooth camera zoom & subtle breathing follow
     const k = reducedMotion ? 1 : Math.min(1, dt * 6);
     this.camZoom += (this.targetZoom - this.camZoom) * k;
@@ -462,6 +512,137 @@ export class Room3D {
     for (const m of this.tintableMats) {
       m.color.copy(tint);
     }
+    const night = this.mood === 'dark' && !this.lightsOut;
+    for (const o of this.nightLight.objs) o.visible = night;
+    for (const m of this.nightLight.motes) m.mesh.visible = night;
+  }
+
+  /** The tint characters get from the room's mood alone. */
+  private baseTint(): THREE.Color {
+    if (this.lightsOut) return DARK_TINT;
+    if (this.mood === 'dinner') return DINNER_TINT;
+    if (this.mood === 'dark') return TRATTORIA_DARK_TINT;
+    return NORMAL_TINT;
+  }
+
+  // =========================================================================
+  // Window light
+  // =========================================================================
+
+  /** A quad through four stage points (top-left, top-right, bottom-right, bottom-left) that brightens what's under it. */
+  private addLightQuad(tex: THREE.Texture, pts: [number, number][], z: number, opacity: number): THREE.Mesh {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flatMap(([x, y]) => [x, STAGE_H - y, z]), 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2));
+    g.setIndex([0, 3, 1, 1, 3, 2]);
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      opacity,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(g, mat);
+    mesh.userData.baseOpacity = opacity;
+    this.roomGroup.add(mesh);
+    this.nightLight.objs.push(mesh);
+    return mesh;
+  }
+
+  /**
+   * Light through windows on the left wall (u = 0): the glass glows, a beam slants
+   * into the room, and a pane-shaped pool lands on the floor. A point at height h
+   * on the window lands h * LIGHT_REACH into the room.
+   */
+  private addWindowLights(windows: WindowLight[]): void {
+    const wall = (v: number, h: number): [number, number] => {
+      const [x, y] = uvToStage(0, v);
+      return [x, y - h];
+    };
+    const floor = (h: number, v: number): [number, number] => {
+      const u = h * LIGHT_REACH;
+      return [u, v + u * LIGHT_SLANT];
+    };
+
+    windows.forEach((w, i) => {
+      // Window corners as the texture sees them: left is the larger v.
+      const glass = [wall(w.v1, w.top), wall(w.v0, w.top), wall(w.v0, w.sill), wall(w.v1, w.sill)];
+      const pool: [number, number][] = [floor(w.top, w.v1), floor(w.top, w.v0), floor(w.sill, w.v0), floor(w.sill, w.v1)];
+      // The window's top lands furthest from the wall, so the arch points into the room.
+      const poolStage = pool.map(([u, v]) => uvToStage(u, v));
+
+      this.addLightQuad(this.windowLightTex, glass, -1.2, 0.55);
+      this.addLightQuad(this.windowLightTex, [poolStage[0], poolStage[1], poolStage[2], poolStage[3]], -1.1, 0.5);
+      // Beam: from the window's top edge down to the pool's far edge.
+      const beam = [glass[0], glass[1], poolStage[1], poolStage[0]];
+      this.addLightQuad(this.windowShaftTex, beam, -1.0, 0.32);
+      this.nightLight.pools.push(pool);
+      this.nightLight.beams.push(beam);
+
+      // Dust drifting down through the beam
+      for (let k = 0; k < 9; k++) {
+        const mat = new THREE.MeshBasicMaterial({
+          map: this.dustTex,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        });
+        const size = 3 + ((k * 7) % 4);
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
+        this.roomGroup.add(mesh);
+        this.nightLight.motes.push({ mesh, a: ((k * 37) % 100) / 100, b: ((k * 61) % 100) / 100, speed: 0.025 + ((k * 13) % 10) / 400, phase: k * 1.3, beam: i });
+      }
+    });
+  }
+
+  private dustTex = makeLightPoolTexture('#ffffff');
+
+  /** A soft patch of window light on a tabletop, drawn just in front of that table. */
+  private addTabletopLight(x: number, y: number, width: number, z: number): void {
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(width, width * 0.36),
+      new THREE.MeshBasicMaterial({ map: this.coolPoolTex, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending }),
+    );
+    mesh.position.set(x, STAGE_H - y, z);
+    mesh.rotation.z = 0.32; // along the room's slant
+    mesh.userData.baseOpacity = 0.4;
+    this.roomGroup.add(mesh);
+    this.nightLight.objs.push(mesh);
+  }
+
+  private coolPoolTex = makeLightPoolTexture(WINDOW_LIGHT);
+
+  /** Moves the dust, breathes the light, and lights Tabby when she stands in a pool. */
+  private animateNightLight(dt: number, reducedMotion: boolean): void {
+    const night = this.mood === 'dark' && !this.lightsOut;
+    if (!this.nightLight.objs.length) return;
+
+    if (night && !reducedMotion) {
+      const breathe = 0.94 + Math.sin(this.animTime * 0.7) * 0.06;
+      for (const o of this.nightLight.objs) (o.material as THREE.MeshBasicMaterial).opacity = o.userData.baseOpacity * breathe;
+      for (const m of this.nightLight.motes) {
+        m.b = (m.b + m.speed * dt) % 1;
+        const [tl, tr, br, bl] = this.nightLight.beams[m.beam];
+        const a = Math.min(1, Math.max(0, m.a + Math.sin(this.animTime * 0.6 + m.phase) * 0.05));
+        const top = [tl[0] + (tr[0] - tl[0]) * a, tl[1] + (tr[1] - tl[1]) * a];
+        const bot = [bl[0] + (br[0] - bl[0]) * a, bl[1] + (br[1] - bl[1]) * a];
+        const x = top[0] + (bot[0] - top[0]) * m.b;
+        const y = top[1] + (bot[1] - top[1]) * m.b;
+        m.mesh.position.set(x, STAGE_H - y, -0.9);
+        // Fade in near the window, out near the floor, and twinkle as it turns
+        const fade = Math.sin(Math.PI * m.b);
+        (m.mesh.material as THREE.MeshBasicMaterial).opacity = 0.5 * fade * (0.6 + 0.4 * Math.sin(this.animTime * 2.3 + m.phase));
+      }
+    }
+
+    // Tabby brightens when her feet are in a pool of light
+    if (!this.tabby) return;
+    const inPool = night && this.nightLight.pools.some((p) => pointInQuad(this.pos.x, this.pos.y, p));
+    const target = inPool ? 1 : 0;
+    this.tabbyLit += (target - this.tabbyLit) * (reducedMotion ? 1 : Math.min(1, dt * 5));
+    if (night) this.tabby.mat.color.copy(this.baseTint()).lerp(LIT_TINT, this.tabbyLit);
   }
 
   /** True if Tabby can stand at (u, v): inside the floor and clear of furniture. */
@@ -600,6 +781,7 @@ export class Room3D {
     this.emptyTableObj = null;
     this.warmGlows = [];
     this.dinnerGlows = [];
+    this.nightLight = { objs: [], pools: [], beams: [], motes: [] };
     this.neonGlowMesh = null;
     this.backdropMat = null;
     this.backdropTexA = null;
@@ -723,6 +905,12 @@ export class Room3D {
     this.roomGroup.add(winGlow);
     this.warmGlows.push({ mesh: winGlow, baseOpacity: 0.28 });
 
+    // Cool night light through the two arched windows, shown once the restaurant is dark
+    this.addWindowLights([
+      { v0: 0.6, v1: 0.82, sill: 40, top: 220 },
+      { v0: 0.17, v1: 0.4, sill: 34, top: 222 },
+    ]);
+
     // --- Three real B3 depth-sorted dining tables (aligned to the widened 18.5° isometric floor plane!) ---
     const ISO_SCALE_X = 1.315;
     // Center table (with candle, receipt & phone — Tabby woke up under this one!)
@@ -789,7 +977,7 @@ export class Room3D {
     });
 
     // Front-left dining table (candle) — balanced near the arched windows
-    this.addForegroundProp({
+    const [lTx, lTy] = this.addForegroundProp({
       artKey: 'prop.table-candle',
       u: 0.22,
       v: 0.68,
@@ -797,6 +985,10 @@ export class Room3D {
       scaleX: ISO_SCALE_X,
       obstacle: [0.09, 0.09],
     });
+
+    // Window light also lands on the tops of the two tables nearest the windows
+    this.addTabletopLight(cTx - 40, cTy - 170 * 0.6, 150, cTy * 0.05 + 0.01);
+    this.addTabletopLight(lTx + 10, lTy - 158 * 0.6, 170, lTy * 0.05 + 0.01);
 
     // Right dining table (salt & pepper) — balanced opposite the left table, clear of EXIT doorway
     this.addForegroundProp({
@@ -811,7 +1003,7 @@ export class Room3D {
     // --- Background wall props baked cleanly into the widened B3 room plate ---
     // Host podium & closing checklist (back corner)
     this.obstacles.push({ u: 0.18, v: 0.18, ru: 0.06, rv: 0.06 });
-    this.clickRects.push({ x0: tx(600), y0: ty(270), x1: tx(682), y1: ty(400), targetKey: 'h:checklist' });
+    this.clickRects.push({ x0: tx(600), y0: ty(270), x1: tx(682), y1: ty(368), targetKey: 'h:checklist' });
     this.targets.set('h:checklist', {
       key: 'h:checklist',
       stand: [0.34, 0.25],
@@ -964,6 +1156,21 @@ export class Room3D {
       anchor: new THREE.Vector3(tx(398), ty(212), 0),
     });
   }
+}
+
+/** True if (u, v) lies inside a convex quad given corner by corner. */
+function pointInQuad(u: number, v: number, q: [number, number][]): boolean {
+  let sign = 0;
+  for (let i = 0; i < q.length; i++) {
+    const [ax, ay] = q[i];
+    const [bx, by] = q[(i + 1) % q.length];
+    const cross = (bx - ax) * (v - ay) - (by - ay) * (u - ax);
+    if (cross !== 0) {
+      if (sign && Math.sign(cross) !== sign) return false;
+      sign = Math.sign(cross);
+    }
+  }
+  return true;
 }
 
 function clamp(v: number, lo: number, hi: number): number {

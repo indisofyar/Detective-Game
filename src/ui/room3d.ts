@@ -103,9 +103,9 @@ const HALF_H = 165;
 const tx = (x: number) => Math.round(STAGE_W / 2 + (x - STAGE_W / 2) * SCALE_X);
 const ty = (y: number) => Math.round(STAGE_H / 2 + (y - STAGE_H / 2) * SCALE_Y);
 
-const PAPER_BG = 0xf5eedc;
-const DINNER_BG = 0xf5d8a4;
-const TRATTORIA_DARK_BG = 0x4f5572;
+const PAPER_BG = 0xf4eddb;
+const DINNER_BG = 0xf3dfb8;
+const TRATTORIA_DARK_BG = 0x4f5571;
 
 // Walkable floor bounds in (u, v), and the pathfinding grid step.
 const U_MIN = 0.1;

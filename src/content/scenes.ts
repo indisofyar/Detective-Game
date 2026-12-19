@@ -37,7 +37,6 @@ export const coldOpen: Action[] = [
   {
     say: [
       { who: 'narrator', text: 'The trattoria, dark. Chairs still out, candles burned to stubs. A tablecloth twitches, and Tabby crawls out from under it.' },
-      { who: 'tabby', mood: 'smug', text: '(narrating, grandly) The young detective awoke, instantly alert.' },
     ],
   },
   { sfx: 'chair.crash' },

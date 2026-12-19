@@ -49,7 +49,7 @@ export const coldOpen: Action[] = [
       { who: 'tabby', mood: 'worried', text: 'Everyone’s gone. The staff, the music... Bea? Roz? Dot?' },
       { who: 'narrator', text: 'Silence. The neon sign outside buzzes.' },
       { who: 'tabby', text: 'Right. Long week. Warm restaurant. I curled up for five minutes. Very normal. Very dignified.' },
-      { who: 'narrator', text: 'Tap the floor to walk there. Tap something to walk over and use it.' },
+      { who: 'narrator', text: 'Tap the floor to walk there. Tap anything that sparkles to look at it.' },
     ],
   },
 ];
@@ -71,7 +71,7 @@ const trattoria: Scene = {
         { flag: 'has-camera' },
         { say: [
           { who: 'narrator', text: 'Tabby finds her camera in her coat pocket.' },
-          { who: 'narrator', text: 'Tap the camera icon in the top right, then tap something to take a flash photo of it. 12 shots on the roll.' },
+          { who: 'narrator', text: 'Tap the camera icon, then tap something to photograph it. 12 shots on the roll.' },
         ] },
       ],
       photo: {

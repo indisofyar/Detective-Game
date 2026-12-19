@@ -41,7 +41,7 @@ const gerald: Conversation = {
     { who: 'gerald', mood: 'nervous', text: 'Customer! We’re closed. Very closed. How did you get in?' },
     { who: 'tabby', text: 'I never got out. I fell asleep in La Dolce Notte and woke up alone. I’m Tabby.' },
     { who: 'gerald', text: 'Gerald. Night security. Sorry, I’m in the middle of something important.' },
-    { who: 'tabby', text: 'The lockdown?' },
+    { who: 'tabby', text: 'More important than a cat stuck in a mall at three in the morning?' },
     { who: 'gerald', text: 'Wordwheel. The daily word puzzle. I was on a streak of one thousand, two hundred and three days.' },
     { who: 'tabby', text: 'Was?' },
     { who: 'gerald', mood: 'sleepy', text: '(quietly) It broke at midnight. My friend brought me a slice of tiramisu and a big warm milk. On the house. Lovely fellow. I got... distracted.' },

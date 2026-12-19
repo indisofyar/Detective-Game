@@ -29,6 +29,9 @@ export class Game {
   readonly stage: HTMLElement;
   private viewport = h('div', { class: 'viewport' });
   private exitLayer = h('div', { class: 'exit-layer' });
+  /** Little glints over everything Tabby can look at (the tutorial says "tap anything that sparkles"). */
+  private sparkleLayer = h('div', { class: 'sparkle-layer', 'aria-hidden': 'true' });
+  private sparkles = new Map<string, HTMLElement>();
   private hudEl = h('div', { class: 'hud' });
   private promptEl = h('button', { class: 'prompt', hidden: true });
   private sayEl = h('div', { class: 'say', hidden: true });
@@ -62,7 +65,7 @@ export class Game {
   constructor(stage: HTMLElement, public state: GameState, readonly debug: boolean) {
     this.stage = stage;
     this.room = new Room3D();
-    this.viewport.append(this.room.domElement, this.exitLayer);
+    this.viewport.append(this.room.domElement, this.sparkleLayer, this.exitLayer);
 
     stage.append(this.viewport, this.hudEl, this.promptEl, this.overlayEl, this.sayEl, this.toastEl, this.fxEl);
     if (debug) stage.classList.add('debug');
@@ -294,6 +297,18 @@ export class Game {
       this.targets.push(this.actorTarget(c));
     }
 
+    this.sparkles.clear();
+    this.sparkleLayer.replaceChildren(
+      ...this.targets
+        .filter((t) => t.verb === 'Look')
+        .map((t, i) => {
+          const seen = this.state.flags.includes(`seen:${this.scene.id}:${t.key}`);
+          const el = h('span', { class: `sparkle${seen ? ' seen' : ''}`, style: `animation-delay:${(i * 0.37) % 1.6}s` }, '✦');
+          this.sparkles.set(t.key, el);
+          return el;
+        }),
+    );
+
     this.exitButtons.clear();
     const exitEls = s.exits
       .filter((e) => check(this.state, e.when))
@@ -454,6 +469,14 @@ export class Game {
 
   private updateOverlays(): void {
     this.exitLayer.hidden = this.busy;
+    this.sparkleLayer.hidden = this.busy;
+    for (const [key, el] of this.sparkles) {
+      const t3d = this.room.getTarget(key);
+      if (!t3d) continue;
+      const [sx, sy] = this.room.projectToStage(t3d.anchor);
+      el.style.left = `${sx}px`;
+      el.style.top = `${sy + 18}px`;
+    }
     // Position exit pills near their 3D doorways
     for (const ex3d of this.room.allExits()) {
       const btn = this.exitButtons.get(ex3d.to);
@@ -610,6 +633,7 @@ export class Game {
   private async interact(t: Target): Promise<void> {
     if (this.busy) return;
     this.busy = true;
+    if (t.verb === 'Look') setFlag(this.state, `seen:${this.scene.id}:${t.key}`);
     this.goal = null;
     this.keys.clear();
     const t3d = this.room.getTarget(t.key);

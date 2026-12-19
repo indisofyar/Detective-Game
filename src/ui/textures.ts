@@ -998,3 +998,114 @@ export function makeWindowShaftTexture(hex: string): THREE.CanvasTexture {
   ctx.globalCompositeOperation = 'source-over';
   return toTexture(c);
 }
+
+/**
+ * Soft downward cone of light for an additive floor lamp layer.
+ * Bright right under the shade (top), flaring smoothly toward the floor pool (bottom),
+ * with feathered sides and chalky crayon grain.
+ */
+export function makeLampConeLightTexture(hex: string): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(256, 320);
+  const rand = seededRand(143);
+
+  const grad = ctx.createLinearGradient(0, 0, 0, 320);
+  grad.addColorStop(0, hex + 'd8');
+  grad.addColorStop(0.45, hex + '7a');
+  grad.addColorStop(0.85, hex + '2a');
+  grad.addColorStop(1, hex + '00');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 320);
+
+  // Soft side feather so the cone edges blend smoothly into the slate wall
+  ctx.globalCompositeOperation = 'destination-out';
+  for (const [x0, x1] of [[0, 44], [256, 212]] as const) {
+    const edge = ctx.createLinearGradient(x0, 0, x1, 0);
+    edge.addColorStop(0, 'rgba(0,0,0,1)');
+    edge.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = edge;
+    ctx.fillRect(Math.min(x0, x1), 0, 44, 320);
+  }
+  // Subtle vertical light streaks & chalky crayon tooth
+  for (let i = 0; i < 8; i++) {
+    ctx.fillStyle = `rgba(0,0,0,${0.1 + rand() * 0.16})`;
+    ctx.fillRect(36 + rand() * 184, 0, 3 + rand() * 8, 320);
+  }
+  for (let i = 0; i < 1600; i++) {
+    ctx.fillStyle = `rgba(0,0,0,${0.08 + rand() * 0.3})`;
+    ctx.fillRect(rand() * 256, rand() * 320, 1.5 + rand() * 3, 1.5 + rand() * 2.5);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  return toTexture(c);
+}
+
+/**
+ * Perspective doorway light spill for additive floor blending:
+ * bright at the threshold edge (top of texture), fading cleanly into the room (bottom),
+ * with soft side edges and crayon grain.
+ */
+export function makeDoorwayLightTexture(hex: string): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(256, 256);
+  const rand = seededRand(167);
+
+  const grad = ctx.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, hex + 'dc');
+  grad.addColorStop(0.5, hex + '74');
+  grad.addColorStop(1, hex + '00');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+
+  ctx.globalCompositeOperation = 'destination-out';
+  for (const [x0, x1] of [[0, 38], [256, 218]] as const) {
+    const edge = ctx.createLinearGradient(x0, 0, x1, 0);
+    edge.addColorStop(0, 'rgba(0,0,0,1)');
+    edge.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = edge;
+    ctx.fillRect(Math.min(x0, x1), 0, 38, 256);
+  }
+  for (let i = 0; i < 1400; i++) {
+    ctx.fillStyle = `rgba(0,0,0,${0.08 + rand() * 0.28})`;
+    ctx.fillRect(rand() * 256, rand() * 256, 1.5 + rand() * 3, 1.5 + rand() * 2.5);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  return toTexture(c);
+}
+
+/**
+ * Soft additive flashlight cone projecting from left (x=0) to right (x=256),
+ * feathered along its sides and far edge with crayon grain.
+ */
+export function makeTorchConeLightTexture(hex: string): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(256, 160);
+  const rand = seededRand(193);
+
+  ctx.beginPath();
+  ctx.moveTo(0, 68);
+  ctx.lineTo(252, 8);
+  ctx.quadraticCurveTo(256, 80, 252, 152);
+  ctx.lineTo(0, 92);
+  ctx.closePath();
+
+  const grad = ctx.createLinearGradient(0, 80, 256, 80);
+  grad.addColorStop(0, hex + 'e6');
+  grad.addColorStop(0.55, hex + '80');
+  grad.addColorStop(1, hex + '00');
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  ctx.globalCompositeOperation = 'destination-out';
+  // Soften top & bottom edges slightly
+  for (const [y0, y1] of [[0, 24], [160, 136]] as const) {
+    const edge = ctx.createLinearGradient(0, y0, 0, y1);
+    edge.addColorStop(0, 'rgba(0,0,0,0.85)');
+    edge.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = edge;
+    ctx.fillRect(0, Math.min(y0, y1), 256, 24);
+  }
+  for (let i = 0; i < 1200; i++) {
+    ctx.fillStyle = `rgba(0,0,0,${0.08 + rand() * 0.28})`;
+    ctx.fillRect(rand() * 256, rand() * 160, 1.5 + rand() * 2.8, 1.5 + rand() * 2.5);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  return toTexture(c);
+}
+

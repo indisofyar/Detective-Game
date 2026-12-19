@@ -3,9 +3,11 @@ import { characters } from '../content/characters';
 import { getCachedImage } from '../engine/preloader';
 import type { RoomMood, Scene } from '../engine/types';
 import {
+  makeDoorwayLightTexture,
+  makeLampConeLightTexture,
   makeLightPoolTexture,
   makeShadowBlobTexture,
-  makeTorchBeamTexture,
+  makeTorchConeLightTexture,
   makeWindowLightTexture,
   makeWindowShaftTexture,
 } from './textures';
@@ -110,6 +112,10 @@ const DARK_TINT = new THREE.Color(0x3a4269);
 // Night light through the trattoria windows: the mall's own after-hours lights,
 // a cool pale silver-blue. Characters standing in it are lit to LIT_TINT.
 const WINDOW_LIGHT = '#cfdcff';
+const DINNER_WINDOW_LIGHT = '#ffd685';
+const LAMP_LIGHT = '#ffd67a';
+const DOOR_PINK_LIGHT = '#f092b4';
+const TORCH_LIGHT = '#ffe196';
 const LIT_TINT = new THREE.Color(0xb4bfe6);
 // How far into the room the light reaches per pixel of window height, and how
 // much it slants toward the front as it goes (room units).
@@ -132,8 +138,8 @@ function stageToUV(sx: number, sy: number): [number, number] {
  * 2.5D Illustrated Three.js Diorama Renderer.
  * Displays the genuine high-resolution B3 crayon & coloured-pencil cutaway rooms
  * with depth-sorted cutout furniture & paper-cutout character standees, isometric
- * floor collision, cardstock turning, 5 fps hand-drawn micro-boil, and dynamic
- * lighting overlays (lamp breathe, flashlight beam, blackout, and pink neon).
+ * floor collision, cardstock turning, and unified additive lighting layers
+ * (warm dinner & cool night windows, corner floor lamp, doorway spill, flashlight, blackout, neon).
  */
 export class Room3D {
   readonly domElement: HTMLCanvasElement;
@@ -144,9 +150,19 @@ export class Room3D {
 
   private textures = new Map<string, THREE.Texture>();
   private shadowTex = makeShadowBlobTexture();
-  private torchTex = makeTorchBeamTexture();
-  private pinkGlowTex = makeLightPoolTexture('#eb8aa8');
-  private amberGlowTex = makeLightPoolTexture('#eab54a');
+  private torchTex = makeTorchConeLightTexture(TORCH_LIGHT);
+  private torchPoolTex = makeLightPoolTexture(TORCH_LIGHT);
+  private pinkGlowTex = makeLightPoolTexture(DOOR_PINK_LIGHT);
+  private doorwaySpillTex = makeDoorwayLightTexture(DOOR_PINK_LIGHT);
+  private lampConeTex = makeLampConeLightTexture(LAMP_LIGHT);
+  private lampPoolTex = makeLightPoolTexture(LAMP_LIGHT);
+  private amberGlowTex = makeLightPoolTexture(DINNER_WINDOW_LIGHT);
+  private dustTex = makeLightPoolTexture('#ffffff');
+  private coolPoolTex = makeLightPoolTexture(WINDOW_LIGHT);
+  private windowLightTex = makeWindowLightTexture(WINDOW_LIGHT);
+  private windowShaftTex = makeWindowShaftTexture(WINDOW_LIGHT);
+  private dinnerWindowLightTex = makeWindowLightTexture(DINNER_WINDOW_LIGHT);
+  private dinnerWindowShaftTex = makeWindowShaftTexture(DINNER_WINDOW_LIGHT);
 
   private tintableMats: THREE.MeshBasicMaterial[] = [];
   private boilObjects: { obj: THREE.Object3D; baseX: number; baseY: number }[] = [];
@@ -169,13 +185,17 @@ export class Room3D {
     beams: [],
     motes: [],
   };
-  private windowLightTex = makeWindowLightTexture(WINDOW_LIGHT);
-  private windowShaftTex = makeWindowShaftTexture(WINDOW_LIGHT);
+  /** Warm golden additive light shown only during the dinner cold open. */
+  private dinnerLightObjs: THREE.Mesh[] = [];
+  /** Corner floor lamp additive cone, shade glow, floor pool, and drifting motes in Mall Entrance. */
+  private mallLamp: { objs: THREE.Mesh[]; beam: [number, number][] | null; motes: Mote[] } = {
+    objs: [],
+    beam: null,
+    motes: [],
+  };
+  /** Perspective pink doorway light spill & glow (gentle normally, blazing/flickering during neon). */
+  private neonGlowObjs: { mesh: THREE.Mesh; baseOpacity: number; neonOpacity: number }[] = [];
   private tabbyLit = 0;
-  private neonGlowMesh: THREE.Mesh | null = null;
-  private backdropMat: THREE.MeshBasicMaterial | null = null;
-  private backdropTexA: THREE.Texture | null = null;
-  private backdropTexB: THREE.Texture | null = null;
   private mood: RoomMood = 'normal';
   private lightsOut = false;
   private neonActive = false;
@@ -186,9 +206,6 @@ export class Room3D {
   private camOffsetX = 0;
   private camOffsetY = 0;
 
-  // Stepped 5 fps hand-drawn micro-boil
-  private boilTimer = 0;
-  private boilStep = 0;
   private animTime = 0;
 
   // Player position in normalized room floor (u, v) coordinates [0.08 .. 0.92]
@@ -376,25 +393,7 @@ export class Room3D {
   render(dt: number, reducedMotion: boolean): void {
     this.animTime += dt;
 
-    // 1. Stepped hand-drawn boil: flick between the two illustrated room textures
-    //    plus a subtle micro-boil on cutouts (alive, never jittery!)
-    if (!reducedMotion) {
-      this.boilTimer += dt;
-      if (this.boilTimer >= 0.3) {
-        this.boilTimer = 0;
-        this.boilStep = (this.boilStep + 1) % 2;
-        if (this.backdropMat && this.backdropTexA && this.backdropTexB) {
-          this.backdropMat.map = this.boilStep === 0 ? this.backdropTexA : this.backdropTexB;
-          this.backdropMat.needsUpdate = true;
-        }
-        const jx = this.boilStep === 0 ? -0.4 : 0.4;
-        const jy = this.boilStep === 0 ? 0.3 : -0.3;
-        for (const b of this.boilObjects) {
-          b.obj.position.x = b.baseX + jx;
-          b.obj.position.y = b.baseY + jy;
-        }
-      }
-    }
+    // Environment & props stay completely still (no left-right backdrop shift or jitter).
 
     // 2. Tabby paper-standee position, depth sort, hop-walk, and 3D cardstock flip!
     if (this.tabby) {
@@ -452,21 +451,21 @@ export class Room3D {
       }
     }
 
-    // 5. Riso blush-pink neon glow (subtle normally, dramatic flickering at cliffhanger!)
-    if (this.neonGlowMesh) {
-      const mat = this.neonGlowMesh.material as THREE.MeshBasicMaterial;
+    // 5. Riso blush-pink neon doorway spill & glow (gentle normally, dramatic flickering at cliffhanger!)
+    for (const n of this.neonGlowObjs) {
+      const mat = n.mesh.material as THREE.MeshBasicMaterial;
       if (this.neonActive) {
         const flick = !reducedMotion && Math.sin(this.animTime * 19) * Math.sin(this.animTime * 7.3) > 0.65 ? 0.2 : 1.0;
-        mat.opacity = 0.85 * flick;
+        mat.opacity = n.neonOpacity * flick;
       } else if (this.lightsOut) {
         mat.opacity = 0;
       } else {
-        const gentle = reducedMotion ? 1 : 0.85 + Math.sin(this.animTime * 2.2) * 0.15;
-        mat.opacity = 0.24 * gentle;
+        const gentle = reducedMotion ? 1 : 0.9 + Math.sin(this.animTime * 2.2) * 0.1;
+        mat.opacity = n.baseOpacity * gentle;
       }
     }
 
-    // 5b. Window light at night
+    // 5b. Window light & mall floor lamp light animation
     this.animateNightLight(dt, reducedMotion);
 
     // 6. Smooth camera zoom & subtle breathing follow
@@ -515,6 +514,13 @@ export class Room3D {
     const night = this.mood === 'dark' && !this.lightsOut;
     for (const o of this.nightLight.objs) o.visible = night;
     for (const m of this.nightLight.motes) m.mesh.visible = night;
+
+    const dinner = this.mood === 'dinner' && !this.lightsOut;
+    for (const o of this.dinnerLightObjs) o.visible = dinner;
+
+    const mallLampOn = !this.lightsOut && this.mood === 'normal';
+    for (const o of this.mallLamp.objs) o.visible = mallLampOn;
+    for (const m of this.mallLamp.motes) m.mesh.visible = mallLampOn;
   }
 
   /** The tint characters get from the room's mood alone. */
@@ -526,11 +532,17 @@ export class Room3D {
   }
 
   // =========================================================================
-  // Window light
+  // Window & Lamp Additive Light Layers
   // =========================================================================
 
   /** A quad through four stage points (top-left, top-right, bottom-right, bottom-left) that brightens what's under it. */
-  private addLightQuad(tex: THREE.Texture, pts: [number, number][], z: number, opacity: number): THREE.Mesh {
+  private addLightQuad(
+    tex: THREE.Texture,
+    pts: [number, number][],
+    z: number,
+    opacity: number,
+    targetList: THREE.Mesh[] = this.nightLight.objs,
+  ): THREE.Mesh {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flatMap(([x, y]) => [x, STAGE_H - y, z]), 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2));
@@ -546,7 +558,7 @@ export class Room3D {
     const mesh = new THREE.Mesh(g, mat);
     mesh.userData.baseOpacity = opacity;
     this.roomGroup.add(mesh);
-    this.nightLight.objs.push(mesh);
+    targetList.push(mesh);
     return mesh;
   }
 
@@ -571,16 +583,21 @@ export class Room3D {
       const pool: [number, number][] = [floor(w.top, w.v1), floor(w.top, w.v0), floor(w.sill, w.v0), floor(w.sill, w.v1)];
       // The window's top lands furthest from the wall, so the arch points into the room.
       const poolStage = pool.map(([u, v]) => uvToStage(u, v));
-
-      this.addLightQuad(this.windowLightTex, glass, -1.2, 0.55);
-      this.addLightQuad(this.windowLightTex, [poolStage[0], poolStage[1], poolStage[2], poolStage[3]], -1.1, 0.5);
-      // Beam: from the window's top edge down to the pool's far edge.
       const beam = [glass[0], glass[1], poolStage[1], poolStage[0]];
-      this.addLightQuad(this.windowShaftTex, beam, -1.0, 0.32);
+
+      // Cool silver-blue window light layer (dark mood)
+      this.addLightQuad(this.windowLightTex, glass, -1.2, 0.55, this.nightLight.objs);
+      this.addLightQuad(this.windowLightTex, [poolStage[0], poolStage[1], poolStage[2], poolStage[3]], -1.1, 0.5, this.nightLight.objs);
+      this.addLightQuad(this.windowShaftTex, beam, -1.0, 0.32, this.nightLight.objs);
       this.nightLight.pools.push(pool);
       this.nightLight.beams.push(beam);
 
-      // Dust drifting down through the beam
+      // Warm golden window light layer (dinner cold open mood)
+      this.addLightQuad(this.dinnerWindowLightTex, glass, -1.2, 0.36, this.dinnerLightObjs);
+      this.addLightQuad(this.dinnerWindowLightTex, [poolStage[0], poolStage[1], poolStage[2], poolStage[3]], -1.1, 0.28, this.dinnerLightObjs);
+      this.addLightQuad(this.dinnerWindowShaftTex, beam, -1.0, 0.24, this.dinnerLightObjs);
+
+      // Dust drifting down through the night window beam
       for (let k = 0; k < 9; k++) {
         const mat = new THREE.MeshBasicMaterial({
           map: this.dustTex,
@@ -597,8 +614,6 @@ export class Room3D {
     });
   }
 
-  private dustTex = makeLightPoolTexture('#ffffff');
-
   /** A soft patch of window light on a tabletop, drawn just in front of that table. */
   private addTabletopLight(x: number, y: number, width: number, z: number): void {
     const mesh = new THREE.Mesh(
@@ -612,37 +627,54 @@ export class Room3D {
     this.nightLight.objs.push(mesh);
   }
 
-  private coolPoolTex = makeLightPoolTexture(WINDOW_LIGHT);
-
   /** Moves the dust, breathes the light, and lights Tabby when she stands in a pool. */
   private animateNightLight(dt: number, reducedMotion: boolean): void {
     const night = this.mood === 'dark' && !this.lightsOut;
-    if (!this.nightLight.objs.length) return;
+    if (this.nightLight.objs.length) {
+      if (night && !reducedMotion) {
+        const breathe = 0.94 + Math.sin(this.animTime * 0.7) * 0.06;
+        for (const o of this.nightLight.objs) (o.material as THREE.MeshBasicMaterial).opacity = o.userData.baseOpacity * breathe;
+        for (const m of this.nightLight.motes) {
+          m.b = (m.b + m.speed * dt) % 1;
+          const [tl, tr, br, bl] = this.nightLight.beams[m.beam];
+          const a = Math.min(1, Math.max(0, m.a + Math.sin(this.animTime * 0.6 + m.phase) * 0.05));
+          const top = [tl[0] + (tr[0] - tl[0]) * a, tl[1] + (tr[1] - tl[1]) * a];
+          const bot = [bl[0] + (br[0] - bl[0]) * a, bl[1] + (br[1] - bl[1]) * a];
+          const x = top[0] + (bot[0] - top[0]) * m.b;
+          const y = top[1] + (bot[1] - top[1]) * m.b;
+          m.mesh.position.set(x, STAGE_H - y, -0.9);
+          const fade = Math.sin(Math.PI * m.b);
+          (m.mesh.material as THREE.MeshBasicMaterial).opacity = 0.5 * fade * (0.6 + 0.4 * Math.sin(this.animTime * 2.3 + m.phase));
+        }
+      }
 
-    if (night && !reducedMotion) {
-      const breathe = 0.94 + Math.sin(this.animTime * 0.7) * 0.06;
-      for (const o of this.nightLight.objs) (o.material as THREE.MeshBasicMaterial).opacity = o.userData.baseOpacity * breathe;
-      for (const m of this.nightLight.motes) {
+      // Tabby brightens when her feet are in a pool of light
+      if (this.tabby) {
+        const inPool = night && this.nightLight.pools.some((p) => pointInQuad(this.pos.x, this.pos.y, p));
+        const target = inPool ? 1 : 0;
+        this.tabbyLit += (target - this.tabbyLit) * (reducedMotion ? 1 : Math.min(1, dt * 5));
+        if (night) this.tabby.mat.color.copy(this.baseTint()).lerp(LIT_TINT, this.tabbyLit);
+      }
+    }
+
+    // Subtle warm dust motes & breathing inside the Mall Entrance corner floor lamp cone
+    const mallLampOn = !this.lightsOut && this.mood === 'normal';
+    if (mallLampOn && this.mallLamp.beam && !reducedMotion) {
+      const breathe = 0.93 + Math.sin(this.animTime * 1.4) * 0.07;
+      for (const o of this.mallLamp.objs) (o.material as THREE.MeshBasicMaterial).opacity = o.userData.baseOpacity * breathe;
+      const [tl, tr, br, bl] = this.mallLamp.beam;
+      for (const m of this.mallLamp.motes) {
         m.b = (m.b + m.speed * dt) % 1;
-        const [tl, tr, br, bl] = this.nightLight.beams[m.beam];
-        const a = Math.min(1, Math.max(0, m.a + Math.sin(this.animTime * 0.6 + m.phase) * 0.05));
+        const a = Math.min(1, Math.max(0, m.a + Math.sin(this.animTime * 0.5 + m.phase) * 0.04));
         const top = [tl[0] + (tr[0] - tl[0]) * a, tl[1] + (tr[1] - tl[1]) * a];
         const bot = [bl[0] + (br[0] - bl[0]) * a, bl[1] + (br[1] - bl[1]) * a];
         const x = top[0] + (bot[0] - top[0]) * m.b;
         const y = top[1] + (bot[1] - top[1]) * m.b;
-        m.mesh.position.set(x, STAGE_H - y, -0.9);
-        // Fade in near the window, out near the floor, and twinkle as it turns
+        m.mesh.position.set(x, STAGE_H - y, -0.85);
         const fade = Math.sin(Math.PI * m.b);
-        (m.mesh.material as THREE.MeshBasicMaterial).opacity = 0.5 * fade * (0.6 + 0.4 * Math.sin(this.animTime * 2.3 + m.phase));
+        (m.mesh.material as THREE.MeshBasicMaterial).opacity = 0.42 * fade * (0.6 + 0.4 * Math.sin(this.animTime * 2.1 + m.phase));
       }
     }
-
-    // Tabby brightens when her feet are in a pool of light
-    if (!this.tabby) return;
-    const inPool = night && this.nightLight.pools.some((p) => pointInQuad(this.pos.x, this.pos.y, p));
-    const target = inPool ? 1 : 0;
-    this.tabbyLit += (target - this.tabbyLit) * (reducedMotion ? 1 : Math.min(1, dt * 5));
-    if (night) this.tabby.mat.color.copy(this.baseTint()).lerp(LIT_TINT, this.tabbyLit);
   }
 
   /** True if Tabby can stand at (u, v): inside the floor and clear of furniture. */
@@ -782,24 +814,19 @@ export class Room3D {
     this.warmGlows = [];
     this.dinnerGlows = [];
     this.nightLight = { objs: [], pools: [], beams: [], motes: [] };
-    this.neonGlowMesh = null;
-    this.backdropMat = null;
-    this.backdropTexA = null;
-    this.backdropTexB = null;
+    this.dinnerLightObjs = [];
+    this.mallLamp = { objs: [], beam: null, motes: [] };
+    this.neonGlowObjs = [];
   }
 
   // =========================================================================
   // 2.5D Illustrated Plane & Depth-Sorted Cutout Helpers
   // =========================================================================
 
-  private addBackdrop(artKeyA: string, artKeyB?: string): void {
+  private addBackdrop(artKeyA: string, _artKeyB?: string): void {
     const texA = this.getArtTexture(artKeyA);
-    const texB = artKeyB ? this.getArtTexture(artKeyB) : null;
     const mat = new THREE.MeshBasicMaterial({ map: texA });
     this.tintableMats.push(mat);
-    this.backdropMat = mat;
-    this.backdropTexA = texA;
-    this.backdropTexB = texB;
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(STAGE_W, STAGE_H), mat);
     mesh.position.set(STAGE_W / 2, STAGE_H / 2, -50);
     this.roomGroup.add(mesh);
@@ -896,16 +923,7 @@ export class Room3D {
   private buildTrattoria(): void {
     this.addBackdrop('bg.trattoria', 'bg.trattoria.b');
 
-    // Warm golden glow over the window sunbeams on the floor (on during dinner, off in dark mode)
-    const winGlow = new THREE.Mesh(
-      new THREE.PlaneGeometry(460, 220),
-      new THREE.MeshBasicMaterial({ map: this.amberGlowTex, transparent: true, opacity: 0.28, depthWrite: false }),
-    );
-    winGlow.position.set(tx(490), STAGE_H - ty(465), -2);
-    this.roomGroup.add(winGlow);
-    this.warmGlows.push({ mesh: winGlow, baseOpacity: 0.28 });
-
-    // Cool night light through the two arched windows, shown once the restaurant is dark
+    // Window light layers: cool silver-blue in 'dark' mood, warm golden in 'dinner' mood (both additive!)
     this.addWindowLights([
       { v0: 0.6, v1: 0.82, sill: 40, top: 220 },
       { v0: 0.17, v1: 0.4, sill: 34, top: 222 },
@@ -945,22 +963,34 @@ export class Room3D {
     this.dinnerOnlyObjs.push(dinnerEnt.group);
     this.boilObjects.push({ obj: dinnerEnt.mesh, baseX: 0, baseY: 238 / 2 });
 
-    // Extra warm golden candlelight pools around the dining tables during the warm dinner cold open!
+    // Additive warm golden candlelight pool over the occupied dinner table & gentle room warmth
     const tableGlow = new THREE.Mesh(
-      new THREE.PlaneGeometry(540, 340),
-      new THREE.MeshBasicMaterial({ map: this.amberGlowTex, transparent: true, opacity: 0.42, depthWrite: false }),
+      new THREE.PlaneGeometry(520, 320),
+      new THREE.MeshBasicMaterial({
+        map: this.amberGlowTex,
+        transparent: true,
+        opacity: 0.28,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
     );
     tableGlow.position.set(cTx, STAGE_H - (cTy - 95), cTy * 0.05 + 0.2);
     this.roomGroup.add(tableGlow);
-    this.dinnerGlows.push({ mesh: tableGlow, baseOpacity: 0.42 });
+    this.dinnerGlows.push({ mesh: tableGlow, baseOpacity: 0.28 });
 
     const roomWarmth = new THREE.Mesh(
       new THREE.PlaneGeometry(1080, 600),
-      new THREE.MeshBasicMaterial({ map: this.amberGlowTex, transparent: true, opacity: 0.20, depthWrite: false }),
+      new THREE.MeshBasicMaterial({
+        map: this.amberGlowTex,
+        transparent: true,
+        opacity: 0.14,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
     );
     roomWarmth.position.set(STAGE_W / 2, STAGE_H / 2 + 20, -1.5);
     this.roomGroup.add(roomWarmth);
-    this.dinnerGlows.push({ mesh: roomWarmth, baseOpacity: 0.20 });
+    this.dinnerGlows.push({ mesh: roomWarmth, baseOpacity: 0.14 });
 
     // Specific click regions for The Bill (center-left of table top) & My Phone (upper-right of table top)
     this.clickRects.push({ x0: cTx - 28, y0: cTy - 132, x1: cTx + 34, y1: cTy - 86, targetKey: 'h:bill' });
@@ -1053,22 +1083,93 @@ export class Room3D {
   private buildMallEntrance(showGerald: boolean): void {
     this.addBackdrop('bg.mall-entrance', 'bg.mall-entrance.b');
 
-    // Subtle animated warm golden glow pulsing over the B3 corner floor lamp pool
-    const lampGlow = new THREE.Mesh(
-      new THREE.PlaneGeometry(310, 265),
-      new THREE.MeshBasicMaterial({ map: this.amberGlowTex, transparent: true, opacity: 0.22, depthWrite: false }),
+    // --- Corner Floor Lamp unified additive light layer (off during blackout!) ---
+    // Measured directly from mall-entrance.jpg (1344x756 / 1.05 -> 1280x720 stage coords):
+    // shade center (535, 202), shade bottom (492..580, 228), lamp base (535, 386)
+    const shadeGlow = new THREE.Mesh(
+      new THREE.PlaneGeometry(132, 102),
+      new THREE.MeshBasicMaterial({
+        map: this.lampPoolTex,
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
     );
-    lampGlow.position.set(tx(568), STAGE_H - ty(345), -2);
-    this.roomGroup.add(lampGlow);
-    this.warmGlows.push({ mesh: lampGlow, baseOpacity: 0.22 });
+    shadeGlow.position.set(535, STAGE_H - 202, -0.95);
+    shadeGlow.userData.baseOpacity = 0.34;
+    this.roomGroup.add(shadeGlow);
+    this.mallLamp.objs.push(shadeGlow);
 
-    // Dynamic blush-pink neon glow pouring out of the Trattoria doorway (blazes at cliffhanger!)
-    this.neonGlowMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(420, 245),
-      new THREE.MeshBasicMaterial({ map: this.pinkGlowTex, transparent: true, opacity: 0.24, depthWrite: false }),
+    const lampConePts: [number, number][] = [
+      [490, 228],
+      [580, 228],
+      [662, 396],
+      [408, 396],
+    ];
+    this.addLightQuad(this.lampConeTex, lampConePts, -1.0, 0.42, this.mallLamp.objs);
+    this.mallLamp.beam = lampConePts;
+
+    const lampFloorPool = new THREE.Mesh(
+      new THREE.PlaneGeometry(290, 118),
+      new THREE.MeshBasicMaterial({
+        map: this.lampPoolTex,
+        transparent: true,
+        opacity: 0.36,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
     );
-    this.neonGlowMesh.position.set(tx(428), STAGE_H - ty(455), -1);
-    this.roomGroup.add(this.neonGlowMesh);
+    lampFloorPool.position.set(535, STAGE_H - 386, -1.1);
+    lampFloorPool.userData.baseOpacity = 0.36;
+    this.roomGroup.add(lampFloorPool);
+    this.mallLamp.objs.push(lampFloorPool);
+
+    for (let k = 0; k < 7; k++) {
+      const mat = new THREE.MeshBasicMaterial({
+        map: this.dustTex,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const size = 2.6 + ((k * 5) % 3.4);
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
+      this.roomGroup.add(mesh);
+      this.mallLamp.motes.push({
+        mesh,
+        a: 0.14 + ((k * 29) % 72) / 100,
+        b: ((k * 53) % 100) / 100,
+        speed: 0.03 + ((k * 11) % 8) / 360,
+        phase: k * 1.4,
+        beam: 0,
+      });
+    }
+
+    // --- Dynamic blush-pink Trattoria doorway light spill (gentle normally, blazes & flickers at cliffhanger!) ---
+    // Threshold spans u=0, v=0.55..0.77 on the left wall; projects cleanly out into the room to u=0.38
+    const doorSpillPts: [number, number][] = [
+      uvToStage(0, 0.77),
+      uvToStage(0, 0.55),
+      uvToStage(0.38, 0.55 + 0.04),
+      uvToStage(0.38, 0.77 + 0.04),
+    ];
+    const doorSpill = this.addLightQuad(this.doorwaySpillTex, doorSpillPts, -1.1, 0.42, []);
+    this.neonGlowObjs.push({ mesh: doorSpill, baseOpacity: 0.42, neonOpacity: 0.9 });
+
+    const doorGlow = new THREE.Mesh(
+      new THREE.PlaneGeometry(190, 240),
+      new THREE.MeshBasicMaterial({
+        map: this.pinkGlowTex,
+        transparent: true,
+        opacity: 0.24,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    );
+    doorGlow.position.set(316, STAGE_H - 356, -1.2);
+    this.roomGroup.add(doorGlow);
+    this.neonGlowObjs.push({ mesh: doorGlow, baseOpacity: 0.24, neonOpacity: 0.78 });
 
     // --- Real B3 Depth-Sorted Foreground Cutout Props ---
     // Wooden mall bench aligned to the widened 18.5° isometric floor plane, neatly hugging the front-right edge
@@ -1108,16 +1209,38 @@ export class Room3D {
     this.roomGroup.add(gerald.group);
     this.actors.set('gerald', gerald);
 
-    // Gerald's warm golden stippled crayon flashlight beam shining down-right toward the bench!
+    // Gerald's additive golden crayon flashlight cone + soft oval floor pool at beam tip
     const torchBeam = new THREE.Mesh(
-      new THREE.PlaneGeometry(185, 95),
-      new THREE.MeshBasicMaterial({ map: this.torchTex, transparent: true, opacity: 0.72, depthWrite: false }),
+      new THREE.PlaneGeometry(195, 102),
+      new THREE.MeshBasicMaterial({
+        map: this.torchTex,
+        transparent: true,
+        opacity: 0.58,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
     );
-    torchBeam.position.set(gX + 112, STAGE_H - (gY - 22), -0.5);
+    torchBeam.position.set(gX + 114, STAGE_H - (gY - 22), -1.0);
     torchBeam.rotation.z = -0.35;
     torchBeam.visible = showGerald;
     this.roomGroup.add(torchBeam);
-    this.warmGlows.push({ mesh: torchBeam, baseOpacity: 0.72 });
+    this.warmGlows.push({ mesh: torchBeam, baseOpacity: 0.58 });
+
+    const torchPool = new THREE.Mesh(
+      new THREE.PlaneGeometry(148, 62),
+      new THREE.MeshBasicMaterial({
+        map: this.torchPoolTex,
+        transparent: true,
+        opacity: 0.3,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    );
+    torchPool.position.set(gX + 190, STAGE_H - (gY + 8), -1.1);
+    torchPool.rotation.z = -0.18;
+    torchPool.visible = showGerald;
+    this.roomGroup.add(torchPool);
+    this.warmGlows.push({ mesh: torchPool, baseOpacity: 0.3 });
 
     this.obstacles.push({ u: geraldU - 0.03, v: geraldV - 0.03, ru: 0.05, rv: 0.05 });
     this.clickRects.push({ x0: gX - 58, y0: gY - 196, x1: gX + 64, y1: gY, targetKey: 'c:gerald' });

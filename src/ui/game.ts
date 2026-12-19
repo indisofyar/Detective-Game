@@ -470,13 +470,6 @@ export class Game {
       }
     }
     this.near = this.busy ? null : best;
-
-    // The wall clock ticks louder the closer Tabby gets to it.
-    const clock = this.scene.id === 'trattoria' ? this.room.getTarget('h:clock') : undefined;
-    if (clock) {
-      const d = Math.hypot(clock.stand[0] - this.room.pos.x, clock.stand[1] - this.room.pos.y);
-      sound.loop('clock.tick', 0.12 + 0.6 * Math.max(0, 1 - d / 6));
-    } else sound.stopLoop('clock.tick');
   }
 
   private updateOverlays(): void {

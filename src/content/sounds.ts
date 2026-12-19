@@ -11,7 +11,6 @@ export const sounds = {
   'ui.use': 'sfx/ui-use.mp3', // using the nearest thing
   'phone.buzz': 'sfx/phone-buzz.mp3',
   'phone.message': 'sfx/phone-message.mp3',
-  'clock.tick': 'sfx/clock-tick.wav', // loop, louder near the wall clock (WAV so it loops without a gap)
   'paper': 'sfx/paper-bill.mp3', // the bill, the podium checklist
   // Notebook and case page
   'notebook.open': 'sfx/notebook-open.mp3',

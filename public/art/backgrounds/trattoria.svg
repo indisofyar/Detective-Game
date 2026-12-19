@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+
+<defs>
+  <filter id="r" x="-5%" y="-5%" width="110%" height="110%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="7"/>
+    <feDisplacementMap in="SourceGraphic" scale="4"/>
+  </filter>
+  <filter id="g" x="-60%" y="-60%" width="220%" height="220%">
+    <feGaussianBlur stdDeviation="14" result="b"/>
+    <feColorMatrix in="b" type="matrix" values="1.2 0 0 0 0.15  0 0.5 0 0 0  0 0 0.4 0 0  0 0 0 1.4 0" result="h"/>
+    <feMerge><feMergeNode in="h"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
+  <filter id="blur"><feGaussianBlur stdDeviation="7"/></filter>
+  <radialGradient id="v" cx="50%" cy="50%" r="72%"><stop offset="55%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity="0.8"/></radialGradient>
+  <pattern id="chk" width="28" height="28" patternUnits="userSpaceOnUse"><rect width="28" height="28" fill="#6b1f22"/><rect width="14" height="14" fill="#8a3236"/><rect x="14" y="14" width="14" height="14" fill="#8a3236"/></pattern>
+</defs>
+<rect width="1280" height="720" fill="#0c1214"/>
+
+  <g filter="url(#r)" fill="#15282b" ><rect width="1280" height="470"/></g>
+  <g filter="url(#r)" fill="#1c2b2a" ><path d="M0 470 L1280 470 L1280 720 L0 720 Z"/></g>
+  <!-- arched windows onto the mall -->
+  <g fill="#ff9a4d" filter="url(#g)" opacity="0.8"><path d="M60 430 L60 190 Q140 80 220 190 L220 430 Z"/><path d="M270 430 L270 190 Q350 80 430 190 L430 430 Z"/></g>
+  <g filter="url(#r)" fill="none" stroke="#e9dcc4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M60 430 L60 190 Q140 80 220 190 L220 430 Z M140 110 L140 430 M60 300 L220 300 M270 430 L270 190 Q350 80 430 190 L430 430 Z M350 110 L350 430 M270 300 L430 300"/></g>
+  <!-- doorway to the mall, right -->
+  <g filter="url(#r)" fill="#081012" ><rect x="1010" y="150" width="190" height="320"/></g>
+  <g fill="#ffb347" filter="url(#g)" opacity="0.35"><rect x="1030" y="170" width="150" height="300"/></g>
+  <g filter="url(#r)" fill="none" stroke="#e9dcc4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1010 150 L1200 150 L1200 470 M1010 150 L1010 470 M1105 150 L1105 470 M1080 320 L1092 320 M1118 320 L1130 320"/></g>
+  <g fill="#ff3b2f" filter="url(#g)" opacity="0.9"><rect x="1060" y="96" width="92" height="34"/></g>
+  <text x="1106" y="121" fill="#efe3cf" font-family="Special Elite, Courier New, monospace" font-size="22" text-anchor="middle" font-weight="700" letter-spacing="3">EXIT</text>
+  <!-- unlit neon sign -->
+  <g filter="url(#r)" fill="none" stroke="#5a3445" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M520 60 Q560 30 600 60 T680 60 T760 60"/></g>
+  <text x="640" y="110" fill="#5a3445" font-family="Permanent Marker, cursive" font-size="46" text-anchor="middle" >La Dolce Notte</text>
+  <!-- wall clock -->
+  <g filter="url(#r)" fill="#efe3cf" opacity="0.85"><circle cx="880" cy="140" r="46"/></g>
+  <g filter="url(#r)" fill="none" stroke="#1b1210" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="880" cy="140" r="46"/><path d="M880 140 L880 106 M880 140 L904 156"/></g>
+  <!-- maître d' podium with closing checklist -->
+  <g filter="url(#r)" fill="#3b2a22" ><path d="M500 300 L610 300 L600 520 L510 520 Z"/></g>
+  <g filter="url(#r)" fill="#efe3cf" ><path d="M520 286 L592 280 L596 316 L524 320 Z"/></g>
+  <g filter="url(#r)" fill="none" stroke="#e9dcc4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M500 300 L610 300 L600 520 L510 520 Z M530 294 L580 290 M530 304 L586 300"/></g>
+  <!-- pendant lamps -->
+  <g filter="url(#r)" fill="#3a3a33" ><path d="M600 190 L680 190 L696 216 L584 216 Z"/></g>
+  <g filter="url(#r)" fill="none" stroke="#e9dcc4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M640 0 L640 190 M600 190 L680 190 L696 216 L584 216 Z"/></g>
+  <!-- the table -->
+  <g filter="url(#r)" fill="url(#chk)" ><path d="M420 520 L860 520 L920 640 L360 640 Z"/></g>
+  <g filter="url(#r)" fill="#6b1f22" ><path d="M360 640 L920 640 L910 700 L370 700 Z"/></g>
+  <g filter="url(#r)" fill="none" stroke="#e9dcc4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M420 520 L860 520 L920 640 L360 640 Z M360 640 L370 700 M920 640 L910 700 M370 700 Q640 716 910 700"/></g>
+  <!-- bottles, glasses, candle stubs -->
+  <g filter="url(#r)" fill="#0b3b2c" ><path d="M560 460 L560 500 Q552 508 552 518 L552 540 L576 540 L576 518 Q576 508 568 500 L568 460 Z"/><path d="M740 470 L740 500 Q732 508 732 518 L732 540 L756 540 L756 518 Q756 508 748 500 L748 470 Z"/></g>
+  <g filter="url(#r)" fill="none" stroke="#e9dcc4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M620 520 L612 488 L640 488 L632 520 Z M690 530 L682 498 L710 498 L702 530 Z M500 540 L700 600 M820 548 L790 520"/></g>
+  <g filter="url(#r)" fill="#efe3cf" ><rect x="600" y="540" width="18" height="16"/><rect x="664" y="546" width="18" height="12"/></g>
+  <!-- the bill (on a saucer) and phone -->
+  <g filter="url(#r)" fill="#efe3cf" opacity="0.95"><path d="M470 560 L540 552 L548 610 L476 618 Z"/></g>
+  <g filter="url(#r)" fill="#081012" ><rect x="770" y="566" width="46" height="74" rx="6" transform="rotate(-12 793 603)"/></g>
+  <g fill="#ffb347" filter="url(#g)" opacity="0.55"><rect x="776" y="574" width="34" height="56" rx="4" transform="rotate(-12 793 603)"/></g>
+  <!-- tipped chairs -->
+  <g filter="url(#r)" fill="none" stroke="#e9dcc4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M150 520 L230 560 L220 680 M150 520 L140 640 M230 560 L280 530 M160 600 L224 620"/><path d="M1000 540 L1080 500 L1100 640 M1000 540 L1012 660 M1010 600 L1090 580"/></g>
+  <!-- tablecloth hanging edge -->
+  <g filter="url(#r)" fill="none" stroke="#efe3cf" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M380 700 Q420 690 460 706 Q520 690 580 704"/></g>
+  
+<rect width="1280" height="720" fill="url(#v)"/><rect width="1280" height="720" filter="url(#n)" opacity="0.18" style="mix-blend-mode:screen"/>
+</svg>

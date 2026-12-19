@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 400" width="480" height="400">
+
+<defs>
+  <filter id="r" x="-5%" y="-5%" width="110%" height="110%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="2"/>
+    <feDisplacementMap in="SourceGraphic" scale="4"/>
+  </filter>
+  <filter id="g" x="-60%" y="-60%" width="220%" height="220%">
+    <feGaussianBlur stdDeviation="14" result="b"/>
+    <feColorMatrix in="b" type="matrix" values="1.2 0 0 0 0.15  0 0.5 0 0 0  0 0 0.4 0 0  0 0 0 1.4 0" result="h"/>
+    <feMerge><feMergeNode in="h"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
+  <filter id="blur"><feGaussianBlur stdDeviation="7"/></filter>
+  <radialGradient id="v" cx="50%" cy="50%" r="72%"><stop offset="55%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity="0.8"/></radialGradient>
+  <pattern id="chk" width="28" height="28" patternUnits="userSpaceOnUse"><rect width="28" height="28" fill="#6b1f22"/><rect width="14" height="14" fill="#8a3236"/><rect x="14" y="14" width="14" height="14" fill="#8a3236"/></pattern>
+</defs>
+<rect width="480" height="400" fill="#1a2426"/>
+
+  <g filter="url(#r)" fill="url(#chk)" ><rect width="480" height="400"/></g>
+  <g filter="url(#r)" fill="#081012" opacity="0.8"><path d="M0 260 Q240 220 480 270 L480 400 L0 400 Z"/></g>
+  <g filter="url(#r)" fill="#c98b55" ><ellipse cx="30" cy="290" rx="9" ry="2.5" transform="rotate(0 30 290)"/><ellipse cx="83" cy="307" rx="9" ry="2.5" transform="rotate(37 83 307)"/><ellipse cx="136" cy="324" rx="9" ry="2.5" transform="rotate(74 136 324)"/><ellipse cx="189" cy="341" rx="9" ry="2.5" transform="rotate(111 189 341)"/><ellipse cx="242" cy="298" rx="9" ry="2.5" transform="rotate(148 242 298)"/><ellipse cx="295" cy="315" rx="9" ry="2.5" transform="rotate(5 295 315)"/><ellipse cx="348" cy="332" rx="9" ry="2.5" transform="rotate(42 348 332)"/><ellipse cx="401" cy="349" rx="9" ry="2.5" transform="rotate(79 401 349)"/><ellipse cx="34" cy="306" rx="9" ry="2.5" transform="rotate(116 34 306)"/><ellipse cx="87" cy="323" rx="9" ry="2.5" transform="rotate(153 87 323)"/><ellipse cx="140" cy="340" rx="9" ry="2.5" transform="rotate(10 140 340)"/><ellipse cx="193" cy="297" rx="9" ry="2.5" transform="rotate(47 193 297)"/><ellipse cx="246" cy="314" rx="9" ry="2.5" transform="rotate(84 246 314)"/><ellipse cx="299" cy="331" rx="9" ry="2.5" transform="rotate(121 299 331)"/><ellipse cx="352" cy="348" rx="9" ry="2.5" transform="rotate(158 352 348)"/><ellipse cx="405" cy="305" rx="9" ry="2.5" transform="rotate(15 405 305)"/><ellipse cx="38" cy="322" rx="9" ry="2.5" transform="rotate(52 38 322)"/><ellipse cx="91" cy="339" rx="9" ry="2.5" transform="rotate(89 91 339)"/><ellipse cx="144" cy="296" rx="9" ry="2.5" transform="rotate(126 144 296)"/><ellipse cx="197" cy="313" rx="9" ry="2.5" transform="rotate(163 197 313)"/><ellipse cx="250" cy="330" rx="9" ry="2.5" transform="rotate(20 250 330)"/><ellipse cx="303" cy="347" rx="9" ry="2.5" transform="rotate(57 303 347)"/><ellipse cx="356" cy="304" rx="9" ry="2.5" transform="rotate(94 356 304)"/><ellipse cx="409" cy="321" rx="9" ry="2.5" transform="rotate(131 409 321)"/><ellipse cx="42" cy="338" rx="9" ry="2.5" transform="rotate(168 42 338)"/><ellipse cx="95" cy="295" rx="9" ry="2.5" transform="rotate(25 95 295)"/><ellipse cx="148" cy="312" rx="9" ry="2.5" transform="rotate(62 148 312)"/><ellipse cx="201" cy="329" rx="9" ry="2.5" transform="rotate(99 201 329)"/><ellipse cx="254" cy="346" rx="9" ry="2.5" transform="rotate(136 254 346)"/><ellipse cx="307" cy="303" rx="9" ry="2.5" transform="rotate(173 307 303)"/><ellipse cx="360" cy="320" rx="9" ry="2.5" transform="rotate(30 360 320)"/><ellipse cx="413" cy="337" rx="9" ry="2.5" transform="rotate(67 413 337)"/><ellipse cx="46" cy="294" rx="9" ry="2.5" transform="rotate(104 46 294)"/><ellipse cx="99" cy="311" rx="9" ry="2.5" transform="rotate(141 99 311)"/><ellipse cx="152" cy="328" rx="9" ry="2.5" transform="rotate(178 152 328)"/><ellipse cx="205" cy="345" rx="9" ry="2.5" transform="rotate(35 205 345)"/><ellipse cx="258" cy="302" rx="9" ry="2.5" transform="rotate(72 258 302)"/><ellipse cx="311" cy="319" rx="9" ry="2.5" transform="rotate(109 311 319)"/><ellipse cx="364" cy="336" rx="9" ry="2.5" transform="rotate(146 364 336)"/><ellipse cx="417" cy="293" rx="9" ry="2.5" transform="rotate(3 417 293)"/></g>
+  <text x="240" y="380" fill="#ffb347" font-family="Permanent Marker, Comic Sans MS, cursive" font-size="24" text-anchor="middle" >my fur. lots of it. underneath.</text>
+  
+<rect width="480" height="400" fill="url(#v)"/><rect width="480" height="400" filter="url(#n)" opacity="0.18" style="mix-blend-mode:screen"/>
+</svg>

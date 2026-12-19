@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+
+<defs>
+  <filter id="r" x="-5%" y="-5%" width="110%" height="110%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="5"/>
+    <feDisplacementMap in="SourceGraphic" scale="4"/>
+  </filter>
+  <filter id="g" x="-60%" y="-60%" width="220%" height="220%">
+    <feGaussianBlur stdDeviation="14" result="b"/>
+    <feColorMatrix in="b" type="matrix" values="1.2 0 0 0 0.15  0 0.5 0 0 0  0 0 0.4 0 0  0 0 0 1.4 0" result="h"/>
+    <feMerge><feMergeNode in="h"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
+  <filter id="blur"><feGaussianBlur stdDeviation="7"/></filter>
+  <radialGradient id="v" cx="50%" cy="50%" r="72%"><stop offset="55%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity="0.8"/></radialGradient>
+  <pattern id="chk" width="28" height="28" patternUnits="userSpaceOnUse"><rect width="28" height="28" fill="#6b1f22"/><rect width="14" height="14" fill="#8a3236"/><rect x="14" y="14" width="14" height="14" fill="#8a3236"/></pattern>
+</defs>
+<rect width="400" height="400" fill="#15282b"/>
+
+  <g filter="url(#r)" fill="#1d2c44" ><path d="M70 400 Q90 300 200 290 Q310 300 330 400 Z"/></g>
+  <g filter="url(#r)" fill="#ffb347" ><path d="M250 330 L270 326 L272 346 L252 350 Z"/></g>
+  <g filter="url(#r)" fill="none" stroke="#e9dcc4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M70 400 Q90 300 200 290 Q310 300 330 400 M200 292 L200 400 M250 330 L270 326 L272 346 L252 350 Z"/></g>
+  
+  <g filter="url(#r)" fill="#a8774d" ><ellipse cx="200" cy="200" rx="66" ry="72"/><path d="M140 170 Q90 220 108 320 Q130 330 142 240 Z"/><path d="M260 170 Q310 220 292 320 Q270 330 258 240 Z"/></g>
+  <g filter="url(#r)" fill="#e2cfae" ><ellipse cx="200" cy="240" rx="40" ry="34"/></g>
+  <g filter="url(#r)" fill="#1d2c44" ><path d="M130 152 Q200 80 270 152 Z"/><path d="M120 152 L284 152 L296 166 L124 164 Z"/></g>
+  <g filter="url(#r)" fill="#ffb347" ><path d="M190 120 L210 120 L208 138 L192 138 Z"/></g>
+  <g filter="url(#r)" fill="none" stroke="#e9dcc4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="200" cy="200" rx="66" ry="72"/><path d="M140 170 Q90 220 108 320 Q130 330 142 240 M260 170 Q310 220 292 320 Q270 330 258 240"/>
+    <path d="M130 152 Q200 80 270 152 M120 152 L284 152 L296 166 L124 164 Z"/>
+    <path d="M164 196 Q174 202 184 196 M216 196 Q226 202 236 196"/><path d="M162 208 Q174 216 186 208 M214 208 Q226 216 238 208"/>
+    <path d="M160 178 L188 178 M212 178 L240 178"/>
+    <ellipse cx="200" cy="228" rx="16" ry="10"/><path d="M190 256 Q200 262 210 256 M214 258 L216 272"/></g>
+  <g filter="url(#r)" fill="#1b1210" ><ellipse cx="200" cy="228" rx="15" ry="9"/></g>
+  
+  
+<rect width="400" height="400" fill="url(#v)"/><rect width="400" height="400" filter="url(#n)" opacity="0.18" style="mix-blend-mode:screen"/>
+</svg>

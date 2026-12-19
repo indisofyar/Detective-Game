@@ -1,0 +1,36 @@
+/*
+  Night film theme (Direction 02 from the art exploration).
+  Every colour, font and texture the UI uses comes from these variables,
+  so a new art direction is a new copy of this file, not a rewrite of the game.
+*/
+:root {
+  /* palette */
+  --night: #0c1214;        /* 2am */
+  --shadow: #15282b;       /* teal shadow */
+  --wall: #1c2b2a;
+  --fountain: #2f6f73;
+  --sodium: #ffb347;       /* sodium lamp */
+  --lamp: #ff9a4d;
+  --exit: #ff3b2f;         /* exit sign, halation */
+  --paper: #efe3cf;        /* paper white */
+  --paper-ink: #1a1512;
+  --muted: #a9b3ac;
+  --neon: #ff5fa2;
+
+  /* word chip colours, by kind */
+  --kind-person: #f2b880;
+  --kind-place: #8fc9c4;
+  --kind-thing: #e9dcc4;
+  --kind-idea: #f4a3a8;
+  --kind-time: #c9b8f0;
+
+  /* type */
+  --font-hand: 'Permanent Marker', 'Comic Sans MS', cursive;
+  --font-type: 'Special Elite', 'Courier New', monospace;
+
+  /* film look */
+  --grain-opacity: 0.14;
+  --vignette: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.7) 100%);
+  --halation: 0 0 24px rgba(255, 90, 40, 0.35);
+  --scene-filter: contrast(1.06) saturate(1.08);
+}

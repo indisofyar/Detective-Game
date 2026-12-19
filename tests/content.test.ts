@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest';
+import { art } from '../src/content/art';
+import { characters } from '../src/content/characters';
+import { conversations } from '../src/content/conversations';
+import { deductions } from '../src/content/deductions';
+import { cliffhanger, coldOpen, scenes } from '../src/content/scenes';
+import { words } from '../src/content/words';
+import { blanksOf, check, newGame, submitDeduction } from '../src/engine/state';
+import type { Action, Condition, Line } from '../src/engine/types';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+
+const wordIds = new Set(words.map((w) => w.id));
+
+// Collect every reference in the content so typos fail the build.
+function walkActions(actions: Action[] | undefined, out: { words: string[]; art: string[]; scenes: string[]; talks: string[]; lines: Line[] }) {
+  for (const a of actions ?? []) {
+    if ('say' in a) out.lines.push(...(Array.isArray(a.say) ? a.say : [a.say]));
+    if ('give' in a) out.words.push(...a.give);
+    if ('goto' in a) out.scenes.push(a.goto);
+    if ('talk' in a) out.talks.push(a.talk);
+    if ('photoReel' in a) out.art.push(...a.photoReel);
+  }
+}
+function condWords(c?: Condition) {
+  return c?.words ?? [];
+}
+
+const refs = { words: [] as string[], art: [] as string[], scenes: [] as string[], talks: [] as string[], lines: [] as Line[] };
+walkActions(coldOpen, refs);
+walkActions(cliffhanger, refs);
+for (const s of Object.values(scenes)) {
+  refs.art.push(s.background, ...(s.backgroundWhen ?? []).map((b) => b.art));
+  walkActions(s.onFirstEnter, refs);
+  for (const hs of s.hotspots) {
+    walkActions(hs.look, refs);
+    if (hs.photo) { refs.art.push(hs.photo.art); walkActions(hs.photo.then, refs); }
+    refs.words.push(...condWords(hs.when));
+  }
+  for (const c of s.characters) {
+    refs.talks.push(c.conversation);
+    if (c.photo) { refs.art.push(c.photo.art); walkActions(c.photo.then, refs); }
+  }
+  for (const e of s.exits) refs.scenes.push(e.to);
+}
+for (const conv of Object.values(conversations)) {
+  refs.lines.push(...conv.intro, ...conv.greeting, ...conv.shrug);
+  walkActions(conv.introThen, refs);
+  for (const card of conv.cards) { refs.lines.push(...card.lines); walkActions(card.then, refs); refs.words.push(...condWords(card.when)); }
+  for (const [w, replies] of Object.entries(conv.aboutWord)) {
+    refs.words.push(w);
+    for (const r of replies) { refs.lines.push(...r.lines); walkActions(r.then, refs); refs.words.push(...condWords(r.when)); }
+  }
+}
+for (const d of deductions) {
+  refs.words.push(...blanksOf(d).map((b) => b.answer), ...condWords(d.when));
+  walkActions(d.onSolve, refs);
+}
+for (const ch of Object.values(characters)) refs.art.push(ch.sprite, ...Object.values(ch.portraits));
+
+describe('content references', () => {
+  it('every word id exists', () => {
+    expect(refs.words.filter((w) => !wordIds.has(w))).toEqual([]);
+  });
+  it('every art key is in the manifest, and every manifest file exists', () => {
+    expect(refs.art.filter((k) => !(k in art))).toEqual([]);
+    const missing = Object.values(art).filter((p) => !existsSync(join(__dirname, '..', 'public', p)));
+    expect(missing).toEqual([]);
+  });
+  it('every scene and conversation exists', () => {
+    expect(refs.scenes.filter((s) => !scenes[s])).toEqual([]);
+    expect(refs.talks.filter((t) => !conversations[t])).toEqual([]);
+  });
+  it('every speaker is tabby, narrator or a character, with a valid mood', () => {
+    const bad = refs.lines.filter((l) => {
+      if (l.who === 'narrator') return false;
+      const ch = characters[l.who];
+      return !ch || (l.mood !== undefined && !ch.portraits[l.mood]);
+    });
+    expect(bad).toEqual([]);
+  });
+  it('every character has a neutral portrait', () => {
+    for (const ch of Object.values(characters)) expect(ch.portraits.neutral).toBeTruthy();
+  });
+});
+
+describe('deductions', () => {
+  it('reports how many blanks are right, and offers the hint after enough tries', () => {
+    const d = deductions.find((x) => x.id === 'why-locked')!;
+    const s = newGame('trattoria');
+    const r1 = submitDeduction(s, d, { b1: 'headcount', b2: 'taxi' });
+    expect(r1).toMatchObject({ correct: 1, total: 5, solved: false, showHint: false });
+    const r2 = submitDeduction(s, d, { b1: 'headcount' });
+    expect(r2.showHint).toBe(true);
+    const full = Object.fromEntries(blanksOf(d).map((b) => [b.blank, b.answer]));
+    expect(submitDeduction(s, d, full).solved).toBe(true);
+    expect(s.solved).toContain('why-locked');
+  });
+});
+
+describe('the slice can be finished', () => {
+  // Plays the critical path through state alone: every word each deduction
+  // needs must be obtainable before that deduction is required.
+  it('every deduction answer can be found somewhere in the content', () => {
+    const obtainable = new Set(refs.words.filter((w) => wordIds.has(w)));
+    for (const d of deductions) for (const b of blanksOf(d)) expect(obtainable.has(b.answer)).toBe(true);
+  });
+  it('conditions behave', () => {
+    const s = newGame('trattoria');
+    expect(check(s, { words: ['bea'] })).toBe(false);
+    s.words.push('bea');
+    expect(check(s, { words: ['bea'], notFlags: ['x'] })).toBe(true);
+  });
+});

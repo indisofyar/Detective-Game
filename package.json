@@ -1,0 +1,23 @@
+{
+  "name": "detective-game",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Tabby Moretti: Locked in at Closing. First playable slice.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "art:placeholders": "node tools/make-placeholders.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/permanent-marker": "^5.3.1",
+    "@fontsource/special-elite": "^5.3.1",
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

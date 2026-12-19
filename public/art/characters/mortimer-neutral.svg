@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+
+<defs>
+  <filter id="r" x="-5%" y="-5%" width="110%" height="110%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="6"/>
+    <feDisplacementMap in="SourceGraphic" scale="4"/>
+  </filter>
+  <filter id="g" x="-60%" y="-60%" width="220%" height="220%">
+    <feGaussianBlur stdDeviation="14" result="b"/>
+    <feColorMatrix in="b" type="matrix" values="1.2 0 0 0 0.15  0 0.5 0 0 0  0 0 0.4 0 0  0 0 0 1.4 0" result="h"/>
+    <feMerge><feMergeNode in="h"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
+  <filter id="blur"><feGaussianBlur stdDeviation="7"/></filter>
+  <radialGradient id="v" cx="50%" cy="50%" r="72%"><stop offset="55%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity="0.8"/></radialGradient>
+  <pattern id="chk" width="28" height="28" patternUnits="userSpaceOnUse"><rect width="28" height="28" fill="#6b1f22"/><rect width="14" height="14" fill="#8a3236"/><rect x="14" y="14" width="14" height="14" fill="#8a3236"/></pattern>
+</defs>
+<rect width="400" height="400" fill="#15282b"/>
+
+  <g filter="url(#r)" fill="#2c5a5c" ><path d="M70 400 Q90 300 200 290 Q310 300 330 400 Z"/></g>
+  <g filter="url(#r)" fill="none" stroke="#e9dcc4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M70 400 Q90 300 200 290 Q310 300 330 400 M140 330 L140 400 M260 330 L260 400 M140 340 L260 340"/></g>
+  <text x="200" y="372" fill="#efe3cf" font-family="Permanent Marker, cursive" font-size="26" text-anchor="middle" >M.</text>
+  
+  <g filter="url(#r)" fill="#3a302c" ><ellipse cx="200" cy="210" rx="78" ry="70"/></g>
+  <g filter="url(#r)" fill="#e7a1a0" ><path d="M182 228 Q200 216 218 228 Q222 250 200 254 Q178 250 182 228 Z"/></g>
+  <g filter="url(#r)" fill="none" stroke="#e9dcc4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="200" cy="210" rx="78" ry="70"/><circle cx="170" cy="200" r="18"/><circle cx="230" cy="200" r="18"/><path d="M188 200 L212 200"/>
+    <path d="M156 174 L184 174 M216 174 L244 174"/><path d="M186 268 L214 268"/>
+    <path d="M150 236 L104 230 M250 236 L296 230"/></g>
+  <g filter="url(#r)" fill="#e9dcc4" ><circle cx="170" cy="200" r="3"/><circle cx="230" cy="200" r="3"/></g>
+  
+  
+<rect width="400" height="400" fill="url(#v)"/><rect width="400" height="400" filter="url(#n)" opacity="0.18" style="mix-blend-mode:screen"/>
+</svg>

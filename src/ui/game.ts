@@ -7,22 +7,18 @@ import { check, clearSave, giveWords, save, setFlag, type GameState } from '../e
 import type { Action, CharacterPlacement, Exit, Hotspot, Line, PhotoShot, Scene } from '../engine/types';
 import { h, nextTap, reducedMotion, wait } from './dom';
 import { Notebook } from './notebook';
+import { Room3D } from './room3d';
 import { Talk } from './talk';
 
 const STAGE_W = 1280;
-const TABBY_HEIGHT = 300; // px at the front of the floor
-const SPEED = 340; // px per second
-const REACH = 150; // how close Tabby must be to use something
-const EDGE = 50; // walk this close to a side with an exit to use it
+const SPEED_3D = 3.2; // 3D world units per second
+const REACH_3D = 1.95; // interaction reach in 3D world units
 
-/** Something in the room Tabby can walk up to and use. */
+/** Something in the 3D room Tabby can walk up to and use. */
 interface Target {
   key: string;
   label: string;
   verb: 'Look' | 'Talk';
-  stand: [number, number];
-  /** Where the prompt bubble floats, world px. */
-  anchor: [number, number];
   photo?: PhotoShot;
   use: () => Promise<void>;
 }
@@ -30,17 +26,16 @@ interface Target {
 export class Game {
   readonly stage: HTMLElement;
   private viewport = h('div', { class: 'viewport' });
-  private world = h('div', { class: 'world' });
+  private exitLayer = h('div', { class: 'exit-layer' });
   private hudEl = h('div', { class: 'hud' });
   private promptEl = h('button', { class: 'prompt', hidden: true });
   private sayEl = h('div', { class: 'say', hidden: true });
   private toastEl = h('div', { class: 'toasts', 'aria-live': 'polite' });
   readonly overlayEl = h('div', { class: 'overlays' });
-  private fxEl = h('div', { class: 'fx' }, h('div', { class: 'grain' }));
-  private tabbyEl = h('div', { class: 'sprite tabby' },
-    h('img', { class: 'idle', alt: 'Tabby', 'data-art': characters.tabby.sprite, src: artUrl(characters.tabby.sprite) }),
-    characters.tabby.spriteWalk ? h('img', { class: 'walk', alt: '', 'data-art': characters.tabby.spriteWalk, src: artUrl(characters.tabby.spriteWalk) }) : '',
-  );
+  private fxEl = h('div', { class: 'fx' });
+  private grainCanvas: HTMLCanvasElement;
+
+  private room: Room3D;
 
   busy = false;
   cameraMode = false;
@@ -51,28 +46,28 @@ export class Game {
   readonly talk: Talk;
   private seenCases = new Set<string>();
 
-  // Movement
-  private pos: [number, number] = [0, 0];
-  private facing: 'left' | 'right' = 'right';
+  // Movement (3D XZ world coordinates)
   private goal: { to: [number, number]; then?: () => Promise<void> } | null = null;
   private keys = new Set<string>();
-  private moving = false;
-  private walkTime = 0;
-  private camX = 0;
   private targets: Target[] = [];
+  private exitButtons = new Map<string, HTMLElement>();
   private near: Target | null = null;
   private lastFrame = 0;
   private exiting = false;
 
   constructor(stage: HTMLElement, public state: GameState, readonly debug: boolean) {
     this.stage = stage;
-    this.viewport.append(this.world);
+    this.room = new Room3D();
+    this.viewport.append(this.room.domElement, this.exitLayer);
+
+    this.grainCanvas = this.createGrainOverlay();
+    this.fxEl.append(this.grainCanvas);
+
     stage.append(this.viewport, this.hudEl, this.promptEl, this.overlayEl, this.sayEl, this.toastEl, this.fxEl);
     if (debug) stage.classList.add('debug');
     this.notebook = new Notebook(this);
     this.talk = new Talk(this);
     for (const d of deductions) if (check(state, d.when)) this.seenCases.add(d.id);
-    this.pos = state.pos ?? [...this.scene.spawn];
 
     this.viewport.addEventListener('click', (e) => this.onTapWorld(e));
     this.promptEl.addEventListener('click', (e) => {
@@ -89,7 +84,10 @@ export class Game {
   }
 
   async start(isNewGame: boolean): Promise<void> {
-    this.render();
+    const savedPos = this.state.pos;
+    // Guard against legacy 2D pixel coordinates in older localStorage saves
+    const valid3D = savedPos && Math.abs(savedPos[0]) <= 6 && Math.abs(savedPos[1]) <= 6 ? savedPos : undefined;
+    this.loadCurrentScene(valid3D);
     requestAnimationFrame((t) => this.frame(t));
     if (isNewGame) {
       this.busy = true;
@@ -99,6 +97,39 @@ export class Game {
       this.busy = false;
     }
     await this.enterScene();
+  }
+
+  private createGrainOverlay(): HTMLCanvasElement {
+    const c = document.createElement('canvas');
+    c.width = 320;
+    c.height = 180;
+    c.className = 'grain-canvas';
+    const ctx = c.getContext('2d');
+    if (!ctx) return c;
+
+    // Pre-bake 3 lightweight paper-crayon grain frames and step at 5 fps
+    const frames = [0, 1, 2].map(() => {
+      const img = ctx.createImageData(c.width, c.height);
+      const d = img.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const base = 228 + Math.floor(Math.random() * 27);
+        const fleck = Math.random() < 0.045 ? -48 : 0;
+        d[i] = Math.max(0, base + fleck);
+        d[i + 1] = Math.max(0, base - 3 + fleck);
+        d[i + 2] = Math.max(0, base - 10 + fleck);
+        d[i + 3] = 255;
+      }
+      return img;
+    });
+    ctx.putImageData(frames[0], 0, 0);
+
+    let idx = 0;
+    window.setInterval(() => {
+      if (reducedMotion()) return;
+      idx = (idx + 1) % frames.length;
+      ctx.putImageData(frames[idx], 0, 0);
+    }, 200);
+    return c;
   }
 
   // ------------------------------------------------------------------ actions
@@ -112,8 +143,7 @@ export class Game {
       else if ('talk' in a) {
         await this.talk.open(a.talk);
         await this.maybeCliffhanger();
-      }
-      else if ('effect' in a) await this.effect(a.effect);
+      } else if ('effect' in a) await this.effect(a.effect);
       else if ('photoReel' in a) await this.photoReel(a.photoReel);
       else if ('title' in a) await this.titleCard(a.title, a.sub);
       else if ('end' in a) await this.endScreen();
@@ -138,7 +168,7 @@ export class Game {
   }
 
   persist(): void {
-    this.state.pos = [Math.round(this.pos[0]), Math.round(this.pos[1])];
+    this.state.pos = [Number(this.room.pos.x.toFixed(2)), Number(this.room.pos.y.toFixed(2))];
     save(this.state);
     this.renderHud();
   }
@@ -193,7 +223,12 @@ export class Game {
   }
 
   toast(title: string, items: string[]): void {
-    const t = h('div', { class: 'toast' }, h('div', { class: 'toast-title' }, title), h('div', { class: 'toast-items' }, ...items.map((s) => h('span', { class: 'chip' }, s))));
+    const t = h(
+      'div',
+      { class: 'toast' },
+      h('div', { class: 'toast-title' }, title),
+      h('div', { class: 'toast-items' }, ...items.map((s) => h('span', { class: 'chip' }, s))),
+    );
     this.toastEl.append(t);
     setTimeout(() => t.classList.add('out'), 2800);
     setTimeout(() => t.remove(), 3400);
@@ -201,7 +236,7 @@ export class Game {
 
   // ------------------------------------------------------------------ scenes
 
-  async goto(sceneId: string, spawn?: [number, number]): Promise<void> {
+  async goto(sceneId: string, fromSide?: 'left' | 'right'): Promise<void> {
     if (!scenes[sceneId]) throw new Error(`No scene "${sceneId}"`);
     this.cameraMode = false;
     this.goal = null;
@@ -209,12 +244,19 @@ export class Game {
     this.viewport.classList.add('fade');
     await wait(reducedMotion() ? 0 : 260);
     this.state.scene = sceneId;
-    this.pos = spawn ? [...spawn] : [...this.scene.spawn];
-    this.camX = Math.max(0, Math.min(this.scene.width - STAGE_W, this.pos[0] - STAGE_W / 2));
+    const spawn = this.room.spawnForScene(sceneId, fromSide);
+    this.loadCurrentScene(spawn);
     this.persist();
-    this.render();
     this.viewport.classList.remove('fade');
     await this.enterScene();
+  }
+
+  private loadCurrentScene(spawn?: [number, number]): void {
+    const s = this.scene;
+    const lightsOut = this.state.flags.includes('lights-out');
+    const showGerald = s.characters.some((c) => c.character === 'gerald' && check(this.state, c.when));
+    this.room.loadScene(s, { spawn, lightsOut, showGerald });
+    this.render();
   }
 
   private async enterScene(): Promise<void> {
@@ -232,79 +274,51 @@ export class Game {
   }
 
   render(): void {
-    this.renderWorld();
+    this.rebuildTargetsAndExits();
     this.renderHud();
   }
 
-  /** Builds the room: background, tap areas, characters and Tabby. */
-  renderWorld(): void {
+  /** Rebuilds interactive targets & exit pills without tearing down the 3D scene or images. */
+  private rebuildTargetsAndExits(): void {
     const s = this.scene;
-    const bgKey = s.backgroundWhen?.find((b) => check(this.state, b.when))?.art ?? s.background;
-    this.world.style.width = `${s.width}px`;
     this.targets = [];
 
-    const hotspotEls = s.hotspots
-      .filter((hs) => check(this.state, hs.when))
-      .map((hs) => {
-        const t = this.hotspotTarget(hs);
-        this.targets.push(t);
-        const [x, y, w, hh] = hs.rect;
-        return h('button', {
-          class: `hotspot${hs.photo && this.state.photos.includes(hs.photo.id) ? ' shot' : ''}`,
-          style: `left:${x}px;top:${y}px;width:${w}px;height:${hh}px`,
-          'aria-label': hs.label,
-          'data-target': t.key,
-        }, hs.art ? h('img', { class: 'prop', src: artUrl(hs.art), alt: '', 'data-art': hs.art }) : '', h('span', { class: 'label' }, hs.label));
-      });
+    for (const hs of s.hotspots) {
+      if (!check(this.state, hs.when)) continue;
+      this.targets.push(this.hotspotTarget(hs));
+    }
+    for (const c of s.characters) {
+      if (!check(this.state, c.when)) continue;
+      this.targets.push(this.actorTarget(c));
+    }
 
-    const actorEls = s.characters
-      .filter((c) => check(this.state, c.when))
-      .map((c) => {
-        const ch = characters[c.character];
-        const t = this.actorTarget(c);
-        this.targets.push(t);
-        const flip = ch.spriteFaces && c.facing && ch.spriteFaces !== c.facing;
-        const scale = this.depthScale(c.at[1]);
-        return h('button', {
-          class: 'sprite actor',
-          style: `left:${c.at[0]}px;top:${c.at[1]}px;height:${c.height * scale}px;z-index:${Math.round(c.at[1])}`,
-          'aria-label': this.cameraMode ? `Photograph ${ch.name}` : `Talk to ${ch.name}`,
-          'data-target': t.key,
-        }, h('img', { src: artUrl(ch.sprite), alt: '', 'data-art': ch.sprite, style: flip ? 'transform:scaleX(-1)' : '' }), h('span', { class: 'label' }, ch.name));
-      });
-
+    this.exitButtons.clear();
     const exitEls = s.exits
       .filter((e) => check(this.state, e.when))
-      .map((e) =>
-        h('button', {
-          class: `exit ${e.side}${e.locked && !check(this.state, e.locked.when) ? ' locked' : ''}`,
-          style: e.side === 'left' ? 'left:16px' : `left:${s.width - 16}px`,
-          'data-exit': e.to,
-        }, e.side === 'left' ? h('span', { class: 'arrow', 'aria-hidden': 'true' }, '←') : '', h('span', {}, e.label), e.side === 'right' ? h('span', { class: 'arrow', 'aria-hidden': 'true' }, '→') : ''),
-      );
+      .map((e) => {
+        const btn = h(
+          'button',
+          {
+            class: `exit ${e.side}${e.locked && !check(this.state, e.locked.when) ? ' locked' : ''}`,
+            'data-exit': e.to,
+          },
+          e.side === 'left' ? h('span', { class: 'arrow', 'aria-hidden': 'true' }, '←') : '',
+          h('span', {}, e.label),
+          e.side === 'right' ? h('span', { class: 'arrow', 'aria-hidden': 'true' }, '→') : '',
+        );
+        this.exitButtons.set(e.to, btn);
+        return btn;
+      });
 
-    this.world.replaceChildren(
-      h('img', { class: 'bg', src: artUrl(bgKey), alt: '', 'data-art': bgKey }),
-      this.debug ? h('div', { class: 'floor-band', style: `top:${s.floor.top}px;height:${s.floor.bottom - s.floor.top}px` }) : '',
-      ...hotspotEls,
-      ...actorEls,
-      this.tabbyEl,
-      ...exitEls,
-      h('div', { class: 'vignette' }),
-    );
+    this.exitLayer.replaceChildren(...exitEls);
     this.viewport.classList.toggle('camera', this.cameraMode);
-    this.place();
   }
 
   private hotspotTarget(hs: Hotspot): Target {
-    const [x, y, w, hh] = hs.rect;
-    const stand = hs.stand ?? [x + w / 2, this.scene.floor.top + 10];
     return {
       key: `h:${hs.id}`,
       label: hs.label,
       verb: 'Look',
-      stand,
-      anchor: [x + w / 2, Math.min(y + hh / 2, stand[1] - TABBY_HEIGHT - 20)],
       photo: hs.photo,
       use: () => this.run(hs.look),
     };
@@ -312,13 +326,10 @@ export class Game {
 
   private actorTarget(c: CharacterPlacement): Target {
     const ch = characters[c.character];
-    const side = c.facing === 'right' ? 1 : -1;
     return {
       key: `c:${c.character}`,
       label: ch.name,
       verb: 'Talk',
-      stand: [c.at[0] + side * 150, c.at[1]],
-      anchor: [c.at[0], c.at[1] - c.height * this.depthScale(c.at[1]) - 10],
       photo: c.photo,
       use: () => this.talkTo(c.conversation),
     };
@@ -328,18 +339,31 @@ export class Game {
     const camLabel = this.cameraMode ? 'Put camera away' : 'Camera';
     this.hudEl.replaceChildren(
       h('div', { class: 'place' }, this.scene.name),
-      h('div', { class: 'hud-buttons' },
-        h('button', {
-          class: `hud-btn camera-btn${this.cameraMode ? ' on' : ''}`,
-          'aria-pressed': String(this.cameraMode),
-          'aria-keyshortcuts': 'C',
-          onclick: () => this.toggleCamera(),
-        }, cameraIcon(), h('span', {}, camLabel), h('span', { class: 'film' }, `${this.state.film}`)),
-        h('button', {
-          class: `hud-btn notebook-btn${this.notebookUnseen ? ' unseen' : ''}`,
-          'aria-keyshortcuts': 'N',
-          onclick: () => this.openNotebook(),
-        }, notebookIcon(), h('span', {}, 'Notebook')),
+      h(
+        'div',
+        { class: 'hud-buttons' },
+        h(
+          'button',
+          {
+            class: `hud-btn camera-btn${this.cameraMode ? ' on' : ''}`,
+            'aria-pressed': String(this.cameraMode),
+            'aria-keyshortcuts': 'C',
+            onclick: () => this.toggleCamera(),
+          },
+          cameraIcon(),
+          h('span', {}, camLabel),
+          h('span', { class: 'film' }, `${this.state.film}`),
+        ),
+        h(
+          'button',
+          {
+            class: `hud-btn notebook-btn${this.notebookUnseen ? ' unseen' : ''}`,
+            'aria-keyshortcuts': 'N',
+            onclick: () => this.openNotebook(),
+          },
+          notebookIcon(),
+          h('span', {}, 'Notebook'),
+        ),
       ),
     );
   }
@@ -347,12 +371,14 @@ export class Game {
   private toggleCamera(): void {
     if (this.busy) return;
     this.cameraMode = !this.cameraMode;
+    this.room.setZoom(this.cameraMode ? 1.08 : 1.0);
     this.render();
   }
 
   private openNotebook(): void {
     if (this.busy) return;
     this.cameraMode = false;
+    this.room.setZoom(1.0);
     this.notebookUnseen = false;
     this.goal = null;
     this.keys.clear();
@@ -360,69 +386,71 @@ export class Game {
     void this.notebook.open();
   }
 
-  // ------------------------------------------------------------------ walking
-
-  private depthScale(y: number): number {
-    const { top, bottom } = this.scene.floor;
-    const t = Math.max(0, Math.min(1, (y - top) / Math.max(1, bottom - top)));
-    return 0.84 + 0.16 * t;
-  }
+  // ------------------------------------------------------------------ 3D loop
 
   private frame(now: number): void {
     const dt = Math.min(0.05, (now - (this.lastFrame || now)) / 1000);
     this.lastFrame = now;
     this.update(dt);
-    this.place();
+    this.room.render(dt, reducedMotion());
+    this.updateOverlays();
     requestAnimationFrame((t) => this.frame(t));
   }
 
   private update(dt: number): void {
-    const s = this.scene;
-    let dx = 0;
-    let dy = 0;
+    let sdx = 0;
+    let sdy = 0;
     const canMove = !this.busy && !this.exiting;
+    let moving = false;
+
     if (canMove) {
-      if (this.keys.has('left')) dx -= 1;
-      if (this.keys.has('right')) dx += 1;
-      if (this.keys.has('up')) dy -= 1;
-      if (this.keys.has('down')) dy += 1;
-      if (dx || dy) this.goal = null;
-      else if (this.goal) {
-        const gx = this.goal.to[0] - this.pos[0];
-        const gy = this.goal.to[1] - this.pos[1];
-        const dist = Math.hypot(gx, gy);
-        if (dist < 6) {
+      if (this.keys.has('left')) sdx -= 1;
+      if (this.keys.has('right')) sdx += 1;
+      if (this.keys.has('up')) sdy -= 1;
+      if (this.keys.has('down')) sdy += 1;
+
+      if (sdx || sdy) {
+        this.goal = null;
+        this.room.moveByScreenDir(sdx, sdy, SPEED_3D, dt);
+        moving = true;
+      } else if (this.goal) {
+        const gx = this.goal.to[0] - this.room.pos.x;
+        const gz = this.goal.to[1] - this.room.pos.y;
+        const dist = Math.hypot(gx, gz);
+        if (dist < 0.22) {
           const then = this.goal.then;
           this.goal = null;
           if (then) void then();
         } else {
-          dx = gx / dist;
-          dy = gy / dist;
+          const step = Math.min(dist, SPEED_3D * dt);
+          this.room.moveByWorldDelta((gx / dist) * step, (gz / dist) * step);
+          this.room.faceToward(this.goal.to[0], this.goal.to[1]);
+          moving = true;
         }
       }
     }
-    const len = Math.hypot(dx, dy) || 1;
-    this.moving = canMove && (dx !== 0 || dy !== 0);
-    if (this.moving) {
-      this.pos[0] += (dx / len) * SPEED * dt;
-      this.pos[1] += (dy / len) * SPEED * 0.6 * dt;
-      if (Math.abs(dx) > 0.1) this.facing = dx < 0 ? 'left' : 'right';
-      this.walkTime += dt;
-    }
-    this.pos[0] = Math.max(EDGE - 10, Math.min(s.width - EDGE + 10, this.pos[0]));
-    this.pos[1] = Math.max(s.floor.top, Math.min(s.floor.bottom, this.pos[1]));
 
-    // Walking into a side with an exit uses it.
-    if (canMove && this.moving) {
-      const exit = s.exits.find((e) => check(this.state, e.when) && (e.side === 'left' ? this.pos[0] <= EDGE : this.pos[0] >= s.width - EDGE));
-      if (exit) void this.useExit(exit);
+    this.room.setMoving(moving, dt);
+
+    // Walking into a doorway exit triggers it.
+    if (canMove && moving) {
+      for (const ex3d of this.room.allExits()) {
+        const d = Math.hypot(ex3d.pos[0] - this.room.pos.x, ex3d.pos[1] - this.room.pos.y);
+        if (d <= ex3d.radius) {
+          const exit = this.scene.exits.find((e) => e.to === ex3d.to && check(this.state, e.when));
+          if (exit) void this.useExit(exit);
+          break;
+        }
+      }
     }
 
-    // The nearest thing in reach gets the prompt.
+    // Nearest 3D target in reach gets the floating prompt bubble.
     let best: Target | null = null;
-    let bestD = REACH;
+    let bestD = REACH_3D;
     for (const t of this.targets) {
-      const d = Math.hypot(t.stand[0] - this.pos[0], (t.stand[1] - this.pos[1]) * 1.5);
+      const t3d = this.room.getTarget(t.key);
+      if (!t3d) continue;
+      const d = Math.hypot(t3d.stand[0] - this.room.pos.x, t3d.stand[1] - this.room.pos.y);
       if (d < bestD) {
         bestD = d;
         best = t;
@@ -431,34 +459,26 @@ export class Game {
     this.near = this.busy ? null : best;
   }
 
-  /** Writes positions to the DOM. Cheap enough to call every frame. */
-  private place(): void {
-    const s = this.scene;
-    const scale = this.depthScale(this.pos[1]);
-    const bob = this.moving && !reducedMotion() ? Math.abs(Math.sin(this.walkTime * 11)) * 7 : 0;
-    const tilt = this.moving && !reducedMotion() ? Math.sin(this.walkTime * 11) * 2 : 0;
-    const flip = this.facing === (characters.tabby.spriteFaces ?? 'right') ? 1 : -1;
-    this.tabbyEl.style.left = `${this.pos[0]}px`;
-    this.tabbyEl.style.top = `${this.pos[1]}px`;
-    this.tabbyEl.style.height = `${TABBY_HEIGHT * scale}px`;
-    this.tabbyEl.style.zIndex = String(Math.round(this.pos[1]));
-    this.tabbyEl.style.setProperty('--flip', String(flip));
-    this.tabbyEl.classList.toggle('walking', this.moving && !!characters.tabby.spriteWalk);
-    this.tabbyEl.style.setProperty('--bob', `${-bob}px`);
-    this.tabbyEl.style.setProperty('--tilt', `${tilt}deg`);
+  private updateOverlays(): void {
+    // Position exit pills near their 3D doorways
+    for (const ex3d of this.room.allExits()) {
+      const btn = this.exitButtons.get(ex3d.to);
+      if (!btn) continue;
+      const [sx, sy] = this.room.projectToStage(ex3d.anchor);
+      btn.style.left = `${Math.max(100, Math.min(STAGE_W - 100, sx))}px`;
+      btn.style.top = `${Math.max(88, Math.min(640, sy))}px`;
+    }
 
-    const target = Math.max(0, Math.min(s.width - STAGE_W, this.pos[0] - STAGE_W / 2));
-    this.camX += (target - this.camX) * (reducedMotion() ? 1 : 0.15);
-    if (Math.abs(target - this.camX) < 0.5) this.camX = target;
-    this.world.style.transform = `translateX(${-this.camX}px)`;
-
+    // Position the floating speech-bubble prompt over the nearest target
     const n = this.near;
-    if (n && !this.busy) {
+    const t3d = n ? this.room.getTarget(n.key) : undefined;
+    if (n && t3d && !this.busy) {
       const verb = this.cameraMode ? (n.photo ? 'Photo' : 'Look') : n.verb;
       const text = `${verb}: ${n.label}`;
       if (this.promptEl.textContent !== text) this.promptEl.textContent = text;
-      this.promptEl.style.left = `${n.anchor[0] - this.camX}px`;
-      this.promptEl.style.top = `${Math.max(90, n.anchor[1])}px`;
+      const [sx, sy] = this.room.projectToStage(t3d.anchor);
+      this.promptEl.style.left = `${Math.max(110, Math.min(STAGE_W - 110, sx))}px`;
+      this.promptEl.style.top = `${Math.max(96, Math.min(620, sy))}px`;
       this.promptEl.hidden = false;
     } else {
       this.promptEl.hidden = true;
@@ -466,7 +486,22 @@ export class Game {
   }
 
   private onKey(e: KeyboardEvent, down: boolean): void {
-    const dir = ({ ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down' } as Record<string, string>)[e.key];
+    const dir = (
+      {
+        ArrowLeft: 'left',
+        a: 'left',
+        A: 'left',
+        ArrowRight: 'right',
+        d: 'right',
+        D: 'right',
+        ArrowUp: 'up',
+        w: 'up',
+        W: 'up',
+        ArrowDown: 'down',
+        s: 'down',
+        S: 'down',
+      } as Record<string, string>
+    )[e.key];
     if (dir) {
       if (down) this.keys.add(dir);
       else this.keys.delete(dir);
@@ -481,30 +516,46 @@ export class Game {
     else if (e.key === 'n' || e.key === 'N') this.openNotebook();
   }
 
-  /** Taps in the room: walk to the floor, or walk up to a thing and use it. */
+  /** Clicks / taps in the 3D room: walk to floor, or walk up to a prop/character/exit and use it. */
   private onTapWorld(e: MouseEvent): void {
     if (this.busy) return;
-    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-target],[data-exit]');
-    if (el?.dataset.exit) {
-      const exit = this.scene.exits.find((x) => x.to === el.dataset.exit)!;
-      const x = exit.side === 'left' ? EDGE - 5 : this.scene.width - EDGE + 5;
-      this.goal = { to: [x, this.pos[1]], then: () => this.useExit(exit) };
+    const exitEl = (e.target as HTMLElement).closest<HTMLElement>('[data-exit]');
+    if (exitEl?.dataset.exit) {
+      this.walkToExit(exitEl.dataset.exit);
       return;
     }
-    if (el?.dataset.target) {
-      const t = this.targets.find((x) => x.key === el.dataset.target);
-      if (!t) return;
-      if (Math.hypot(t.stand[0] - this.pos[0], t.stand[1] - this.pos[1]) < REACH) void this.interact(t);
-      else this.goal = { to: [...t.stand], then: () => this.interact(t) };
-      return;
-    }
-    // A tap on the floor (or above it) walks there.
+
     const rect = this.stage.getBoundingClientRect();
     const k = rect.width / STAGE_W;
-    const wx = (e.clientX - rect.left) / k + this.camX;
-    const wy = (e.clientY - rect.top) / k;
-    const { top, bottom } = this.scene.floor;
-    this.goal = { to: [wx, Math.max(top, Math.min(bottom, wy))] };
+    const sx = (e.clientX - rect.left) / k;
+    const sy = (e.clientY - rect.top) / k;
+    const pick = this.room.pickAtStage(sx, sy);
+
+    if (pick.exitTo) {
+      this.walkToExit(pick.exitTo);
+      return;
+    }
+    if (pick.targetKey) {
+      const t = this.targets.find((x) => x.key === pick.targetKey);
+      const t3d = this.room.getTarget(pick.targetKey);
+      if (!t || !t3d) return;
+      const dist = Math.hypot(t3d.stand[0] - this.room.pos.x, t3d.stand[1] - this.room.pos.y);
+      if (dist < REACH_3D) void this.interact(t);
+      else this.goal = { to: [...t3d.stand], then: () => this.interact(t) };
+      return;
+    }
+    if (pick.floor) {
+      this.goal = { to: pick.floor };
+    }
+  }
+
+  private walkToExit(exitTo: string): void {
+    const exit = this.scene.exits.find((x) => x.to === exitTo);
+    const ex3d = this.room.allExits().find((x) => x.to === exitTo);
+    if (!exit || !ex3d) return;
+    const dist = Math.hypot(ex3d.pos[0] - this.room.pos.x, ex3d.pos[1] - this.room.pos.y);
+    if (dist <= ex3d.radius + 0.35) void this.useExit(exit);
+    else this.goal = { to: [...ex3d.pos], then: () => this.useExit(exit) };
   }
 
   private async interact(t: Target): Promise<void> {
@@ -512,7 +563,9 @@ export class Game {
     this.busy = true;
     this.goal = null;
     this.keys.clear();
-    this.facing = t.anchor[0] < this.pos[0] ? 'left' : 'right';
+    const t3d = this.room.getTarget(t.key);
+    if (t3d) this.room.faceToward(t3d.anchor.x, t3d.anchor.z);
+
     if (this.cameraMode) {
       if (t.photo) await this.shoot(t.photo);
       else await this.say([{ who: 'tabby', text: 'Not worth the film.' }]);
@@ -534,12 +587,13 @@ export class Game {
     this.keys.clear();
     if (exit.locked && !check(this.state, exit.locked.when)) {
       this.busy = true;
-      this.pos[0] += exit.side === 'left' ? 90 : -90;
+      // Nudge Tabby slightly away from the doorway so she doesn't re-trigger immediately
+      this.room.moveByWorldDelta(exit.side === 'right' ? -0.7 : 0.7, 0.7);
       await this.say(exit.locked.say);
       this.busy = false;
     } else {
       this.busy = true;
-      await this.goto(exit.to, exit.spawn);
+      await this.goto(exit.to, exit.side === 'right' ? 'left' : 'right');
       this.busy = false;
     }
     this.exiting = false;
@@ -547,7 +601,9 @@ export class Game {
 
   async talkTo(conversation: string): Promise<void> {
     this.busy = true;
+    this.room.setZoom(1.14);
     await this.talk.open(conversation);
+    this.room.setZoom(1.0);
     this.busy = false;
     await this.maybeCliffhanger();
     this.render();
@@ -579,6 +635,7 @@ export class Game {
       await this.say([{ who: 'tabby', text: "I've already got that one on film." }]);
     } else {
       this.cameraMode = false;
+      this.room.setZoom(1.0);
       this.render();
       await this.run(shot.then);
     }
@@ -586,7 +643,13 @@ export class Game {
 
   async showPhoto(art: string, caption: string, develop: boolean): Promise<void> {
     const img = h('img', { src: artUrl(art), alt: caption, 'data-art': art });
-    const polaroid = h('figure', { class: `polaroid${develop && !reducedMotion() ? ' developing' : ''}` }, h('div', { class: 'polaroid-img' }, img), h('figcaption', {}, caption));
+    const polaroid = h(
+      'figure',
+      { class: `polaroid${develop && !reducedMotion() ? ' developing' : ''}` },
+      h('div', { class: 'polaroid-img' }, img),
+      h('figcaption', {}, caption),
+      h('span', { class: 'polaroid-film' }, `FILM ${this.state.film} / 12`),
+    );
     const layer = h('div', { class: 'photo-layer' }, polaroid, h('div', { class: 'tap-hint' }, 'tap to continue'));
     this.overlayEl.append(layer);
     if (develop && !reducedMotion()) await wait(900);
@@ -605,11 +668,12 @@ export class Game {
       f.remove();
     } else if (kind === 'blackout') {
       this.stage.classList.add('blackout');
-      await wait(motion ? 1400 : 0);
+      await wait(motion ? 1100 : 0);
+      this.room.setLightsOut(true);
       this.stage.classList.remove('blackout');
       this.stage.classList.add('lights-out');
     } else if (kind === 'neon') {
-      this.render();
+      this.room.setNeonFlicker(true);
       this.stage.classList.add('neon');
       await wait(motion ? 2200 : 300);
     }
@@ -620,7 +684,11 @@ export class Game {
     this.overlayEl.append(layer);
     for (const art of arts) {
       await this.effect('flash');
-      const p = h('figure', { class: 'polaroid reel-photo' }, h('div', { class: 'polaroid-img' }, h('img', { src: artUrl(art), alt: '', 'data-art': art })));
+      const p = h(
+        'figure',
+        { class: 'polaroid reel-photo' },
+        h('div', { class: 'polaroid-img' }, h('img', { src: artUrl(art), alt: '', 'data-art': art })),
+      );
       p.style.setProperty('--tilt', `${(Math.random() * 10 - 5).toFixed(1)}deg`);
       layer.append(p);
       await Promise.race([wait(1300), nextTap(this.stage)]);
@@ -641,15 +709,27 @@ export class Game {
   }
 
   private async endScreen(): Promise<void> {
-    const end = h('div', { class: 'end-screen' },
+    const end = h(
+      'div',
+      { class: 'end-screen' },
       h('div', { class: 'title-big neon-text' }, 'To be continued…'),
       h('p', {}, 'End of the first playable slice.'),
       h('p', { class: 'muted' }, `Words found: ${this.state.words.length}. Photos taken: ${this.state.photos.length}.`),
-      h('button', { class: 'big-btn', onclick: () => { clearSave(); location.reload(); } }, 'Play again'),
+      h(
+        'button',
+        {
+          class: 'big-btn',
+          onclick: () => {
+            clearSave();
+            location.reload();
+          },
+        },
+        'Play again',
+      ),
     );
     this.overlayEl.append(end);
     this.busy = true;
-    await new Promise<void>(() => {}); // the slice ends here
+    await new Promise<void>(() => {});
   }
 }
 
@@ -661,5 +741,9 @@ const svgIcon = (path: string) => {
   s.innerHTML = path;
   return s;
 };
-const cameraIcon = () => svgIcon('<path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/>');
-const notebookIcon = () => svgIcon('<path d="M6 3h12v18H6z M9 3v18 M11 8h5 M11 12h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>');
+const cameraIcon = () =>
+  svgIcon(
+    '<path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/>',
+  );
+const notebookIcon = () =>
+  svgIcon('<path d="M6 3h12v18H6z M9 3v18 M11 8h5 M11 12h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>');

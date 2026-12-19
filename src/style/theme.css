@@ -1,36 +1,38 @@
 /*
-  Night film lighting in the rough-grain style of the Tabby designs.
-  Every colour, font and texture the UI uses comes from these variables,
-  so a new art direction is a new copy of this file, not a rewrite of the game.
+  Direction B3 — Restrained Crayon & Mixed-Media Paper Palette.
+  Editorial Storybook display/body (Fraunces + Lora) paired with Option 2
+  tactile word chips (DM Sans), loose Polaroid handwriting (Caveat), and
+  crisp monospace film stamps (IBM Plex Mono).
 */
 :root {
-  /* palette */
-  --night: #0c1214;        /* 2am */
-  --shadow: #15282b;       /* teal shadow */
-  --wall: #1c2b2a;
-  --fountain: #2f6f73;
-  --sodium: #f0a646;       /* sodium lamp */
-  --lamp: #ff9a4d;
-  --exit: #e8432f;         /* exit sign, halation */
-  --paper: #efe2c4;        /* paper white */
-  --paper-ink: #1a1512;
-  --muted: #a9b3ac;
-  --neon: #ff5fa2;
+  /* Core B3 restrained palette */
+  --paper: #f5ecdc;          /* raw cotton sketchbook paper */
+  --paper-bright: #fbf5e8;   /* bright card stock & sticker edge */
+  --paper-edge: #d8ccb6;     /* subtle paper shadow/border */
+  --ink: #312a42;            /* velvety plum-indigo crayon ink */
+  --ink-deep: #241f33;       /* deeper midnight indigo */
+  --ink-muted: #6c647b;      /* dusty pencil grey-plum */
+  --slate: #6f7c9e;          /* soft slate-indigo wash */
+  --ochre: #eab445;          /* buttercup mustard (Tabby & lamps) */
+  --terracotta: #d96342;     /* warm terracotta-coral accent */
+  --blush: #eb8aa8;          /* riso blush-pink neon accent */
 
-  /* word chip colours, by kind */
-  --kind-person: #f2b880;
-  --kind-place: #8fc9c4;
-  --kind-thing: #e9dcc4;
-  --kind-idea: #f4a3a8;
-  --kind-time: #c9b8f0;
+  /* Muted ink-wash word chip tints (Option 2 style on cream sticker border) */
+  --kind-person: #f2ca6b;    /* warm ochre wash */
+  --kind-place: #c2cadf;     /* dusty slate-indigo wash */
+  --kind-thing: #e8dcc8;     /* warm cream-stone wash */
+  --kind-idea: #e6866c;      /* soft terracotta wash */
+  --kind-time: #c6bed9;      /* soft plum-lavender wash */
 
-  /* type */
-  --font-hand: 'Permanent Marker', 'Comic Sans MS', cursive;
-  --font-type: 'Special Elite', 'Courier New', monospace;
+  /* Approved hybrid typography */
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-body: 'Lora', Georgia, serif;
+  --font-chip: 'DM Sans', system-ui, sans-serif;
+  --font-hand: 'Caveat', cursive;
+  --font-mono: 'IBM Plex Mono', monospace;
 
-  /* film look */
-  --grain-opacity: 0.14;
-  --vignette: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.7) 100%);
-  --halation: 0 0 24px rgba(255, 90, 40, 0.35);
-  --scene-filter: contrast(1.06) saturate(1.08);
+  /* Tactile paper shadows */
+  --card-shadow: 0 10px 26px rgba(49, 42, 66, 0.22);
+  --sticker-shadow: 0 3px 0 rgba(49, 42, 66, 0.22);
+  --glow-ochre: 0 0 20px rgba(234, 180, 69, 0.35);
 }

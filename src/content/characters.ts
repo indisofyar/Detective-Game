@@ -12,7 +12,7 @@ export const characters: Record<string, Character> = {
     sprite: 'sprite.tabby',
     spriteWalk: 'sprite.tabby.walk',
     spriteFaces: 'right',
-    color: '#f0a646',
+    color: '#eab445',
   },
   gerald: {
     id: 'gerald',
@@ -24,6 +24,6 @@ export const characters: Record<string, Character> = {
     },
     sprite: 'sprite.gerald',
     spriteFaces: 'left',
-    color: '#9fc7d6',
+    color: '#c8d2ec',
   },
 };

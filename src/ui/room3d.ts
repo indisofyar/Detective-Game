@@ -1,22 +1,29 @@
 import * as THREE from 'three';
 import type { Scene } from '../engine/types';
-import { makeGeraldStandeeTexture, makePalmCutoutTexture, makeTabbyStandeeTexture } from './standees';
+import {
+  makeFloorLampPropTexture,
+  makeGeraldStandeeTexture,
+  makePalmPropTexture,
+  makeTabbyStandeeTexture,
+} from './standees';
 import {
   makeArchedWindowTexture,
-  makeCheckeredFloorTexture,
   makeClockTexture,
   makeCrayonWallTexture,
   makeGinghamTexture,
   makeKeypadTexture,
   makeLightConeTexture,
   makeLightPoolTexture,
+  makeLightShaftTexture,
   makeMallShuttersAssemblyTexture,
   makePaintingTexture,
   makePinkDoorwayTexture,
   makeShadowBlobTexture,
   makeSignTexture,
   makeStarlightBannerTexture,
+  makeTerrazzoFloorTexture,
   makeTorchBeamTexture,
+  makeTornPaperBackdropTexture,
   makeWallNoticeTexture,
   makeWoodTexture,
 } from './textures';
@@ -56,21 +63,26 @@ interface Standee {
 
 const STAGE_W = 1280;
 const STAGE_H = 720;
-const FRUSTUM_SIZE = 10.6;
+const FRUSTUM_SIZE = 11.5;
+const CAM_LOOK_Y = 1.85;
 const ISO_RIGHT = new THREE.Vector2(Math.SQRT1_2, -Math.SQRT1_2);
 const ISO_UP = new THREE.Vector2(-Math.SQRT1_2, -Math.SQRT1_2);
 
-const INK_COLOR = 0x2b314d;
-const PAPER_BG = 0xf5ecdc;
+const INK_COLOR = 0x262e4a;
+const PAPER_BG = 0xf4ebd9;
 const PAPER_BRIGHT = 0xfbf5e8;
 const NORMAL_TINT = new THREE.Color(0xffffff);
-const DARK_TINT = new THREE.Color(0x47507a);
+const DARK_TINT = new THREE.Color(0x454e78);
 
 /**
- * Three.js 3/4 isometric paper-cutout diorama renderer in the B3 crayon/gouache style.
- * Uses pure-pigment unlit illustrated materials (never muddy Lambert grey), a hand-cut
- * cream paper island backing around the whole cutaway room, B3 crayon paper standees,
- * stippled crayon light cones, and stepped 5 fps hand-drawn line boil.
+ * Three.js 3/4 isometric paper-cutout diorama renderer tuned directly against
+ * explore_b3_mall_crayon:
+ * - Compact 7.8 × 7.8 × 4.2 isometric cube framed completely inside 1280×720
+ * - Hand-torn hexagonal cream cotton paper island + soft drop shadow behind the room
+ * - Calm pale terrazzo stone floor grid so light shafts & standees pop
+ * - Rich saturated dusty cobalt-slate walls with dark pencil corner hatching
+ * - Bold physical 3D ink borders + stepped 5 fps line boil
+ * - Only Tabby & Gerald carry cream paper-cutout sticker edges; palms & lamp live directly in the room
  */
 export class Room3D {
   readonly domElement: HTMLCanvasElement;
@@ -78,13 +90,14 @@ export class Room3D {
   private scene = new THREE.Scene();
   private camera: THREE.OrthographicCamera;
   private roomGroup = new THREE.Group();
+  private tornBackdropMesh: THREE.Mesh | null = null;
   private boilGroups: THREE.Object3D[] = [];
   private clickableMeshes: THREE.Object3D[] = [];
   private tintableMats: THREE.MeshBasicMaterial[] = [];
   private raycaster = new THREE.Raycaster();
   private floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
-  private bounds = { minX: -4.4, maxX: 4.4, minZ: -3.4, maxZ: 3.4 };
+  private bounds = { minX: -3.25, maxX: 3.25, minZ: -3.25, maxZ: 3.25 };
   private obstacles: Obstacle[] = [];
   private targets = new Map<string, RoomTarget3D>();
   private exits: RoomExit3D[] = [];
@@ -93,8 +106,10 @@ export class Room3D {
   private tabbyIdleTex = makeTabbyStandeeTexture('idle');
   private tabbyWalkTex = makeTabbyStandeeTexture('walk');
   private geraldTex = makeGeraldStandeeTexture();
-  private palmTexA = makePalmCutoutTexture(1);
-  private palmTexB = makePalmCutoutTexture(2);
+  private palmTexA = makePalmPropTexture(1);
+  private palmTexB = makePalmPropTexture(2);
+  private lampPropTex = makeFloorLampPropTexture();
+  private tornBackdropTex = makeTornPaperBackdropTexture();
   private shadowTex = makeShadowBlobTexture();
 
   private actors = new Map<string, Standee>();
@@ -105,8 +120,8 @@ export class Room3D {
   private lightsOut = false;
   private neonActive = false;
 
-  // Camera follow & zoom
-  private camCenter = new THREE.Vector3(0, 0.5, 0);
+  // Camera framing & gentle zoom
+  private camCenter = new THREE.Vector3(0, CAM_LOOK_Y, 0);
   private camZoom = 1.0;
   private targetZoom = 1.0;
 
@@ -116,7 +131,7 @@ export class Room3D {
   private animTime = 0;
 
   // Player world XZ
-  pos = new THREE.Vector2(0, 0.6);
+  pos = new THREE.Vector2(0, 0.8);
   private moving = false;
   private walkTime = 0;
 
@@ -150,13 +165,14 @@ export class Room3D {
 
     if (sc.id === 'trattoria') {
       this.buildTrattoria();
-      this.pos.set(opts.spawn ? opts.spawn[0] : 0.25, opts.spawn ? opts.spawn[1] : 1.15);
+      this.pos.set(opts.spawn ? opts.spawn[0] : -0.35, opts.spawn ? opts.spawn[1] : 1.15);
     } else {
       this.buildMallEntrance(opts.showGerald ?? true);
-      this.pos.set(opts.spawn ? opts.spawn[0] : -2.15, opts.spawn ? opts.spawn[1] : 0.7);
+      this.pos.set(opts.spawn ? opts.spawn[0] : -1.05, opts.spawn ? opts.spawn[1] : 0.65);
     }
 
-    this.tabby = this.createStandee(this.tabbyIdleTex, this.tabbyWalkTex, 2.05);
+    // Bold chunky B3 Tabby paper-cutout standee (~45% of wall height, matching B3!)
+    this.tabby = this.createStandee(this.tabbyIdleTex, this.tabbyWalkTex, 2.38);
     this.tabby.group.position.set(this.pos.x, 0, this.pos.y);
     this.roomGroup.add(this.tabby.group);
 
@@ -166,9 +182,9 @@ export class Room3D {
 
   spawnForScene(sceneId: string, fromSide?: 'left' | 'right'): [number, number] {
     if (sceneId === 'trattoria') {
-      return fromSide === 'right' ? [3.4, -1.2] : [0.25, 1.15];
+      return fromSide === 'right' ? [2.35, -1.6] : [-0.35, 1.15];
     }
-    return [-2.15, 0.7];
+    return [-1.05, 0.65];
   }
 
   getTarget(key: string): RoomTarget3D | undefined {
@@ -289,8 +305,8 @@ export class Room3D {
       const bob = reducedMotion
         ? 0
         : this.moving
-          ? Math.abs(Math.sin(this.walkTime * 11)) * 0.16
-          : Math.sin(this.animTime * 2.5) * 0.025;
+          ? Math.abs(Math.sin(this.walkTime * 11)) * 0.17
+          : Math.sin(this.animTime * 2.5) * 0.024;
       const tilt = reducedMotion
         ? 0
         : this.moving
@@ -319,7 +335,7 @@ export class Room3D {
 
     // 4. Organic warm lamp cone & candle breathe
     if (!this.lightsOut) {
-      const pulse = reducedMotion ? 1 : 0.92 + Math.sin(this.animTime * 3.1) * 0.08 + Math.sin(this.animTime * 7.2) * 0.03;
+      const pulse = reducedMotion ? 1 : 0.93 + Math.sin(this.animTime * 3.1) * 0.07 + Math.sin(this.animTime * 7.2) * 0.025;
       for (const lo of this.lampOverlays) {
         (lo.mesh.material as THREE.MeshBasicMaterial).opacity = lo.baseOpacity * pulse;
       }
@@ -335,14 +351,14 @@ export class Room3D {
       const poolMat = this.neonPoolMesh.material as THREE.MeshBasicMaterial;
       if (this.neonActive) {
         const flick = !reducedMotion && Math.sin(this.animTime * 19) * Math.sin(this.animTime * 7.3) > 0.65 ? 0.25 : 1.0;
-        poolMat.opacity = 0.88 * flick;
+        poolMat.opacity = 0.92 * flick;
         this.neonDoorMat.color.setHex(flick > 0.5 ? 0xffffff : 0x5c3d52);
       } else if (this.lightsOut) {
         poolMat.opacity = 0;
         this.neonDoorMat.color.copy(DARK_TINT);
       } else {
         const gentle = reducedMotion ? 1 : 0.92 + Math.sin(this.animTime * 2.3) * 0.08;
-        poolMat.opacity = 0.65 * gentle;
+        poolMat.opacity = 0.78 * gentle;
         this.neonDoorMat.color.copy(NORMAL_TINT);
       }
     }
@@ -352,8 +368,9 @@ export class Room3D {
   }
 
   private updateCameraPose(instant: boolean): void {
-    const goalX = clamp(this.pos.x * 0.3, -1.4, 1.4);
-    const goalZ = clamp(this.pos.y * 0.3, -1.2, 1.2);
+    // Keep the hexagonal paper island gently centered with subtle breathing follow
+    const goalX = clamp(this.pos.x * 0.14, -0.55, 0.55);
+    const goalZ = clamp(this.pos.y * 0.14, -0.55, 0.55);
     const k = instant ? 1 : 0.08;
     this.camCenter.x += (goalX - this.camCenter.x) * k;
     this.camCenter.z += (goalZ - this.camCenter.z) * k;
@@ -361,8 +378,13 @@ export class Room3D {
 
     this.camera.zoom = this.camZoom;
     this.camera.updateProjectionMatrix();
-    this.camera.position.set(this.camCenter.x + 14, 12.2, this.camCenter.z + 14);
-    this.camera.lookAt(this.camCenter.x, 0.9, this.camCenter.z);
+    // Exact 35.26° isometric elevation so the hexagonal room + torn-paper card align cleanly!
+    this.camera.position.set(this.camCenter.x + 14, CAM_LOOK_Y + 13.6, this.camCenter.z + 14);
+    this.camera.lookAt(this.camCenter.x, CAM_LOOK_Y, this.camCenter.z);
+
+    if (this.tornBackdropMesh) {
+      this.tornBackdropMesh.quaternion.copy(this.camera.quaternion);
+    }
   }
 
   private applyLightingState(): void {
@@ -381,7 +403,7 @@ export class Room3D {
   }
 
   private collides(x: number, z: number): boolean {
-    const r = 0.42;
+    const r = 0.38;
     for (const o of this.obstacles) {
       if (Math.abs(x - o.x) < o.rx + r && Math.abs(z - o.z) < o.rz + r) return true;
     }
@@ -392,6 +414,7 @@ export class Room3D {
     while (this.roomGroup.children.length) {
       this.roomGroup.remove(this.roomGroup.children[0]);
     }
+    this.tornBackdropMesh = null;
     this.boilGroups = [];
     this.clickableMeshes = [];
     this.tintableMats = [];
@@ -406,7 +429,7 @@ export class Room3D {
   }
 
   // =========================================================================
-  // Helpers for pure-pigment B3 hand-drawn geometry
+  // Helpers for bold B3 hand-drawn geometry & ink trim
   // =========================================================================
 
   private makeMat(opts: THREE.MeshBasicMaterialParameters, tintable = true): THREE.MeshBasicMaterial {
@@ -449,11 +472,22 @@ export class Room3D {
     return mesh;
   }
 
+  /** Thick 3D dark-indigo ink trim bar (replaces 1px CG hairlines with physical crayon ink weight!). */
+  private addInkBar(w: number, h: number, d: number, x: number, y: number, z: number): void {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), this.makeMat({ color: INK_COLOR }));
+    bar.position.set(x, y, z);
+    bar.userData.baseX = x;
+    bar.userData.baseY = y;
+    this.roomGroup.add(bar);
+    this.boilGroups.push(bar);
+  }
+
   private createStandee(
     idleTex: THREE.CanvasTexture,
     walkTex: THREE.CanvasTexture | null,
     height: number,
     targetKey?: string,
+    shadowScale = 1,
   ): Standee {
     const group = new THREE.Group();
     const aspect = idleTex.image.width / idleTex.image.height;
@@ -461,17 +495,17 @@ export class Room3D {
 
     // Soft indigo crayon shadow on the floor
     const shadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(width * 0.85, width * 0.44),
+      new THREE.PlaneGeometry(width * 0.8 * shadowScale, width * 0.44 * shadowScale),
       new THREE.MeshBasicMaterial({ map: this.shadowTex, transparent: true, depthWrite: false }),
     );
     shadow.rotation.x = -Math.PI / 2;
-    shadow.position.y = 0.025;
+    shadow.position.y = 0.022;
     group.add(shadow);
 
     const mat = this.makeMat({
       map: idleTex,
       transparent: true,
-      alphaTest: 0.1,
+      alphaTest: 0.08,
       side: THREE.DoubleSide,
     });
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
@@ -488,10 +522,8 @@ export class Room3D {
   }
 
   /**
-   * Builds the B3 torn-paper cutaway diorama shell:
-   * - Hand-cut cream paper margin wrapping BOTH the floor AND the outer wall silhouettes!
-   * - Soft drop shadow underneath the paper island
-   * - Pure-pigment crayon corner walls with crisp cream top caps
+   * Builds the compact 7.8 × 7.8 × 4.2 B3 diorama shell + true hand-torn hexagonal
+   * cream cotton paper cutout backdrop + bold physical 3D indigo ink framing.
    */
   private buildShell(opts: {
     w: number;
@@ -503,58 +535,32 @@ export class Room3D {
     wallCapHex: number;
   }): void {
     const { w, d, h } = opts;
-    this.bounds = { minX: -w / 2 + 0.65, maxX: w / 2 - 0.65, minZ: -d / 2 + 0.65, maxZ: d / 2 - 0.65 };
-    const wallT = 0.28;
-    const margin = 0.42;
+    this.bounds = { minX: -w / 2 + 0.55, maxX: w / 2 - 0.55, minZ: -d / 2 + 0.55, maxZ: d / 2 - 0.55 };
+    const wallT = 0.24;
 
-    // 1. Hand-cut cream paper backing slab under the floor AND behind both walls (signature B3 cutout island!)
-    const paperMat = this.makeMat({ color: PAPER_BRIGHT });
-    // Floor cream margin
-    this.addBox(this.roomGroup, w + margin * 2.1, 0.14, d + margin * 2.1, paperMat, [0, -0.15, 0], { outline: false });
-    // Back-left wall cream cutout halo
-    this.addBox(
-      this.roomGroup,
-      0.08,
-      h + margin * 1.15,
-      d + wallT + margin * 2.1,
-      paperMat,
-      [-w / 2 - wallT - 0.1, (h + margin * 0.4) / 2, 0],
-      { outline: false },
-    );
-    // Back-right wall cream cutout halo
-    this.addBox(
-      this.roomGroup,
-      w + wallT + margin * 2.1,
-      h + margin * 1.15,
-      0.08,
-      paperMat,
-      [0, (h + margin * 0.4) / 2, -d / 2 - wallT - 0.1],
-      { outline: false },
-    );
+    // 1. Hand-torn hexagonal cream cotton paper island with soft drop shadow behind the room!
+    const backMat = this.makeMat({ map: this.tornBackdropTex, transparent: true, depthWrite: false });
+    const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(13.5, 12.4), backMat);
+    // Sit behind (0, CAM_LOOK_Y, 0) along the orthographic view ray so all 6 edges get an even torn margin!
+    backdrop.position.set(-5.8, CAM_LOOK_Y - 5.25, -5.8);
+    backdrop.renderOrder = -10;
+    this.roomGroup.add(backdrop);
+    this.tornBackdropMesh = backdrop;
 
-    // Soft drop shadow beneath the entire paper island
-    const baseShadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(w + 1.9, d + 1.9),
-      new THREE.MeshBasicMaterial({ map: this.shadowTex, transparent: true, opacity: 0.45, depthWrite: false }),
-    );
-    baseShadow.rotation.x = -Math.PI / 2;
-    baseShadow.position.set(0.32, -0.24, 0.32);
-    this.roomGroup.add(baseShadow);
-
-    // 2. Floor slab
+    // 2. Floor slab with bold indigo side bevel
     const floorMat = this.makeMat({ map: opts.floorTex });
-    const floorSideMat = this.makeMat({ color: 0x4b5370 });
+    const floorSideMat = this.makeMat({ color: 0x3b4466 });
     this.addBox(
       this.roomGroup,
       w,
-      0.16,
+      0.26,
       d,
       [floorSideMat, floorSideMat, floorMat, floorSideMat, floorSideMat, floorSideMat],
-      [0, -0.08, 0],
-      { boil: false },
+      [0, -0.13, 0],
+      { outline: false },
     );
 
-    // 3. Corner walls with crisp light cap on top & vibrant crayon textures inside
+    // 3. Corner walls with crisp light cap on top & saturated crayon textures inside
     const capMat = this.makeMat({ color: opts.wallCapHex });
     const leftInside = this.makeMat({ map: opts.leftWallTex });
     const rightInside = this.makeMat({ map: opts.rightWallTex });
@@ -567,7 +573,7 @@ export class Room3D {
       d + wallT,
       [leftInside, capMat, capMat, capMat, capMat, capMat],
       [-w / 2 - wallT / 2, h / 2, -wallT / 2],
-      { boil: false },
+      { outline: false },
     );
 
     // Back-right wall (z = -d/2): inside face is +Z (index 4)
@@ -578,161 +584,174 @@ export class Room3D {
       wallT,
       [capMat, capMat, capMat, capMat, rightInside, capMat],
       [-wallT / 2, h / 2, -d / 2 - wallT / 2],
-      { boil: false },
+      { outline: false },
     );
+
+    // 4. Bold physical 3D indigo ink outline trim (gives genuine B3 hand-inked line weight!)
+    const t = 0.065;
+    // Interior corner vertical crease
+    this.addInkBar(t, h + 0.04, t, -w / 2, h / 2, -d / 2);
+    // Outer left & right vertical edges
+    this.addInkBar(t, h + 0.28, t, -w / 2 - wallT, h / 2 - 0.12, d / 2);
+    this.addInkBar(t, h + 0.28, t, w / 2, h / 2 - 0.12, -d / 2 - wallT);
+    // Top mitered wall rim borders (inner & outer)
+    this.addInkBar(t, t, d + wallT, -w / 2, h + 0.01, -wallT / 2);
+    this.addInkBar(t, t, d + wallT, -w / 2 - wallT, h + 0.01, -wallT / 2);
+    this.addInkBar(w + wallT, t, t, -wallT / 2, h + 0.01, -d / 2);
+    this.addInkBar(w + wallT, t, t, -wallT / 2, h + 0.01, -d / 2 - wallT);
+    // Front bottom floor borders
+    this.addInkBar(w + 0.04, t, t, 0, 0.01, d / 2);
+    this.addInkBar(t, t, d + 0.04, w / 2, 0.01, 0);
+    this.addInkBar(w + 0.04, t, t, 0, -0.25, d / 2);
+    this.addInkBar(t, t, d + 0.04, w / 2, -0.25, 0);
   }
 
   // =========================================================================
-  // Scene 1: La Dolce Notte (Trattoria — B3 Crayon Cutout Style)
+  // Scene 1: La Dolce Notte (Trattoria — Compact B3 Crayon Cutout Style)
   // =========================================================================
 
   private buildTrattoria(): void {
-    const W = 9.8;
-    const D = 8.0;
-    const H = 3.75;
+    const W = 7.8;
+    const D = 7.8;
+    const H = 4.2;
 
     this.buildShell({
       w: W,
       d: D,
       h: H,
-      floorTex: makeCheckeredFloorTexture({
-        light: '#f7f0e2',
-        dark: '#abaec2',
-        accent: '#e39b84',
-        tiles: 4,
+      floorTex: makeTerrazzoFloorTexture({
+        base: '#efe8d9',
+        warmTint: '#e3dac8',
+        grid: 6,
+        terrazzo: false,
         seed: 12,
       }),
       leftWallTex: makeCrayonWallTexture({
-        base: '#e4ddd0',
-        shade: '#504b69',
+        base: '#ded6c8',
+        shade: '#433d5c',
         cornerSide: 'right',
-        wainscot: '#746c85',
+        wainscot: '#6b6380',
         seed: 14,
       }),
       rightWallTex: makeCrayonWallTexture({
-        base: '#efe8da',
-        shade: '#504b69',
+        base: '#e9e1d2',
+        shade: '#433d5c',
         cornerSide: 'left',
-        wainscot: '#847b94',
+        wainscot: '#7a7290',
         seed: 27,
       }),
-      wallCapHex: 0xded8ce,
+      wallCapHex: 0xe6dfd2,
     });
 
-    const woodMat = this.makeMat({ map: makeWoodTexture('#9c7f6e', '#2b314d', 17) });
+    const woodMat = this.makeMat({ map: makeWoodTexture('#a68268', '#262e4a', 17) });
     const clothMat = this.makeMat({ map: makeGinghamTexture('#d96342', '#fbf5e8') });
-    const amberPoolTex = makeLightPoolTexture('#eab445');
+    const amberShaftTex = makeLightShaftTexture('#eab54a');
     const archedWinTex = makeArchedWindowTexture();
 
-    // --- Two true arched glowing windows on the back-left wall ---
-    for (const wz of [-1.65, 1.55]) {
+    // --- Two large arched glowing windows on the back-left wall ---
+    for (const wz of [-1.4, 1.45]) {
       const winMat = this.makeMat({ map: archedWinTex, transparent: true, alphaTest: 0.1 });
-      const winPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 2.35), winMat);
+      const winPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.85, 2.5), winMat);
       winPlane.rotation.y = Math.PI / 2;
-      winPlane.position.set(-W / 2 + 0.03, 2.15, wz);
+      winPlane.position.set(-W / 2 + 0.04, 2.35, wz);
       winPlane.userData.targetKey = 'h:windows';
       this.clickableMeshes.push(winPlane);
       this.roomGroup.add(winPlane);
 
-      // Warm stippled crayon light pool spilling across the tiles
-      const poolMat = new THREE.MeshBasicMaterial({ map: amberPoolTex, transparent: true, opacity: 0.52, depthWrite: false });
-      const pool = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.3), poolMat);
-      pool.rotation.x = -Math.PI / 2;
-      pool.position.set(-W / 2 + 1.85, 0.018, wz);
-      this.roomGroup.add(pool);
-      this.lampOverlays.push({ mesh: pool, baseOpacity: 0.52 });
+      // Perspective-aligned golden crayon light shaft across the pale stone floor
+      const shaft = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.2, 1.85),
+        new THREE.MeshBasicMaterial({ map: amberShaftTex, transparent: true, opacity: 0.62, depthWrite: false }),
+      );
+      shaft.rotation.x = -Math.PI / 2;
+      shaft.position.set(-W / 2 + 1.65, 0.018, wz);
+      this.roomGroup.add(shaft);
+      this.lampOverlays.push({ mesh: shaft, baseOpacity: 0.62 });
     }
     this.targets.set('h:windows', {
       key: 'h:windows',
-      stand: [-3.3, 0.1],
-      anchor: new THREE.Vector3(-W / 2 + 0.3, 2.8, 0.0),
+      stand: [-2.7, 0.05],
+      anchor: new THREE.Vector3(-W / 2 + 0.3, 3.1, 0.0),
     });
 
-    // --- Three cozy dining tables with gingham cloths & tucked chairs ---
+    // --- Three cozy dining tables (walkable all around!) ---
     const addTable = (x: number, z: number, withClues: boolean) => {
       const g = new THREE.Group();
       g.position.set(x, 0, z);
       const tKey = withClues ? 'h:tablecloth' : undefined;
 
-      // Soft floor shadow under table
       const tShadow = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.3, 2.1),
-        new THREE.MeshBasicMaterial({ map: this.shadowTex, transparent: true, opacity: 0.35, depthWrite: false }),
+        new THREE.PlaneGeometry(2.15, 2.0),
+        new THREE.MeshBasicMaterial({ map: this.shadowTex, transparent: true, opacity: 0.36, depthWrite: false }),
       );
       tShadow.rotation.x = -Math.PI / 2;
-      tShadow.position.y = 0.015;
+      tShadow.position.y = 0.016;
       g.add(tShadow);
 
-      // Draped terracotta gingham tablecloth
-      this.addBox(g, 1.5, 0.84, 1.5, clothMat, [0, 0.45, 0], { targetKey: tKey });
+      this.addBox(g, 1.4, 0.84, 1.4, clothMat, [0, 0.44, 0], { targetKey: tKey });
 
-      // Tucked sketchy wooden chairs
       for (const side of [-1, 1]) {
-        this.addBox(g, 0.46, 0.46, 0.46, woodMat, [side * 0.98, 0.24, 0]);
-        this.addBox(g, 0.1, 0.58, 0.46, woodMat, [side * 1.18, 0.68, 0]);
+        this.addBox(g, 0.44, 0.46, 0.44, woodMat, [side * 0.92, 0.24, 0]);
+        this.addBox(g, 0.1, 0.56, 0.44, woodMat, [side * 1.1, 0.68, 0]);
       }
 
-      // Candlestick + warm glowing flame
       this.addBox(g, 0.11, 0.32, 0.11, this.makeMat({ color: PAPER_BRIGHT }), [0, 1.03, 0]);
       const flame = new THREE.Mesh(
-        new THREE.ConeGeometry(0.065, 0.18, 6),
+        new THREE.ConeGeometry(0.07, 0.19, 6),
         new THREE.MeshBasicMaterial({ color: 0xf4c44e }),
       );
-      flame.position.set(0, 1.28, 0);
+      flame.position.set(0, 1.29, 0);
       g.add(flame);
       this.candleFlames.push(flame);
 
       if (withClues) {
-        // The bill (white receipt on front corner)
-        this.addBox(g, 0.44, 0.04, 0.36, this.makeMat({ color: 0xfffdf7 }), [-0.4, 0.9, 0.38], { targetKey: 'h:bill' });
+        this.addBox(g, 0.44, 0.04, 0.36, this.makeMat({ color: 0xfffdf7 }), [-0.36, 0.9, 0.34], { targetKey: 'h:bill' });
         this.targets.set('h:bill', {
           key: 'h:bill',
-          stand: [x - 0.5, z + 1.45],
-          anchor: new THREE.Vector3(x - 0.5, 1.9, z + 0.1),
+          stand: [x - 0.55, z + 1.35],
+          anchor: new THREE.Vector3(x - 0.36, 1.9, z + 0.15),
         });
 
-        // Tabby's phone
-        this.addBox(g, 0.24, 0.04, 0.38, this.makeMat({ color: 0x95b8d4 }), [0.42, 0.9, 0.36], { targetKey: 'h:phone' });
+        this.addBox(g, 0.24, 0.04, 0.38, this.makeMat({ color: 0x8db2cf }), [0.38, 0.9, 0.32], { targetKey: 'h:phone' });
         this.targets.set('h:phone', {
           key: 'h:phone',
-          stand: [x + 0.55, z + 1.45],
-          anchor: new THREE.Vector3(x + 0.5, 1.9, z + 0.1),
+          stand: [x + 0.55, z + 1.35],
+          anchor: new THREE.Vector3(x + 0.38, 1.9, z + 0.15),
         });
 
         this.targets.set('h:tablecloth', {
           key: 'h:tablecloth',
-          stand: [x, z + 1.5],
+          stand: [x, z + 1.4],
           anchor: new THREE.Vector3(x, 2.0, z),
         });
       }
 
       this.roomGroup.add(g);
-      this.obstacles.push({ x, z, rx: 1.08, rz: 0.9 });
+      this.obstacles.push({ x, z, rx: 0.98, rz: 0.85 });
     };
 
-    addTable(-0.1, -0.3, true);
-    addTable(-2.55, 1.85, false);
-    addTable(2.45, 1.35, false);
+    addTable(-0.1, -0.35, true);
+    addTable(-2.1, 1.95, false);
+    addTable(2.05, 1.55, false);
 
     // --- Host podium with closing checklist ---
-    const podiumX = -3.25;
-    const podiumZ = -2.45;
-    this.addBox(this.roomGroup, 0.88, 1.28, 0.76, woodMat, [podiumX, 0.65, podiumZ], { targetKey: 'h:checklist' });
-    this.addBox(this.roomGroup, 0.54, 0.06, 0.44, this.makeMat({ color: PAPER_BRIGHT }), [podiumX, 1.33, podiumZ], { targetKey: 'h:checklist' });
-    this.obstacles.push({ x: podiumX, z: podiumZ, rx: 0.54, rz: 0.5 });
+    const podiumX = -2.75;
+    const podiumZ = -2.55;
+    this.addBox(this.roomGroup, 0.86, 1.3, 0.76, woodMat, [podiumX, 0.66, podiumZ], { targetKey: 'h:checklist' });
+    this.addBox(this.roomGroup, 0.54, 0.06, 0.44, this.makeMat({ color: PAPER_BRIGHT }), [podiumX, 1.35, podiumZ], { targetKey: 'h:checklist' });
+    this.obstacles.push({ x: podiumX, z: podiumZ, rx: 0.5, rz: 0.46 });
     this.targets.set('h:checklist', {
       key: 'h:checklist',
-      stand: [podiumX + 0.75, podiumZ + 1.05],
-      anchor: new THREE.Vector3(podiumX, 1.9, podiumZ),
+      stand: [podiumX + 0.7, podiumZ + 1.0],
+      anchor: new THREE.Vector3(podiumX, 1.95, podiumZ),
     });
 
-    // --- Back-right wall props: Sign, 2:00 Clock, Paintings, Exit door ---
-    const signTex = makeSignTexture('La Dolce Notte', { bg: '#fbf5e8', ink: '#2b314d', border: '#d96342', size: 52 });
-    this.addBox(this.roomGroup, 2.55, 0.7, 0.12, this.makeMat({ map: signTex }), [-1.6, 2.8, -D / 2 + 0.06]);
+    // --- Back-right wall props: Sign, 2:00 Clock, Paintings, Dark Exit Door ---
+    const signTex = makeSignTexture('La Dolce Notte', { bg: '#fbf5e8', ink: '#262e4a', border: '#d96342', size: 52 });
+    this.addBox(this.roomGroup, 2.35, 0.68, 0.12, this.makeMat({ map: signTex }), [-1.6, 3.15, -D / 2 + 0.06]);
 
-    // Round wall clock showing 2:00
     const clockMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.45, 0.45, 0.12, 22),
+      new THREE.CylinderGeometry(0.46, 0.46, 0.12, 22),
       [
         this.makeMat({ color: INK_COLOR }),
         this.makeMat({ map: makeClockTexture() }),
@@ -740,40 +759,39 @@ export class Room3D {
       ],
     );
     clockMesh.rotation.x = Math.PI / 2;
-    clockMesh.position.set(0.28, 2.68, -D / 2 + 0.08);
+    clockMesh.position.set(0.15, 3.05, -D / 2 + 0.08);
     clockMesh.userData.targetKey = 'h:clock';
     this.clickableMeshes.push(clockMesh);
     this.roomGroup.add(clockMesh);
     this.targets.set('h:clock', {
       key: 'h:clock',
-      stand: [0.28, -D / 2 + 1.2],
-      anchor: new THREE.Vector3(0.28, 3.1, -D / 2 + 0.1),
+      stand: [0.15, -D / 2 + 1.15],
+      anchor: new THREE.Vector3(0.15, 3.55, -D / 2 + 0.1),
     });
 
-    // Framed Italian paintings
     const p1 = this.makeMat({ map: makePaintingTexture('hills') });
     const p2 = this.makeMat({ map: makePaintingTexture('tower') });
     const p3 = this.makeMat({ map: makePaintingTexture('pasta') });
-    this.addBox(this.roomGroup, 0.82, 0.7, 0.08, p1, [1.4, 2.6, -D / 2 + 0.05], { targetKey: 'h:paintings' });
-    this.addBox(this.roomGroup, 0.6, 0.76, 0.08, p2, [2.25, 2.68, -D / 2 + 0.05], { targetKey: 'h:paintings' });
-    this.addBox(this.roomGroup, 0.6, 0.5, 0.08, p3, [1.62, 1.85, -D / 2 + 0.05], { targetKey: 'h:paintings' });
+    this.addBox(this.roomGroup, 0.74, 0.64, 0.08, p1, [1.18, 2.95, -D / 2 + 0.05], { targetKey: 'h:paintings' });
+    this.addBox(this.roomGroup, 0.56, 0.7, 0.08, p2, [1.88, 3.02, -D / 2 + 0.05], { targetKey: 'h:paintings' });
+    this.addBox(this.roomGroup, 0.56, 0.46, 0.08, p3, [1.32, 2.25, -D / 2 + 0.05], { targetKey: 'h:paintings' });
     this.targets.set('h:paintings', {
       key: 'h:paintings',
-      stand: [1.75, -D / 2 + 1.25],
-      anchor: new THREE.Vector3(1.75, 3.05, -D / 2 + 0.1),
+      stand: [1.45, -D / 2 + 1.15],
+      anchor: new THREE.Vector3(1.45, 3.45, -D / 2 + 0.1),
     });
 
-    // Exit doorway into Starlight Mall
-    const doorX = 3.55;
-    this.addBox(this.roomGroup, 1.38, 2.38, 0.16, this.makeMat({ color: 0x35314d }), [doorX, 1.19, -D / 2 + 0.06], { exitTo: 'mall-entrance' });
-    const exitSignTex = makeSignTexture('EXIT', { bg: '#d96342', ink: '#fbf5e8', border: '#2b314d', size: 68 });
-    this.addBox(this.roomGroup, 0.84, 0.34, 0.14, this.makeMat({ map: exitSignTex }), [doorX, 2.68, -D / 2 + 0.1], { exitTo: 'mall-entrance' });
+    // Dark moody exit doorway into Starlight Mall
+    const doorX = 2.95;
+    this.addBox(this.roomGroup, 1.32, 2.48, 0.16, this.makeMat({ color: 0x35314d }), [doorX, 1.24, -D / 2 + 0.06], { exitTo: 'mall-entrance' });
+    const exitSignTex = makeSignTexture('EXIT', { bg: '#d96342', ink: '#fbf5e8', border: '#262e4a', size: 68 });
+    this.addBox(this.roomGroup, 0.82, 0.34, 0.14, this.makeMat({ map: exitSignTex }), [doorX, 2.82, -D / 2 + 0.1], { exitTo: 'mall-entrance' });
     this.exits.push({
       to: 'mall-entrance',
       side: 'right',
-      pos: [doorX, -D / 2 + 0.85],
-      radius: 1.05,
-      anchor: new THREE.Vector3(doorX, 3.65, -D / 2 + 0.15),
+      pos: [doorX, -D / 2 + 0.8],
+      radius: 1.0,
+      anchor: new THREE.Vector3(doorX, 3.95, -D / 2 + 0.15),
     });
   }
 
@@ -782,190 +800,193 @@ export class Room3D {
   // =========================================================================
 
   private buildMallEntrance(showGerald: boolean): void {
-    const W = 9.8;
-    const D = 8.0;
-    const H = 3.8;
+    const W = 7.8;
+    const D = 7.8;
+    const H = 4.2;
 
     this.buildShell({
       w: W,
       d: D,
       h: H,
-      floorTex: makeCheckeredFloorTexture({
-        light: '#f6efe0',
-        dark: '#9ba6c0',
+      floorTex: makeTerrazzoFloorTexture({
+        base: '#eae4d7',
+        warmTint: '#e1dbd0',
+        grid: 6,
         terrazzo: true,
-        tiles: 4,
         seed: 51,
       }),
       leftWallTex: makeCrayonWallTexture({
-        base: '#6f7fa3',
-        shade: '#384366',
+        base: '#66779c',
+        shade: '#2b3557',
         cornerSide: 'right',
         seed: 61,
       }),
       rightWallTex: makeCrayonWallTexture({
-        base: '#8493b5',
-        shade: '#384366',
+        base: '#798aad',
+        shade: '#2b3557',
         cornerSide: 'left',
         seed: 73,
       }),
-      wallCapHex: 0xcbd2e3,
+      wallCapHex: 0xd6dced,
     });
 
-    const woodMat = this.makeMat({ map: makeWoodTexture('#d6a862', '#2b314d', 88) });
+    const woodMat = this.makeMat({ map: makeWoodTexture('#d6a85e', '#262e4a', 88) });
 
-    // --- Left wall: Recessed blush-pink Trattoria doorway showing tables inside! ---
-    const doorZ = 0.05;
+    // --- Left wall: Deeply recessed blush-pink Trattoria doorway + wall notice ---
+    const doorZ = 0.65;
     this.neonDoorMat = new THREE.MeshBasicMaterial({ map: makePinkDoorwayTexture() });
-    const doorPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 2.48), this.neonDoorMat);
+    const doorPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.75), this.neonDoorMat);
     doorPlane.rotation.y = Math.PI / 2;
-    doorPlane.position.set(-W / 2 + 0.04, 1.24, doorZ);
+    doorPlane.position.set(-W / 2 + 0.04, 1.38, doorZ);
     doorPlane.userData.exitTo = 'trattoria';
     this.clickableMeshes.push(doorPlane);
     this.roomGroup.add(doorPlane);
 
-    // Small wall notice poster beside doorway (B3 detail!)
+    // Notice poster right beside doorway (exact B3 placement!)
     const noticeMat = this.makeMat({ map: makeWallNoticeTexture() });
-    const notice = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.78), noticeMat);
+    const notice = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.84), noticeMat);
     notice.rotation.y = Math.PI / 2;
-    notice.position.set(-W / 2 + 0.04, 1.95, doorZ - 1.55);
+    notice.position.set(-W / 2 + 0.04, 2.15, doorZ - 1.65);
     this.roomGroup.add(notice);
 
-    // Angled blush-pink chalk light beam spilling across the terrazzo floor
-    const pinkPoolTex = makeLightPoolTexture('#eb8aa8');
+    // Crisp rectangular perspective blush-pink light shaft pouring out onto terrazzo tiles!
+    const pinkShaftTex = makeLightShaftTexture('#eb8aa8');
     this.neonPoolMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.2, 2.7),
-      new THREE.MeshBasicMaterial({ map: pinkPoolTex, transparent: true, opacity: 0.65, depthWrite: false }),
+      new THREE.PlaneGeometry(3.8, 1.95),
+      new THREE.MeshBasicMaterial({ map: pinkShaftTex, transparent: true, opacity: 0.78, depthWrite: false }),
     );
     this.neonPoolMesh.rotation.x = -Math.PI / 2;
-    this.neonPoolMesh.position.set(-W / 2 + 1.9, 0.02, doorZ + 0.15);
+    this.neonPoolMesh.position.set(-W / 2 + 1.9, 0.018, doorZ);
     this.roomGroup.add(this.neonPoolMesh);
 
     this.exits.push({
       to: 'trattoria',
       side: 'left',
-      pos: [-W / 2 + 0.85, doorZ],
-      radius: 1.05,
-      anchor: new THREE.Vector3(-W / 2 + 0.2, 3.6, doorZ),
+      pos: [-W / 2 + 0.8, doorZ],
+      radius: 1.0,
+      anchor: new THREE.Vector3(-W / 2 + 0.2, 3.85, doorZ),
     });
 
-    // --- Back-right wall: Curved STARLIGHT MALL banner + recessed transom/shutters + keypad ---
-    const bannerMat = this.makeMat({ map: makeStarlightBannerTexture(), transparent: true, alphaTest: 0.1 });
-    const banner = new THREE.Mesh(new THREE.PlaneGeometry(4.45, 1.52), bannerMat);
-    banner.position.set(0.55, 3.15, -D / 2 + 0.08);
+    // --- Back-right wall: Huge curved STARLIGHT MALL banner + recessed shutters + keypad ---
+    const bannerMat = this.makeMat({ map: makeStarlightBannerTexture(), transparent: true, alphaTest: 0.08 });
+    const banner = new THREE.Mesh(new THREE.PlaneGeometry(4.55, 1.68), bannerMat);
+    banner.position.set(-0.05, 3.45, -D / 2 + 0.09);
     this.roomGroup.add(banner);
 
     const shutterMat = this.makeMat({ map: makeMallShuttersAssemblyTexture() });
-    const shutters = new THREE.Mesh(new THREE.PlaneGeometry(3.65, 2.55), shutterMat);
-    shutters.position.set(0.55, 1.28, -D / 2 + 0.05);
+    const shutters = new THREE.Mesh(new THREE.PlaneGeometry(3.85, 2.82), shutterMat);
+    shutters.position.set(-0.05, 1.42, -D / 2 + 0.05);
     shutters.userData.targetKey = 'h:shutters';
     this.clickableMeshes.push(shutters);
     this.roomGroup.add(shutters);
     this.targets.set('h:shutters', {
       key: 'h:shutters',
-      stand: [0.55, -D / 2 + 1.3],
-      anchor: new THREE.Vector3(0.55, 2.55, -D / 2 + 0.15),
+      stand: [-0.05, -D / 2 + 1.25],
+      anchor: new THREE.Vector3(-0.05, 2.85, -D / 2 + 0.15),
     });
 
-    // Security keypad panel with pink LED screen
+    // Chunky 3D security keypad box to the right of the shutters
     const keypadMat = this.makeMat({ map: makeKeypadTexture() });
-    this.addBox(this.roomGroup, 0.46, 0.66, 0.1, keypadMat, [2.85, 1.48, -D / 2 + 0.08], { targetKey: 'h:panel' });
+    this.addBox(this.roomGroup, 0.52, 0.74, 0.14, keypadMat, [2.45, 1.56, -D / 2 + 0.1], { targetKey: 'h:panel' });
     this.targets.set('h:panel', {
       key: 'h:panel',
-      stand: [2.85, -D / 2 + 1.2],
-      anchor: new THREE.Vector3(2.85, 2.15, -D / 2 + 0.15),
+      stand: [2.45, -D / 2 + 1.15],
+      anchor: new THREE.Vector3(2.45, 2.35, -D / 2 + 0.15),
     });
 
-    // --- Corner Mall Floor Lamp + Visible Stippled Honey-Ochre Crayon Light Cone! ---
-    const lampX = -2.45;
-    const lampZ = -2.35;
-    // Round base & slender ink pole
-    const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.07, 14), this.makeMat({ color: 0xd6b065 }));
-    lampBase.position.set(lampX, 0.04, lampZ);
-    this.roomGroup.add(lampBase);
-    this.addBox(this.roomGroup, 0.08, 2.25, 0.08, this.makeMat({ color: INK_COLOR }), [lampX, 1.15, lampZ]);
+    // --- Tall Corner Mall Floor Lamp + Wide Stippled Golden Crayon Light Cone! ---
+    const lampX = -2.65;
+    const lampZ = -2.45;
+    const lampProp = this.createStandee(this.lampPropTex, null, 3.3, undefined, 0.75);
+    lampProp.group.position.set(lampX, 0, lampZ);
+    this.roomGroup.add(lampProp.group);
 
-    // Tapered honey-ochre lampshade with bold ink rim
-    const shadeGeo = new THREE.CylinderGeometry(0.24, 0.5, 0.56, 12);
-    const shade = new THREE.Mesh(shadeGeo, this.makeMat({ color: 0xf0be54 }));
-    shade.position.set(lampX, 2.38, lampZ);
-    const shadeEdges = new THREE.LineSegments(new THREE.EdgesGeometry(shadeGeo), new THREE.LineBasicMaterial({ color: INK_COLOR }));
-    shade.add(shadeEdges);
-    this.roomGroup.add(shade);
-
-    // Visible translucent crayon-stippled triangular light cone (signature B3 look!)
+    // Wide stippled golden crayon cone pouring down from the shade!
     const coneMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.6, 2.4),
-      new THREE.MeshBasicMaterial({ map: makeLightConeTexture('#eab445'), transparent: true, opacity: 0.72, depthWrite: false }),
+      new THREE.PlaneGeometry(3.05, 2.65),
+      new THREE.MeshBasicMaterial({ map: makeLightConeTexture('#eab54a'), transparent: true, opacity: 0.78, depthWrite: false }),
     );
-    coneMesh.position.set(lampX, 1.15, lampZ);
+    coneMesh.position.set(lampX + 0.04, 1.28, lampZ + 0.04);
     coneMesh.rotation.y = Math.PI / 4;
     this.roomGroup.add(coneMesh);
-    this.lampOverlays.push({ mesh: coneMesh, baseOpacity: 0.72 });
+    this.lampOverlays.push({ mesh: coneMesh, baseOpacity: 0.78 });
 
-    // Glowing stippled golden pool on the floor underneath the lamp
+    // Glowing stippled golden pool spreading out across the terrazzo floor!
     const lampPool = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.4, 3.4),
-      new THREE.MeshBasicMaterial({ map: makeLightPoolTexture('#eab445'), transparent: true, opacity: 0.62, depthWrite: false }),
+      new THREE.PlaneGeometry(3.8, 3.8),
+      new THREE.MeshBasicMaterial({ map: makeLightPoolTexture('#eab54a'), transparent: true, opacity: 0.7, depthWrite: false }),
     );
     lampPool.rotation.x = -Math.PI / 2;
-    lampPool.position.set(lampX + 0.1, 0.018, lampZ + 0.1);
+    lampPool.position.set(lampX + 0.2, 0.019, lampZ + 0.25);
     this.roomGroup.add(lampPool);
-    this.lampOverlays.push({ mesh: lampPool, baseOpacity: 0.62 });
+    this.lampOverlays.push({ mesh: lampPool, baseOpacity: 0.7 });
     this.obstacles.push({ x: lampX, z: lampZ, rx: 0.35, rz: 0.35 });
 
-    // --- Honey-ochre slatted wooden mall bench ---
-    const benchX = 2.15;
-    const benchZ = 2.05;
-    this.addBox(this.roomGroup, 2.2, 0.14, 0.72, woodMat, [benchX, 0.54, benchZ]);
-    this.addBox(this.roomGroup, 2.2, 0.48, 0.12, woodMat, [benchX, 0.88, benchZ + 0.3]);
-    this.addBox(this.roomGroup, 0.14, 0.52, 0.58, woodMat, [benchX - 0.9, 0.26, benchZ]);
-    this.addBox(this.roomGroup, 0.14, 0.52, 0.58, woodMat, [benchX + 0.9, 0.26, benchZ]);
-    this.obstacles.push({ x: benchX, z: benchZ, rx: 1.2, rz: 0.48 });
+    // --- Chunky Honey-Ochre Wooden Bench aligned parallel to the bottom-right floor edge (exact B3 angle!) ---
+    const benchX = 1.95;
+    const benchZ = 1.75;
+    const benchGroup = new THREE.Group();
+    benchGroup.position.set(benchX, 0, benchZ);
+    benchGroup.rotation.y = Math.PI / 2;
 
-    // --- Hand-drawn botanical paper-cutout potted palms (matching B3!) ---
-    const addPalmCutout = (px: number, pz: number, tex: THREE.CanvasTexture, interactive: boolean) => {
-      const p = this.createStandee(tex, null, 1.75, interactive ? 'h:palm' : undefined);
+    const benchShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.6, 1.4),
+      new THREE.MeshBasicMaterial({ map: this.shadowTex, transparent: true, opacity: 0.36, depthWrite: false }),
+    );
+    benchShadow.rotation.x = -Math.PI / 2;
+    benchShadow.position.set(0, 0.016, 0.1);
+    benchGroup.add(benchShadow);
+
+    this.addBox(benchGroup, 2.35, 0.16, 0.78, woodMat, [0, 0.62, 0]);
+    this.addBox(benchGroup, 2.35, 0.56, 0.14, woodMat, [0, 1.0, 0.32]);
+    this.addBox(benchGroup, 0.16, 0.62, 0.62, woodMat, [-0.96, 0.31, 0]);
+    this.addBox(benchGroup, 0.16, 0.62, 0.62, woodMat, [0.96, 0.31, 0]);
+    this.roomGroup.add(benchGroup);
+    this.obstacles.push({ x: benchX, z: benchZ, rx: 0.55, rz: 1.25 });
+
+    // --- Lush Botanical Potted Palms (NO white sticker borders — drawn directly into room!) ---
+    const addPalmProp = (px: number, pz: number, tex: THREE.CanvasTexture, interactive: boolean) => {
+      const p = this.createStandee(tex, null, 2.05, interactive ? 'h:palm' : undefined, 0.85);
       p.group.position.set(px, 0, pz);
       this.roomGroup.add(p.group);
-      this.obstacles.push({ x: px, z: pz, rx: 0.48, rz: 0.48 });
+      this.obstacles.push({ x: px, z: pz, rx: 0.45, rz: 0.45 });
       if (interactive) {
         this.targets.set('h:palm', {
           key: 'h:palm',
-          stand: [px + 1.05, pz - 0.15],
-          anchor: new THREE.Vector3(px, 1.95, pz),
+          stand: [px + 1.05, pz - 0.25],
+          anchor: new THREE.Vector3(px, 2.25, pz),
         });
       }
     };
-    addPalmCutout(-3.85, 2.25, this.palmTexA, true);
-    addPalmCutout(0.2, 2.95, this.palmTexB, false);
+    addPalmProp(-3.15, 2.5, this.palmTexA, true);
+    addPalmProp(0.25, 3.05, this.palmTexB, false);
 
-    // --- Gerald (B3 sleepy basset hound standee + glowing torch beam on floor!) ---
-    const geraldX = 0.65;
-    const geraldZ = 0.05;
-    const gerald = this.createStandee(this.geraldTex, null, 2.25, 'c:gerald');
+    // --- Gerald (chunky B3 sleepy basset hound standee + crisp golden flashlight beam toward bench!) ---
+    const geraldX = 0.25;
+    const geraldZ = -0.35;
+    const gerald = this.createStandee(this.geraldTex, null, 2.65, 'c:gerald');
     gerald.group.position.set(geraldX, 0, geraldZ);
     gerald.group.visible = showGerald;
     this.roomGroup.add(gerald.group);
     this.actors.set('gerald', gerald);
 
-    // Gerald's warm crayon flashlight beam on the terrazzo tiles
+    // Gerald's flashlight beam pointing down-right from his torch straight toward the bench!
     const torchBeam = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.1, 1.3),
-      new THREE.MeshBasicMaterial({ map: makeTorchBeamTexture(), transparent: true, opacity: 0.7, depthWrite: false }),
+      new THREE.PlaneGeometry(2.4, 1.35),
+      new THREE.MeshBasicMaterial({ map: makeTorchBeamTexture(), transparent: true, opacity: 0.8, depthWrite: false }),
     );
     torchBeam.rotation.x = -Math.PI / 2;
-    torchBeam.rotation.z = -Math.PI / 4;
-    torchBeam.position.set(geraldX + 0.75, 0.022, geraldZ + 0.85);
+    torchBeam.rotation.z = -Math.PI / 4 + 0.35;
+    torchBeam.position.set(geraldX + 1.35, 0.024, geraldZ + 0.35);
     torchBeam.visible = showGerald;
     this.roomGroup.add(torchBeam);
-    this.lampOverlays.push({ mesh: torchBeam, baseOpacity: 0.7 });
+    this.lampOverlays.push({ mesh: torchBeam, baseOpacity: 0.8 });
 
-    this.obstacles.push({ x: geraldX, z: geraldZ, rx: 0.55, rz: 0.55 });
+    this.obstacles.push({ x: geraldX, z: geraldZ, rx: 0.52, rz: 0.52 });
     this.targets.set('c:gerald', {
       key: 'c:gerald',
-      stand: [geraldX - 1.35, geraldZ + 0.5],
-      anchor: new THREE.Vector3(geraldX, 2.55, geraldZ),
+      stand: [geraldX - 1.25, geraldZ + 0.75],
+      anchor: new THREE.Vector3(geraldX, 2.95, geraldZ),
     });
   }
 }

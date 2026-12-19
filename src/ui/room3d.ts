@@ -121,6 +121,8 @@ export class Room3D {
   private tabby!: SpriteEntity;
   private actors = new Map<string, SpriteEntity>();
   private dinnerActors: SpriteEntity[] = [];
+  private dinnerOnlyObjs: THREE.Object3D[] = [];
+  private emptyTableObj: THREE.Object3D | null = null;
   private warmGlows: { mesh: THREE.Mesh; baseOpacity: number }[] = [];
   private dinnerGlows: { mesh: THREE.Mesh; baseOpacity: number }[] = [];
   private neonGlowMesh: THREE.Mesh | null = null;
@@ -201,9 +203,7 @@ export class Room3D {
     const walkTex = characters.tabby.spriteWalk ? this.getArtTexture(characters.tabby.spriteWalk) : null;
     this.tabby = this.createSpriteEntity(idleTex, walkTex, 166, true);
     if (this.mood === 'dinner' && sc.id === 'trattoria') {
-      this.pos.set(0.47, 0.72);
-      this.tabby.facing = 1;
-      this.tabby.flipScale = 1;
+      this.tabby.group.visible = false;
     }
     this.syncEntityTransform(this.tabby, this.pos.x, this.pos.y);
     this.roomGroup.add(this.tabby.group);
@@ -214,13 +214,11 @@ export class Room3D {
   setRoomMood(mood: RoomMood): void {
     this.mood = mood;
     const isDinner = mood === 'dinner';
-    for (const a of this.dinnerActors) a.group.visible = isDinner;
+    for (const obj of this.dinnerOnlyObjs) obj.visible = isDinner;
+    if (this.emptyTableObj) this.emptyTableObj.visible = !isDinner;
     if (this.tabby) {
-      if (isDinner) {
-        this.pos.set(0.47, 0.72);
-        this.tabby.facing = 1;
-        this.tabby.flipScale = 1;
-      } else if (mood === 'dark') {
+      this.tabby.group.visible = !isDinner;
+      if (mood === 'dark') {
         this.pos.set(0.72, 0.8);
         this.tabby.facing = -1;
         this.tabby.flipScale = -1;
@@ -598,6 +596,8 @@ export class Room3D {
     this.exits = [];
     this.actors.clear();
     this.dinnerActors = [];
+    this.dinnerOnlyObjs = [];
+    this.emptyTableObj = null;
     this.warmGlows = [];
     this.dinnerGlows = [];
     this.neonGlowMesh = null;
@@ -722,6 +722,7 @@ export class Room3D {
 
     // --- Three real B3 depth-sorted dining tables (Tabby walks behind AND in front of all 3!) ---
     // Center table (with candle, receipt & phone — Tabby woke up under this one!)
+    const isDinner = this.mood === 'dinner';
     const [cTx, cTy] = this.addForegroundProp({
       artKey: 'prop.table-clues',
       u: 0.64,
@@ -730,44 +731,57 @@ export class Room3D {
       obstacle: [0.11, 0.11],
       targetKey: 'h:tablecloth',
     });
+    // Grab the empty table group we just added so we can swap it cleanly for the 4-seat dinner table during cold open
+    this.emptyTableObj = this.roomGroup.children[this.roomGroup.children.length - 1];
+    this.emptyTableObj.visible = !isDinner;
+
     this.targets.set('h:tablecloth', {
       key: 'h:tablecloth',
       stand: [0.66, 0.8],
       anchor: new THREE.Vector3(cTx, cTy - 178, 0),
     });
 
+    // --- Layered 4-seat Dinner Club table (visible ONLY during the warm 'dinner' cold open!) ---
+    const tableZ = cTy * 0.05;
+    const addDinnerLayer = (artKey: string, sx: number, sy: number, height: number, z: number, animate = false): SpriteEntity => {
+      const tex = this.getArtTexture(artKey);
+      const ent = this.createSpriteEntity(tex, null, height, false);
+      ent.group.position.set(sx, STAGE_H - sy, z);
+      ent.group.visible = isDinner;
+      this.roomGroup.add(ent.group);
+      this.dinnerOnlyObjs.push(ent.group);
+      if (animate) this.dinnerActors.push(ent);
+      return ent;
+    };
+
+    // 1. Back-left & back-right wooden chair backrests (behind Roz & Bea)
+    addDinnerLayer('prop.table-dinner-back', cTx, cTy, 175, tableZ - 0.8);
+    // 2. Roz (sitting in back-left chair) & Bea (sitting in back-right chair), tucked cleanly behind the tabletop!
+    addDinnerLayer('sprite.roz', cTx - 48, cTy - 104, 114, tableZ - 0.4, true);
+    addDinnerLayer('sprite.bea', cTx + 38, cTy - 100, 98, tableZ - 0.4, true);
+    // 3. Checkered tabletop + lit candle + front-right chair (in front of Roz & Bea!)
+    addDinnerLayer('prop.table-dinner-top', cTx, cTy, 175, tableZ);
+    // 4. Front-left wooden chair + seated Tabby (left) & seated Dot (right) facing across the table!
+    addDinnerLayer('prop.chair-front-left', cTx - 82, cTy + 4, 114, tableZ + 0.2);
+    addDinnerLayer('sprite.tabby.seated', cTx - 64, cTy - 24, 108, tableZ + 0.5, true);
+    addDinnerLayer('sprite.dot', cTx + 64, cTy - 24, 96, tableZ + 0.5, true);
+
     // Extra warm golden candlelight pools around the dining tables during the warm dinner cold open!
     const tableGlow = new THREE.Mesh(
       new THREE.PlaneGeometry(540, 340),
-      new THREE.MeshBasicMaterial({ map: this.amberGlowTex, transparent: true, opacity: 0.56, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ map: this.amberGlowTex, transparent: true, opacity: 0.46, depthWrite: false }),
     );
-    tableGlow.position.set(cTx, STAGE_H - (cTy - 92), 45);
+    tableGlow.position.set(cTx, STAGE_H - (cTy - 92), tableZ + 0.1);
     this.roomGroup.add(tableGlow);
-    this.dinnerGlows.push({ mesh: tableGlow, baseOpacity: 0.56 });
+    this.dinnerGlows.push({ mesh: tableGlow, baseOpacity: 0.46 });
 
     const roomWarmth = new THREE.Mesh(
       new THREE.PlaneGeometry(1080, 600),
-      new THREE.MeshBasicMaterial({ map: this.amberGlowTex, transparent: true, opacity: 0.24, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ map: this.amberGlowTex, transparent: true, opacity: 0.22, depthWrite: false }),
     );
-    roomWarmth.position.set(STAGE_W / 2, STAGE_H / 2 + 20, 44);
+    roomWarmth.position.set(STAGE_W / 2, STAGE_H / 2 + 20, -1.5);
     this.roomGroup.add(roomWarmth);
-    this.dinnerGlows.push({ mesh: roomWarmth, baseOpacity: 0.24 });
-
-    // Dinner Club friends gathered around the center table (visible ONLY during the 'dinner' cold open!)
-    const isDinner = this.mood === 'dinner';
-    const friends: { key: 'bea' | 'roz' | 'dot'; u: number; v: number; height: number }[] = [
-      { key: 'bea', u: 0.48, v: 0.56, height: 150 },
-      { key: 'roz', u: 0.61, v: 0.47, height: 164 },
-      { key: 'dot', u: 0.75, v: 0.57, height: 134 },
-    ];
-    for (const f of friends) {
-      const tex = this.getArtTexture(characters[f.key].sprite);
-      const ent = this.createSpriteEntity(tex, null, f.height, true);
-      this.syncEntityTransform(ent, f.u, f.v);
-      ent.group.visible = isDinner;
-      this.roomGroup.add(ent.group);
-      this.dinnerActors.push(ent);
-    }
+    this.dinnerGlows.push({ mesh: roomWarmth, baseOpacity: 0.22 });
 
     // Specific click regions for The Bill (center-left of table top) & My Phone (upper-right of table top)
     this.clickRects.push({ x0: cTx - 22, y0: cTy - 135, x1: cTx + 28, y1: cTy - 88, targetKey: 'h:bill' });

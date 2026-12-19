@@ -13,8 +13,20 @@ import type { Action, Scene } from '../engine/types';
 export const START_SCENE = 'trattoria';
 
 export const coldOpen: Action[] = [
-  { photoReel: ['photo.dinner-1', 'photo.dinner-2', 'photo.dinner-3'] },
+  { roomMood: 'dinner' },
+  { wait: 650 },
+  {
+    say: [
+      { who: 'bea', text: 'To Dinner Club! Same table, same questionable house red, same four—' },
+      { who: 'roz', text: "Wait, don't let Tabby top up again. She's already blinking in slow motion." },
+      { who: 'dot', text: "I'll call us a cab when we're done, Tabby—just don't wander off before the bill!" },
+      { who: 'tabby', text: "I'm wide awake. Totally fine. Just gonna rest my eyes for... one... second..." },
+    ],
+  },
+  { effect: 'fade-to-black' },
+  { roomMood: 'dark' },
   { title: '2:41 am', sub: 'La Dolce Notte, Starlight Mall' },
+  { effect: 'fade-from-black' },
   {
     say: [
       { who: 'tabby', mood: 'worried', text: "Mmf. Why is the ceiling... checked? Oh. That's a tablecloth." },

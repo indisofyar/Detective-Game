@@ -24,6 +24,9 @@ export const art = {
   'sprite.tabby': 'art/characters/tabby-front.png',
   'sprite.tabby.walk': 'art/characters/tabby-side.png',
   'sprite.gerald': 'art/characters/gerald.png',
+  'sprite.bea': 'art/characters/bea.png',
+  'sprite.roz': 'art/characters/roz.png',
+  'sprite.dot': 'art/characters/dot.png',
 
   // B3 dialogue portraits (transparent PNG, head and shoulders, one per mood)
   'portrait.tabby.neutral': 'art/characters/tabby-neutral.png',
@@ -32,6 +35,9 @@ export const art = {
   'portrait.gerald.neutral': 'art/characters/gerald-neutral.png',
   'portrait.gerald.sleepy': 'art/characters/gerald-sleepy.png',
   'portrait.gerald.nervous': 'art/characters/gerald-nervous.png',
+  'portrait.bea.neutral': 'art/characters/bea-neutral.png',
+  'portrait.roz.neutral': 'art/characters/roz-neutral.png',
+  'portrait.dot.neutral': 'art/characters/dot-neutral.png',
 
   // B3 crayon & coloured-pencil Polaroid flash photos
   'photo.bill': 'art/photos/bill.jpg',

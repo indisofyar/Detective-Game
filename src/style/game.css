@@ -138,7 +138,7 @@ button:disabled { cursor: default; }
   cursor: pointer; z-index: 30;
 }
 .say-portrait {
-  width: 116px; height: 116px; border-radius: 50%; object-fit: cover; object-position: 50% 8%;
+  width: 116px; height: 116px; border-radius: 50%; object-fit: contain; padding: 6px;
   flex: none; align-self: center;
   border: 3px solid var(--paper-bright); background: var(--paper);
 }

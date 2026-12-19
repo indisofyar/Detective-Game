@@ -13,8 +13,8 @@ import { sound } from './sound';
 import { Talk } from './talk';
 
 const STAGE_W = 1280;
-const SPEED_3D = 3.2; // 3D world units per second
-const REACH_3D = 1.95; // interaction reach in 3D world units
+const SPEED_UV = 0.44; // normalized room (u, v) units per second
+const REACH_UV = 0.24; // interaction reach in room (u, v) units
 
 /** Something in the 3D room Tabby can walk up to and use. */
 interface Target {
@@ -88,8 +88,8 @@ export class Game {
 
   async start(isNewGame: boolean): Promise<void> {
     const savedPos = this.state.pos;
-    // Guard against legacy 2D pixel coordinates in older localStorage saves
-    const valid3D = savedPos && Math.abs(savedPos[0]) <= 6 && Math.abs(savedPos[1]) <= 6 ? savedPos : undefined;
+    // Guard against legacy pixel / old 3D coordinates in older localStorage saves
+    const valid3D = savedPos && savedPos[0] >= 0.06 && savedPos[0] <= 0.94 && savedPos[1] >= 0.06 && savedPos[1] <= 0.94 ? savedPos : undefined;
     this.loadCurrentScene(valid3D);
     requestAnimationFrame((t) => this.frame(t));
     if (isNewGame) {
@@ -424,18 +424,18 @@ export class Game {
 
       if (sdx || sdy) {
         this.goal = null;
-        this.room.moveByScreenDir(sdx, sdy, SPEED_3D, dt);
+        this.room.moveByScreenDir(sdx, sdy, SPEED_UV, dt);
         moving = true;
       } else if (this.goal) {
         const gx = this.goal.to[0] - this.room.pos.x;
         const gz = this.goal.to[1] - this.room.pos.y;
         const dist = Math.hypot(gx, gz);
-        if (dist < 0.22) {
+        if (dist < 0.035) {
           const then = this.goal.then;
           this.goal = null;
           if (then) void then();
         } else {
-          const step = Math.min(dist, SPEED_3D * dt);
+          const step = Math.min(dist, SPEED_UV * dt);
           this.room.moveByWorldDelta((gx / dist) * step, (gz / dist) * step);
           this.room.faceToward(this.goal.to[0], this.goal.to[1]);
           moving = true;
@@ -459,7 +459,7 @@ export class Game {
 
     // Nearest 3D target in reach gets the floating prompt bubble.
     let best: Target | null = null;
-    let bestD = REACH_3D;
+    let bestD = REACH_UV;
     for (const t of this.targets) {
       const t3d = this.room.getTarget(t.key);
       if (!t3d) continue;
@@ -558,7 +558,7 @@ export class Game {
       const t3d = this.room.getTarget(pick.targetKey);
       if (!t || !t3d) return;
       const dist = Math.hypot(t3d.stand[0] - this.room.pos.x, t3d.stand[1] - this.room.pos.y);
-      if (dist < REACH_3D) void this.interact(t);
+      if (dist < REACH_UV) void this.interact(t);
       else this.goal = { to: [...t3d.stand], then: () => this.interact(t) };
       return;
     }
@@ -572,7 +572,7 @@ export class Game {
     const ex3d = this.room.allExits().find((x) => x.to === exitTo);
     if (!exit || !ex3d) return;
     const dist = Math.hypot(ex3d.pos[0] - this.room.pos.x, ex3d.pos[1] - this.room.pos.y);
-    if (dist <= ex3d.radius + 0.35) void this.useExit(exit);
+    if (dist <= ex3d.radius + 0.05) void this.useExit(exit);
     else this.goal = { to: [...ex3d.pos], then: () => this.useExit(exit) };
   }
 
@@ -582,7 +582,7 @@ export class Game {
     this.goal = null;
     this.keys.clear();
     const t3d = this.room.getTarget(t.key);
-    if (t3d) this.room.faceToward(t3d.anchor.x, t3d.anchor.z);
+    if (t3d) this.room.faceStageX(t3d.anchor.x);
 
     if (!this.cameraMode) sound.play('ui.use');
     if (this.cameraMode) {
@@ -607,7 +607,7 @@ export class Game {
     if (exit.locked && !check(this.state, exit.locked.when)) {
       this.busy = true;
       // Nudge Tabby slightly away from the doorway so she doesn't re-trigger immediately
-      this.room.moveByWorldDelta(exit.side === 'right' ? -0.7 : 0.7, 0.7);
+      this.room.moveByWorldDelta(exit.side === 'right' ? -0.14 : 0.14, 0.12);
       await this.say(exit.locked.say);
       this.busy = false;
     } else {

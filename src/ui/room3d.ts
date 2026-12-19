@@ -5,10 +5,19 @@ import type { RoomMood, Scene } from '../engine/types';
 import {
   makeLightPoolTexture,
   makeShadowBlobTexture,
-  makeTorchBeamTexture,
   makeWindowLightTexture,
   makeWindowShaftTexture,
 } from './textures';
+import {
+  DESK,
+  makeDoodleNapkinTexture,
+  makeFoldedNapkinTexture,
+  makeKitchenDoorTexture,
+  makeSecurityDeskTexture,
+  makeStaffPhotoTexture,
+  makeTiramisuTexture,
+  makeWaterGlassTexture,
+} from './placeholders';
 
 export interface RoomTarget3D {
   key: string;
@@ -144,7 +153,6 @@ export class Room3D {
 
   private textures = new Map<string, THREE.Texture>();
   private shadowTex = makeShadowBlobTexture();
-  private torchTex = makeTorchBeamTexture();
   private pinkGlowTex = makeLightPoolTexture('#eb8aa8');
   private amberGlowTex = makeLightPoolTexture('#eab54a');
 
@@ -173,6 +181,14 @@ export class Room3D {
   private windowShaftTex = makeWindowShaftTexture(WINDOW_LIGHT);
   private tabbyLit = 0;
   private neonGlowMesh: THREE.Mesh | null = null;
+  /** Gerald's computer screen: stays lit when the mall goes dark. */
+  private screenGlow: THREE.Mesh | null = null;
+  private blueGlowTex = makeLightPoolTexture('#7fc8ff');
+  /** Drawings that belong to a hotspot and hide with it (the water glass once it's pushed). */
+  private targetObjs = new Map<string, THREE.Object3D[]>();
+  private hiddenTargets = new Set<string>();
+  /** Things on the empty table that aren't there during the dinner cold open. */
+  private tableDressing: THREE.Object3D[] = [];
   private backdropMat: THREE.MeshBasicMaterial | null = null;
   private backdropTexA: THREE.Texture | null = null;
   private backdropTexB: THREE.Texture | null = null;
@@ -209,6 +225,11 @@ export class Room3D {
     this.camera = new THREE.OrthographicCamera(0, STAGE_W, STAGE_H, 0, -200, 200);
     this.camera.position.set(0, 0, 100);
     this.scene.add(this.roomGroup);
+  }
+
+  /** The painted art for a key once it's in the art manifest, else a drawn placeholder. */
+  private artOr(artKey: string, placeholder: () => THREE.Texture): THREE.Texture {
+    return getCachedImage(artKey) ? this.getArtTexture(artKey) : placeholder();
   }
 
   private getArtTexture(artKey: string): THREE.Texture {
@@ -263,6 +284,7 @@ export class Room3D {
     const isDinner = mood === 'dinner';
     for (const obj of this.dinnerOnlyObjs) obj.visible = isDinner;
     if (this.emptyTableObj) this.emptyTableObj.visible = !isDinner;
+    this.refreshPropVisibility();
     if (this.tabby) {
       this.tabby.group.visible = !isDinner;
       if (mood === 'dark') {
@@ -280,6 +302,21 @@ export class Room3D {
       return fromSide === 'right' ? [0.72, 0.12] : [0.72, 0.8];
     }
     return [0.36, 0.60];
+  }
+
+  /** Shows or hides the drawings that belong to a hotspot. */
+  setTargetVisible(key: string, visible: boolean): void {
+    if (visible) this.hiddenTargets.delete(key);
+    else this.hiddenTargets.add(key);
+    this.refreshPropVisibility();
+  }
+
+  private refreshPropVisibility(): void {
+    const dinner = this.mood === 'dinner';
+    for (const o of this.tableDressing) o.visible = !dinner;
+    for (const [key, objs] of this.targetObjs) {
+      for (const o of objs) o.visible = !this.hiddenTargets.has(key) && !(dinner && this.tableDressing.includes(o));
+    }
   }
 
   getTarget(key: string): RoomTarget3D | undefined {
@@ -348,13 +385,14 @@ export class Room3D {
     const wx = STAGE_W / 2 + (stageX - STAGE_W / 2) / this.camZoom + this.camOffsetX;
     const wy = STAGE_H / 2 + (stageY - STAGE_H / 2) / this.camZoom + this.camOffsetY;
 
-    // Characters stand in front of everything, then foreground-most rects first
-    // (reverse order so foreground props beat background).
-    // When tap areas overlap, a character wins, then the smallest area (the phone
-    // on the table beats the tablecloth and the podium behind it).
+    // When tap areas overlap, the smallest wins (the phone on the table beats the
+    // tablecloth and the podium behind it).
     const area = (r: ClickRect) => (r.x1 - r.x0) * (r.y1 - r.y0);
     const hits = this.clickRects.filter((r) => wx >= r.x0 && wx <= r.x1 && wy >= r.y0 && wy <= r.y1);
-    hits.sort((a, b) => Number(!!b.targetKey?.startsWith('c:')) - Number(!!a.targetKey?.startsWith('c:')) || area(a) - area(b));
+    // A character's box counts as half its size, so they beat big things behind them
+    // but not the small things on a desk in front of them.
+    const weight = (r: ClickRect) => (this.hiddenTargets.has(r.targetKey ?? '') ? Infinity : area(r) * (r.targetKey?.startsWith('c:') ? 0.5 : 1));
+    hits.sort((a, b) => weight(a) - weight(b));
     const hit = hits[0];
     if (hit?.exitTo) return { exitTo: hit.exitTo };
     if (hit?.targetKey) return { targetKey: hit.targetKey };
@@ -512,6 +550,7 @@ export class Room3D {
     for (const m of this.tintableMats) {
       m.color.copy(tint);
     }
+    if (this.screenGlow) (this.screenGlow.material as THREE.MeshBasicMaterial).opacity = this.lightsOut ? 0.9 : 0.3;
     const night = this.mood === 'dark' && !this.lightsOut;
     for (const o of this.nightLight.objs) o.visible = night;
     for (const m of this.nightLight.motes) m.mesh.visible = night;
@@ -783,6 +822,9 @@ export class Room3D {
     this.dinnerGlows = [];
     this.nightLight = { objs: [], pools: [], beams: [], motes: [] };
     this.neonGlowMesh = null;
+    this.screenGlow = null;
+    this.targetObjs.clear();
+    this.tableDressing = [];
     this.backdropMat = null;
     this.backdropTexA = null;
     this.backdropTexB = null;
@@ -812,8 +854,7 @@ export class Room3D {
     withShadow: boolean,
   ): SpriteEntity {
     const group = new THREE.Group();
-    const img = idleTex.image as HTMLImageElement | undefined;
-    const aspect = img && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 0.78;
+    const aspect = aspectOf(idleTex) ?? 0.78;
     const width = height * aspect;
 
     if (withShadow) {
@@ -852,6 +893,8 @@ export class Room3D {
   /** Places a genuine B3 depth-sorted foreground prop cutout on the isometric floor. */
   private addForegroundProp(opts: {
     artKey: string;
+    /** A drawn texture to use instead of the art key's picture. */
+    tex?: THREE.Texture;
     u: number;
     v: number;
     height: number;
@@ -860,7 +903,7 @@ export class Room3D {
     targetKey?: string;
     boil?: boolean;
   }): [number, number] {
-    const tex = this.getArtTexture(opts.artKey);
+    const tex = opts.tex ?? this.getArtTexture(opts.artKey);
     const ent = this.createSpriteEntity(tex, null, opts.height, true);
     const sxScale = opts.scaleX ?? 1;
     if (sxScale !== 1) ent.group.scale.x = sxScale;
@@ -876,8 +919,7 @@ export class Room3D {
       this.obstacles.push({ u: opts.u - ru, v: opts.v - rv, ru, rv });
     }
     if (opts.targetKey) {
-      const img = tex.image as HTMLImageElement | undefined;
-      const w = opts.height * (img && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1.0) * sxScale;
+      const w = opts.height * (aspectOf(tex) ?? 1.0) * sxScale;
       this.clickRects.push({
         x0: sx - w * 0.45,
         y0: sy - opts.height * 0.92,
@@ -887,6 +929,43 @@ export class Room3D {
       });
     }
     return [sx, sy];
+  }
+
+  /** A small upright drawing whose bottom centre sits at stage (x, y). */
+  private addFlatSprite(tex: THREE.Texture, x: number, y: number, w: number, hgt: number, z: number): THREE.Mesh {
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.04, depthWrite: false });
+    this.tintableMats.push(mat);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, hgt), mat);
+    mesh.position.set(x, STAGE_H - y + hgt / 2, z);
+    this.roomGroup.add(mesh);
+    return mesh;
+  }
+
+  /**
+   * A face-on drawing laid flat against the left wall (u = 0): it spans v0..v1
+   * along the wall (v1 is the left edge on screen) and h0..h1 px above the floor.
+   */
+  private addLeftWallDecal(tex: THREE.Texture, v0: number, v1: number, h0: number, h1: number): THREE.Mesh {
+    const at = (v: number, hgt: number): [number, number] => {
+      const [x, y] = uvToStage(0, v);
+      return [x, y - hgt];
+    };
+    const pts = [at(v1, h1), at(v0, h1), at(v0, h0), at(v1, h0)];
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flatMap(([x, y]) => [x, STAGE_H - y, -40]), 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2));
+    g.setIndex([0, 3, 1, 1, 3, 2]);
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide });
+    this.tintableMats.push(mat);
+    const mesh = new THREE.Mesh(g, mat);
+    this.roomGroup.add(mesh);
+    return mesh;
+  }
+
+  private ownedBy(key: string, ...objs: THREE.Object3D[]): void {
+    const list = this.targetObjs.get(key) ?? [];
+    list.push(...objs);
+    this.targetObjs.set(key, list);
   }
 
   // =========================================================================
@@ -962,12 +1041,30 @@ export class Room3D {
     this.roomGroup.add(roomWarmth);
     this.dinnerGlows.push({ mesh: roomWarmth, baseOpacity: 0.20 });
 
-    // Specific click regions for The Bill (center-left of table top) & My Phone (upper-right of table top)
-    this.clickRects.push({ x0: cTx - 28, y0: cTy - 132, x1: cTx + 34, y1: cTy - 86, targetKey: 'h:bill' });
-    this.targets.set('h:bill', {
-      key: 'h:bill',
-      stand: [0.48, 0.74],
-      anchor: new THREE.Vector3(cTx - 12, cTy - 152, 0),
+    // On the table where the friends sat: Bea's folded napkin, Roz's doodled one,
+    // Dot's untouched tiramisu, and a full glass of water right on the edge.
+    const topZ = cTy * 0.05 + 0.02;
+    const dressing = [
+      this.addFlatSprite(this.artOr('prop.napkin-folded', makeFoldedNapkinTexture), cTx - 64, cTy - 104, 26, 13, topZ),
+      this.addFlatSprite(this.artOr('prop.napkin-doodle', makeDoodleNapkinTexture), cTx - 40, cTy - 126, 30, 14, topZ),
+      this.addFlatSprite(this.artOr('prop.tiramisu', makeTiramisuTexture), cTx + 28, cTy - 84, 28, 18, topZ + 0.01),
+    ];
+    const glass = this.addFlatSprite(this.artOr('prop.water-glass', makeWaterGlassTexture), cTx - 66, cTy - 80, 18, 28, topZ + 0.02);
+    this.tableDressing.push(...dressing, glass);
+    this.ownedBy('h:glass', glass);
+    for (const o of [...dressing, glass]) o.visible = !isDinner;
+
+    this.clickRects.push({ x0: cTx - 84, y0: cTy - 146, x1: cTx + 46, y1: cTy - 88, targetKey: 'h:seats' });
+    this.targets.set('h:seats', {
+      key: 'h:seats',
+      stand: [0.46, 0.76],
+      anchor: new THREE.Vector3(cTx - 20, cTy - 156, 0),
+    });
+    this.clickRects.push({ x0: cTx - 80, y0: cTy - 112, x1: cTx - 52, y1: cTy - 76, targetKey: 'h:glass' });
+    this.targets.set('h:glass', {
+      key: 'h:glass',
+      stand: [0.46, 0.8],
+      anchor: new THREE.Vector3(cTx - 66, cTy - 116, 0),
     });
 
     this.clickRects.push({ x0: cTx + 34, y0: cTy - 148, x1: cTx + 96, y1: cTy - 100, targetKey: 'h:phone' });
@@ -1035,6 +1132,28 @@ export class Room3D {
       anchor: new THREE.Vector3(tx(460), ty(210), 0),
     });
 
+    // Staff photo of Ottavio, on the left wall by the podium
+    this.addLeftWallDecal(this.artOr('prop.staff-photo', makeStaffPhotoTexture), 0.035, 0.135, 138, 214);
+    const [sp0x, sp0y] = uvToStage(0, 0.135);
+    const [sp1x, sp1y] = uvToStage(0, 0.035);
+    this.clickRects.push({ x0: sp0x - 2, y0: sp1y - 218, x1: sp1x + 2, y1: sp0y - 134, targetKey: 'h:staff-photo' });
+    this.targets.set('h:staff-photo', {
+      key: 'h:staff-photo',
+      stand: [0.14, 0.3],
+      anchor: new THREE.Vector3((sp0x + sp1x) / 2, sp1y - 222, 0),
+    });
+
+    // Kitchen swing door, at the front end of the left wall
+    this.addLeftWallDecal(this.artOr('prop.kitchen-door', makeKitchenDoorTexture), 0.855, 0.975, 0, 178);
+    const [kd0x, kd0y] = uvToStage(0, 0.975);
+    const [kd1x, kd1y] = uvToStage(0, 0.855);
+    this.clickRects.push({ x0: kd0x, y0: kd1y - 180, x1: kd1x, y1: kd0y, targetKey: 'h:kitchen-door' });
+    this.targets.set('h:kitchen-door', {
+      key: 'h:kitchen-door',
+      stand: [0.13, 0.88],
+      anchor: new THREE.Vector3((kd0x + kd1x) / 2, kd1y - 186, 0),
+    });
+
     // Exit doorway into Starlight Mall (far-right of back-right wall)
     this.clickRects.push({ x0: tx(882), y0: ty(260), x1: tx(985), y1: ty(470), exitTo: 'mall-entrance' });
     this.exits.push({
@@ -1099,8 +1218,9 @@ export class Room3D {
     });
 
     // --- Gerald (full-body B3 sleepy basset hound paper standee with boots + flashlight beam!) ---
-    const geraldU = 0.50;
-    const geraldV = 0.36;
+    // Behind his desk, by the shutters
+    const geraldU = 0.43;
+    const geraldV = 0.2;
     const geraldTex = this.getArtTexture(characters.gerald.sprite);
     const gerald = this.createSpriteEntity(geraldTex, null, 198, true);
     const [gX, gY] = this.syncEntityTransform(gerald, geraldU, geraldV);
@@ -1108,22 +1228,46 @@ export class Room3D {
     this.roomGroup.add(gerald.group);
     this.actors.set('gerald', gerald);
 
-    // Gerald's warm golden stippled crayon flashlight beam shining down-right toward the bench!
-    const torchBeam = new THREE.Mesh(
-      new THREE.PlaneGeometry(185, 95),
-      new THREE.MeshBasicMaterial({ map: this.torchTex, transparent: true, opacity: 0.72, depthWrite: false }),
+    // The security desk, in front of Gerald: computer, sign-out sheet, a mug.
+    const deskU = 0.5;
+    const deskV = 0.34;
+    const [dX, dY] = this.addForegroundProp({
+      artKey: 'prop.security-desk',
+      tex: this.artOr('prop.security-desk', makeSecurityDeskTexture),
+      u: deskU,
+      v: deskV,
+      height: DESK.h * DESK.scale,
+      obstacle: [0.11, 0.075],
+    });
+    const scrX = dX + DESK.screen[0] * DESK.scale;
+    const scrY = dY + DESK.screen[1] * DESK.scale;
+    this.screenGlow = new THREE.Mesh(
+      new THREE.PlaneGeometry(190, 150),
+      new THREE.MeshBasicMaterial({ map: this.blueGlowTex, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }),
     );
-    torchBeam.position.set(gX + 112, STAGE_H - (gY - 22), -0.5);
-    torchBeam.rotation.z = -0.35;
-    torchBeam.visible = showGerald;
-    this.roomGroup.add(torchBeam);
-    this.warmGlows.push({ mesh: torchBeam, baseOpacity: 0.72 });
+    this.screenGlow.position.set(scrX, STAGE_H - scrY, dY * 0.05 + 0.5);
+    this.roomGroup.add(this.screenGlow);
+
+    this.clickRects.push({ x0: scrX - 32, y0: scrY - 30, x1: scrX + 32, y1: scrY + 26, targetKey: 'h:computer' });
+    this.targets.set('h:computer', {
+      key: 'h:computer',
+      stand: [deskU - 0.14, deskV + 0.16],
+      anchor: new THREE.Vector3(scrX, scrY - 28, 0),
+    });
+    const shX = dX + DESK.sheet[0] * DESK.scale;
+    const shY = dY + DESK.sheet[1] * DESK.scale;
+    this.clickRects.push({ x0: shX - 30, y0: shY - 18, x1: shX + 32, y1: shY + 18, targetKey: 'h:sign-out' });
+    this.targets.set('h:sign-out', {
+      key: 'h:sign-out',
+      stand: [deskU + 0.06, deskV + 0.15],
+      anchor: new THREE.Vector3(shX, shY - 22, 0),
+    });
 
     this.obstacles.push({ u: geraldU - 0.03, v: geraldV - 0.03, ru: 0.05, rv: 0.05 });
     this.clickRects.push({ x0: gX - 58, y0: gY - 196, x1: gX + 64, y1: gY, targetKey: 'c:gerald' });
     this.targets.set('c:gerald', {
       key: 'c:gerald',
-      stand: [geraldU - 0.14, geraldV + 0.16],
+      stand: [deskU - 0.02, deskV + 0.19],
       anchor: new THREE.Vector3(gX, gY - 204, 0),
     });
 
@@ -1132,7 +1276,7 @@ export class Room3D {
     this.clickRects.push({ x0: tx(694), y0: ty(210), x1: tx(936), y1: ty(452), targetKey: 'h:shutters' });
     this.targets.set('h:shutters', {
       key: 'h:shutters',
-      stand: [0.54, 0.14],
+      stand: [0.64, 0.13],
       anchor: new THREE.Vector3(tx(815), ty(250), 0),
     });
 
@@ -1172,6 +1316,14 @@ function pointInQuad(u: number, v: number, q: [number, number][]): boolean {
     }
   }
   return true;
+}
+
+/** Width over height of a texture's picture (an image or a canvas). */
+function aspectOf(tex: THREE.Texture): number | undefined {
+  const img = tex.image as { naturalWidth?: number; naturalHeight?: number; width?: number; height?: number } | undefined;
+  const w = img?.naturalWidth || img?.width;
+  const h = img?.naturalHeight || img?.height;
+  return w && h ? w / h : undefined;
 }
 
 function clamp(v: number, lo: number, hi: number): number {

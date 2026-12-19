@@ -399,3 +399,61 @@ body.trattoria-dark, #stage.trattoria-dark { background: #4f5572; }
   .card, .viewport, .exit, .hud-btn, .fade-black, .hud { transition: none; }
   .prompt { animation: none; }
 }
+
+/* ---- script rewrite: text cards, the clock, choices, the case spine ---- */
+.hud-btn[hidden] { display: none; }
+.text-card { display: grid; place-items: center; background: var(--ink-deep); z-index: 26; transition: opacity .4s; animation: fade-in .5s ease-out; }
+.text-card.out, .clock-card.out { opacity: 0; transition: opacity .4s; }
+.text-card-body { max-width: 860px; padding: 0 40px; text-align: center; }
+.text-card-text { margin: 0; font-family: var(--font-body); font-size: 38px; line-height: 1.45; color: var(--paper-bright); }
+.text-card-sub { margin: 14px 0 0; font-family: var(--font-body); font-style: italic; font-size: 22px; color: #cfc6df; }
+.text-card.sound { background: #0d0b14; }
+.text-card.sound .text-card-text {
+  font-family: var(--font-display); font-weight: 700; font-size: 132px; letter-spacing: 0.06em; color: #f6efc8;
+  transform: rotate(-4deg); text-shadow: 0 0 28px rgba(246, 226, 122, 0.45);
+  animation: clink .35s cubic-bezier(.2, 1.7, .5, 1) both;
+}
+@keyframes clink { from { transform: rotate(-4deg) scale(.4); opacity: 0; } to { transform: rotate(-4deg) scale(1); opacity: 1; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.text-card.kitty { background: #0d0b14; }
+.kitty-book {
+  width: 420px; height: 560px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+  background: #f2c53d; color: #241f33; border: 4px solid #241f33; border-radius: 4px 12px 12px 4px;
+  box-shadow: inset 26px 0 0 #d9a92a, inset 30px 0 0 #241f33, 0 18px 40px rgba(0, 0, 0, .5);
+  padding: 30px 30px 30px 60px; text-align: center; animation: drop .5s ease-out;
+}
+.kitty-spine { font-family: var(--font-chip); font-weight: 700; font-size: 16px; letter-spacing: .22em; text-transform: uppercase; }
+.kitty-title { font-family: var(--font-display); font-weight: 700; font-size: 54px; line-height: 1.05; }
+.kitty-sub { font-family: var(--font-body); font-style: italic; font-size: 22px; }
+.clock-card { display: grid; place-items: center; background: #0d0b14; z-index: 26; }
+.clock-face { width: 520px; height: 520px; }
+.clock-face .rim { fill: #3a3352; }
+.clock-face .dial { fill: #fbf5e8; stroke: #241f33; stroke-width: 2; }
+.clock-face .hour-tick { stroke: #241f33; stroke-width: 3.2; stroke-linecap: round; }
+.clock-face .min-tick { stroke: #6c647b; stroke-width: 1.2; }
+.clock-face text { font-family: var(--font-display); font-weight: 700; font-size: 17px; fill: #241f33; text-anchor: middle; }
+.clock-face .hand-h { stroke: #241f33; stroke-width: 6; stroke-linecap: round; }
+.clock-face .hand-m { stroke: #d96342; stroke-width: 3.5; stroke-linecap: round; }
+.clock-face .pin { fill: #eab445; stroke: #241f33; stroke-width: 1.5; }
+.choice-layer { display: grid; place-items: end center; padding-bottom: 210px; z-index: 32; }
+.choice-box { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.choice-prompt { margin: 0; padding: 6px 18px; font-family: var(--font-display); font-weight: 700; font-size: 24px; color: var(--paper-bright); background: rgba(36, 31, 51, .8); border-radius: 999px; }
+.choice-options { display: flex; gap: 14px; }
+.choice-btn {
+  min-height: 52px; padding: 8px 26px; font-family: var(--font-display); font-weight: 700; font-size: 22px;
+  color: var(--ink); background: var(--paper-bright); border: 3px solid var(--ink); border-radius: 14px;
+  box-shadow: var(--sticker-shadow); cursor: pointer;
+}
+.choice-btn:hover, .choice-btn:focus-visible { background: var(--ochre); outline: none; }
+.case-spine {
+  display: inline-flex; align-items: baseline; gap: 12px; padding: 6px 16px 6px 22px; margin-top: 4px;
+  background: #f2c53d; border: 2px solid var(--ink); border-left: 10px solid var(--ink); border-radius: 3px;
+  font-family: var(--font-display);
+}
+.case-spine span { font-family: var(--font-chip); font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+.case-spine b { font-size: 20px; }
+.room-canvas.shake { animation: shake .5s cubic-bezier(.36, .07, .19, .97); }
+@keyframes shake {
+  10%, 90% { transform: translate(-2px, 1px); } 20%, 80% { transform: translate(4px, -1px); }
+  30%, 50%, 70% { transform: translate(-6px, 2px); } 40%, 60% { transform: translate(6px, -2px); }
+}

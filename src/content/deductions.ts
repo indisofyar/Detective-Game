@@ -6,23 +6,30 @@ import type { Deduction } from '../engine/types';
 export const deductions: Deduction[] = [
   {
     id: 'where-friends',
+    case: 'The Clue of the Cancelled Taxi',
     title: 'Where do my friends think I am?',
-    when: { words: ['bea'] },
+    when: { words: ['taxi'] },
     parts: [
       { blank: 'b1', answer: 'bea' },
-      ' thinks I got home safe in a ',
+      ' thinks I went home in a ',
       { blank: 'b2', answer: 'taxi' },
       '. But ',
       { blank: 'b3', answer: 'dot' },
-      ' says my front door is still open. I never left the restaurant.',
+      ' says my shoes aren’t on my mat, so I never got home.',
     ],
     hintAfter: 2,
-    hint: 'Check the messages on your phone.',
+    hint: 'Kitty Keene always said: read the messages in order, and notice who’s worried.',
+    wrong: [
+      { blank: 'b1', word: 'roz', say: 'Roz didn’t think anything. Roz thought I was being dramatic.' },
+      { blank: 'b1', word: 'dot', say: 'Dot? In a taxi? Dot walks everywhere. She has opinions about taxis.' },
+      { blank: 'b2', word: 'home', say: 'I wish I’d gone home. Think about how they thought I got there.' },
+    ],
     onSolve: [
       { sfx: 'exit.unlock' },
       { say: [
-        { who: 'tabby', mood: 'worried', text: "Bea thinks I'm home. Dot knows I'm not. And I'm still here." },
-        { who: 'tabby', text: "Somebody told them I'd left. Time to find out who's still in this mall." },
+        { who: 'tabby', mood: 'worried', text: 'Bea thinks I took a taxi home. Dot knows I didn’t. Somebody told them I’d left.' },
+        { who: 'tabby', text: 'And somebody signed “all guests out” without checking under the table. Somebody called O.' },
+        { who: 'tabby', text: 'Okay. Phone’s nearly dead. Let’s just get to the exit.' },
       ] },
     ],
   },

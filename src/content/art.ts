@@ -46,6 +46,7 @@ export const art = {
   'photo.checklist': 'art/photos/checklist.jpg',
   'photo.tablecloth': 'art/photos/tablecloth.jpg',
   'photo.gerald-cheek': 'art/photos/gerald-cheek.jpg',
+  'photo.paintings': 'art/photos/paintings.jpg',
   'photo.dinner-1': 'art/photos/dinner-1.jpg',
   'photo.dinner-2': 'art/photos/dinner-2.jpg',
   'photo.dinner-3': 'art/photos/dinner-3.jpg',

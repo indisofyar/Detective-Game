@@ -46,12 +46,14 @@ async function advance(max = 80) {
       if (await visible('.say')) await page.locator('.say').click({ timeout: 1000 }).catch(() => {}); // finish typing, then next
       continue;
     }
-    if (await visible('.photo-layer, .reel, .title-card')) {
-      await page.locator('.photo-layer, .reel, .title-card').first().click({ force: true, timeout: 1000 }).catch(() => {});
+    if (await visible('.choice-layer')) return; // waiting for a pick
+    if (await visible('.photo-layer, .reel, .title-card, .text-card')) {
+      await page.locator('.photo-layer:visible, .reel:visible, .title-card:visible, .text-card:visible').first().click({ force: true, timeout: 1000 }).catch(() => {});
       continue;
     }
+    if (await visible('.clock-card')) continue; // the clock runs by itself
     await page.waitForTimeout(400);
-    if (await visible('.say, .photo-layer, .reel, .title-card')) continue;
+    if (await visible('.say, .photo-layer, .reel, .title-card, .text-card, .clock-card')) continue;
     // Idle means the player can act: free to walk, or a talk/notebook is waiting for a choice.
     const waiting = await page.evaluate(() => !window.__game?.busy);
     if (waiting || (await visible('.talk-tray, .notebook, .end-screen'))) return;
@@ -118,13 +120,29 @@ async function photograph(key) {
   await advance();
   if (await page.evaluate(() => window.__game.cameraMode)) await camera();
 }
-async function solve(title, chips) {
-  await page.locator('.notebook-btn').click();
+/** Picks an option on a choice (Leave it / Push it, whose seat...). */
+async function pick(label) {
+  const btn = page.locator('.choice-btn', { hasText: label });
+  await btn.waitFor({ timeout: 5000 }).catch(() => fail(`no "${label}" choice`));
+  await btn.click();
+  await advance();
+}
+/** Fills a case page. With `expectWrong`, checks the wrong-answer line and leaves the notebook open. */
+async function solve(title, chips, { expectWrong } = {}) {
+  if (!(await visible('.notebook'))) await page.locator('.notebook-btn').click();
   await page.getByRole('tab', { name: 'Cases' }).click();
   await page.getByRole('button', { name: title }).click();
-  for (const c of chips) await page.locator('.chips.pick .chip', { hasText: c }).first().click();
-  await shot('05-case-page');
+  for (const c of chips) await page.locator('.chips.pick .chip', { hasText: new RegExp(`^${c}$`) }).first().click();
+  if (!expectWrong) await shot('05-case-page');
   await page.getByRole('button', { name: 'Check it' }).click();
+  if (expectWrong) {
+    await page.waitForTimeout(300);
+    const msg = await page.locator('.nb-result').textContent();
+    if (!msg?.includes(expectWrong)) fail(`expected a wrong-answer line with "${expectWrong}", got "${msg}"`);
+    await page.locator('.blank').first().click(); // pick the first blank up again
+    await page.locator('.blank').first().click();
+    return;
+  }
   await page.waitForTimeout(1800);
   await advance();
 }
@@ -148,6 +166,9 @@ const leave = async () => {
 await page.goto(url);
 await page.getByRole('button', { name: /Start|New game/ }).click({ timeout: 15000 });
 await page.waitForTimeout(900);
+await shot('01-text-card');
+await page.locator('.text-card').click();
+await page.waitForTimeout(900);
 await shot('02-cold-open');
 await advance();
 await shot('03-trattoria');
@@ -158,39 +179,51 @@ await page.waitForTimeout(500);
 await shot('04-walking');
 await page.keyboard.up('ArrowLeft');
 
-// La Dolce Notte: look, then flash photos
+// La Dolce Notte: the tablecloth turns up the camera
+await use('h:tablecloth');
+await photograph('h:tablecloth');
+await use('h:glass');
+await pick('Push it');
+await use('h:seats');
+await pick('Roz’s seat');
 await use('h:phone');
 await use('h:clock');
-await use('h:windows');
-await photograph('h:bill');
-await photograph('h:tablecloth');
+await use('h:checklist');
 await photograph('h:checklist');
+await use('h:staff-photo');
+await use('h:kitchen-door');
+await use('h:windows');
 await use('exit:mall-entrance'); // locked until the case page is solved
+await solve('Where do my friends think I am?', ['Roz', 'taxi', 'Dot'], { expectWrong: 'dramatic' });
 await solve('Where do my friends think I am?', ['Bea', 'taxi', 'Dot']);
 
 // The main entrance: Gerald talks as soon as Tabby arrives
 await tap('exit:mall-entrance');
 await advance();
 await shot('06-gerald-talk');
-await talkCard('Were you awake all night?');
-await talkCard('Can I see your ghost log?');
+await talkCard('The locked doors');
+await talkCard('Can you open them?');
 await talkCard('Have you seen my friends?');
+await talkCard('The lights flickering');
 await leave();
 
-// Catch him out: a flash photo of his cheek, then show both clues
+// Clues around the desk, then catch him out
 await use('h:panel');
+await use('h:sign-out');
+await use('h:computer');
 await photograph('c:gerald');
 await tap('c:gerald');
 await advance();
-await showClue('keyboard on his cheek');
-await talkCard('What really locked the doors?');
-await talkCard("So we're stuck here?");
+await talkCard('Were you awake all night?');
+await showClue('keyboard mark');
+await talkCard('So we’re stuck here?');
 
 // The blackout and neon play between lines, so keep tapping until the end screen.
 for (let i = 0; i < 15 && !(await visible('.end-screen')); i++) {
   await advance();
   await page.waitForTimeout(700);
   if (i === 1) await shot('07-blackout');
+  if (await visible('.text-card.kitty')) await shot('075-kitty-card');
 }
 await shot('08-end');
 

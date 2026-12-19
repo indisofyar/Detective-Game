@@ -36,17 +36,25 @@ export interface Line {
 
 export type RoomMood = 'dinner' | 'dark' | 'normal';
 
+export type Effect = 'blackout' | 'flash' | 'neon' | 'fade-to-black' | 'fade-from-black' | 'shake';
+
 export type Action =
   | { say: Line | Line[] }
   | { give: string[] }
   | { flag: string }
   | { goto: string }
   | { talk: string }
-  | { effect: 'blackout' | 'flash' | 'neon' | 'fade-to-black' | 'fade-from-black' }
+  | { effect: Effect }
   | { roomMood: RoomMood }
   | { wait: number }
   | { photoReel: ArtKey[] }
   | { title: string; sub?: string }
+  /** Full-screen text on a solid background. 'kitty' is a yellow-spined Kitty Keene book card. */
+  | { textCard: string; sub?: string; style?: 'plain' | 'kitty' | 'sound'; hold?: number }
+  /** A full-screen analog clock whose hands sweep from one time to another, ticking. */
+  | { clock: { from: string; to: string } }
+  /** Tabby picks one option; its actions run. */
+  | { choice: { prompt?: string; options: { label: string; then: Action[] }[] } }
   /** Plays a sound; `wait` holds the next action for that many ms. */
   | { sfx: SoundKey; wait?: number }
   | { end: true };
@@ -171,6 +179,8 @@ export type DeductionPart = string | { blank: string; answer: string };
 
 export interface Deduction {
   id: string;
+  /** The case name, shown like the title on a Kitty Keene book spine. */
+  case?: string;
   title: string;
   /** Shown in the notebook once this holds. */
   when: Condition;
@@ -178,5 +188,7 @@ export interface Deduction {
   /** After this many wrong tries, the hint shows. */
   hintAfter: number;
   hint: string;
+  /** Lines Tabby says when a particular word is in a particular blank on a wrong try. */
+  wrong?: { blank: string; word: string; say: string }[];
   onSolve: Action[];
 }

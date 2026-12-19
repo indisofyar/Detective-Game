@@ -145,6 +145,7 @@ export class Notebook {
       body.replaceChildren(
         h('div', { class: 'case-page' },
           h('button', { class: 'nb-back', onclick: () => body.replaceChildren(this.cases((dd) => this.page(body, dd, close))) }, '← All cases'),
+          d.case ? h('div', { class: 'case-spine' }, h('span', {}, 'Kitty Keene'), h('b', {}, d.case)) : '',
           h('h2', {}, d.title),
           sentence,
           solved ? h('div', { class: 'stamp' }, 'Solved') : '',
@@ -170,7 +171,9 @@ export class Notebook {
       } else {
         sound.play(r.correct === 0 ? 'case.wrong' : 'case.partial');
         draw();
-        const msg = r.correct === 0 ? 'None of that is right yet.' : `${r.correct} of ${r.total} right. Something doesn't fit.`;
+        const quip = d.wrong?.find((w) => filled[w.blank] === w.word && blanksOf(d).find((b) => b.blank === w.blank)?.answer !== w.word);
+        const count = r.correct === 0 ? 'None of that is right yet.' : `${r.correct} of ${r.total} right. Something doesn't fit.`;
+        const msg = quip ? `${quip.say} (${count})` : count;
         body.querySelector('.nb-result')!.textContent = msg;
         body.querySelector('.deduction')?.classList.add('shake');
       }

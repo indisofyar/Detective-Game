@@ -11,8 +11,16 @@ the spirit of Duck Detective, rather than pointing and clicking.
 
 | Room | What it tests |
 | --- | --- |
-| La Dolce Notte (the trattoria) | Walking, looking, flash photos, the "Where are my friends?" case page |
-| Starlight Mall main entrance | Gerald, the night guard who keeps a ghost log: card conversation, catching his lie with a photo and a clue, the cliffhanger |
+| Cold open | A text card, Dinner Club's lemonade toast, a clock racing to 2 am |
+| La Dolce Notte (the trattoria) | Walking, looking, choices (push the glass?), flash photos, the case page "The Clue of the Cancelled Taxi" |
+| Starlight Mall main entrance | Gerald, the night guard who lost his 1,203-day Wordwheel streak: card conversation, catching his lie with a photo and a clue, the cliffhanger |
+
+The story follows the slice script ("Slice script: La Dolce Notte and the mall
+entrance"). A few props from the script (the security desk, the staff photo,
+the kitchen door, the water glass, the napkins and the tiramisu) are drawn in
+code in `src/ui/placeholders.ts` until their paintings land: add the painting
+under its key (`prop.security-desk`, `prop.staff-photo`, ...) in
+`src/content/art.ts` and the game uses it instead.
 
 Controls: arrow keys or WASD to walk, Space/Enter/E to interact with the
 nearest thing, C for the camera, N for the notebook, M to mute sound. On a phone, tap the floor

@@ -6,6 +6,15 @@ export const sounds = {
   // Cold open
   'coldopen.photo': 'sfx/coldopen-photo-slide.mp3', // each dinner photo appears (a print being folded)
   'coldopen.clock': 'sfx/coldopen-clock-241.mp3', // title card "2:41 am"
+  // The script rewrite (synth-script-sfx.py in the project's sounds/ folder)
+  'clock.tick': 'sfx/clock-tick.mp3', // the cold-open clock
+  'glass.clink': 'sfx/glass-clink.mp3', // four lemonades meet in the middle
+  'glass.smash': 'sfx/glass-smash.mp3', // pushing the water glass
+  'chair.crash': 'sfx/chair-crash.mp3', // Tabby's stretch topples a chair
+  'cloth.rustle': 'sfx/cloth-rustle.mp3', // crawling out from under the tablecloth
+  'breaker.clunk': 'sfx/breaker-clunk.mp3', // cliffhanger: the lights die
+  'footsteps': 'sfx/footsteps.mp3', // cliffhanger: someone crosses the dark hall
+  'pan.clatter': 'sfx/pan-clatter.mp3', // cliffhanger: inside the trattoria
   // Walking around and using things
   'ui.prompt': 'sfx/ui-prompt.mp3', // a prompt bubble appears
   'ui.use': 'sfx/ui-use.mp3', // using the nearest thing

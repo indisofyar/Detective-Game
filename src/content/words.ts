@@ -7,32 +7,36 @@ import type { Word } from '../engine/types';
 export const words: Word[] = [
   // people
   { id: 'bea', text: 'Bea', kind: 'person' },
+  { id: 'roz', text: 'Roz', kind: 'person' },
   { id: 'dot', text: 'Dot', kind: 'person' },
   { id: 'gerald', text: 'Gerald', kind: 'person' },
-  { id: 'sig-o', text: '"O."', kind: 'person' },
-  { id: 'shopper', text: 'the 1984 Shopper', kind: 'person' },
+  { id: 'sig-o', text: 'O', kind: 'person' },
+  { id: 'ottavio', text: 'Ottavio', kind: 'person' },
+
+  // places
+  { id: 'home', text: 'home', kind: 'place' },
+  { id: 'under-table', text: 'under the table', kind: 'place' },
+  { id: 'breaker-panel', text: 'breaker panel', kind: 'place' },
 
   // things
   { id: 'taxi', text: 'taxi', kind: 'thing' },
-  { id: 'tablecloth', text: 'tablecloth', kind: 'thing' },
-  { id: 'checklist', text: 'closing checklist', kind: 'thing' },
-  { id: 'headcount', text: 'headcount', kind: 'thing' },
-  { id: 'keyboard-cheek', text: 'keyboard on his cheek', kind: 'thing' },
-  { id: 'ghost-log', text: 'ghost log', kind: 'thing' },
+  { id: 'recipe-book', text: 'recipe book', kind: 'thing' },
+  { id: 'rent-notice', text: 'rent notice', kind: 'thing' },
+  { id: 'fresh-coffee', text: 'fresh coffee', kind: 'thing' },
+  { id: 'keyboard-mark', text: 'keyboard mark', kind: 'thing' },
 
-  // ideas
-  { id: 'home-safe', text: 'got home safe', kind: 'idea' },
-  { id: 'door-open', text: 'my door is open', kind: 'idea' },
+  // what happened
   { id: 'all-guests-out', text: 'all guests out', kind: 'idea' },
   { id: 'one-short', text: 'one short', kind: 'idea' },
-  { id: 'told-gone-home', text: 'someone told them', kind: 'idea' },
-  { id: 'log-gap', text: 'nothing logged 11:58 to 2:00', kind: 'idea' },
+  { id: 'inside-doors', text: 'inside doors unlock', kind: 'idea' },
+  { id: 'heron-taxi', text: "the heron's taxi story", kind: 'idea' },
+  { id: 'gerald-asleep', text: 'Gerald asleep', kind: 'idea' },
 
   // times
-  { id: 't-2340', text: '23:40', kind: 'time' },
-  { id: 't-1152', text: '11:52', kind: 'time' },
-  { id: 't-midnight', text: 'midnight', kind: 'time' },
-  { id: 't-9am', text: '9 am', kind: 'time' },
+  { id: 't-200', text: '2:00', kind: 'time' },
+  { id: 'loading-dock', text: 'loading dock 23:59', kind: 'time' },
+  { id: 'o-signed-out', text: 'O signed out 23:58', kind: 'time' },
+  { id: 'last-guess', text: 'last guess 23:58', kind: 'time' },
 ];
 
 export const wordById = new Map(words.map((w) => [w.id, w]));

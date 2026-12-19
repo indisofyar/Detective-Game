@@ -9,159 +9,120 @@ import type { Conversation, WordReply } from '../engine/types';
 //
 // Speakers: 'tabby', 'narrator', or a character id. `mood` picks the portrait.
 
-// Gerald is the ghost logger: convinced the mall is haunted by "The 1984 Shopper",
-// a shopper said to have been locked in on opening night. Every explanation he
-// gives is wrong, but every time in his ghost log is exact. In this slice he
-// claims he was awake all night; the keyboard on his cheek and the gap in his
-// log (11:58 to 2:00) prove he slept, and catching him gets the honest answers.
+// Gerald, night security, is obsessed with Wordwheel, the daily word puzzle.
+// His 1,203-day streak broke at midnight: Ottavio's tiramisu and big warm milk
+// sent him to sleep on his keyboard at 23:58. He claims he was awake all night;
+// the keyboard mark on his cheek and his last guess at 23:58 prove otherwise.
 
 const confession: WordReply = {
-  when: { words: ['keyboard-cheek', 'log-gap'], notFlags: ['gerald-napped'] },
+  when: { notFlags: ['gerald-napped'] },
   lines: [
-    { who: 'tabby', mood: 'smug', text: "Nothing in your log from 11:58 to 2:00. And there's a keyboard printed on your cheek." },
-    { who: 'gerald', mood: 'nervous', text: 'The Shopper... pressed my face into the keyboard. With her mind.' },
-    { who: 'tabby', text: 'Gerald.' },
-    { who: 'gerald', mood: 'sleepy', text: 'Fine. I rested my eyes on the security desk at 11:58. I woke up at two because the lights flickered.' },
-    { who: 'gerald', mood: 'nervous', text: 'Please do not tell Ms Celeste. Ask me anything. Honestly this time.' },
+    { who: 'gerald', mood: 'sleepy', text: '...Fine. I finished the tiramisu and the warm milk, sat down at 23:58 for one quick guess, and next thing I knew, the lights flickered, it was 2:00, and my streak was gone. Please don’t put that in your notebook.' },
+    { who: 'tabby', mood: 'smug', text: 'Already have. So from midnight to 2:00, nobody was watching the doors.' },
+    { who: 'gerald', mood: 'nervous', text: 'Or the loading dock. Or anything, really.' },
   ],
-  then: [{ flag: 'gerald-napped' }],
+  then: [{ give: ['gerald-asleep'] }, { flag: 'gerald-napped' }],
+};
+
+const flicker = {
+  lines: [
+    { who: 'gerald', text: 'That’s what woke me. All the lights in the mall run from a breaker panel in the manager’s office. Staff only. Normally locked. But tonight, of course...' },
+    { who: 'tabby', mood: 'worried', text: 'Every door inside is unlocked.' },
+  ],
+  then: [{ give: ['breaker-panel'] }],
 };
 
 const gerald: Conversation = {
   id: 'gerald',
   character: 'gerald',
   intro: [
-    { who: 'gerald', mood: 'nervous', text: 'Halt! Identify yourself, spirit. Are you... the 1984 Shopper?' },
-    { who: 'tabby', mood: 'worried', text: "I'm a cat in a raincoat. Tabby. Who are you?" },
-    { who: 'gerald', text: 'Gerald, night security. Two weeks from retirement. Thirty-one years of watching for her.' },
-    { who: 'gerald', text: 'Opening night, 1984, a shopper was locked in and never left. Everyone says it is a joke. My ghost log says otherwise.' },
-    { who: 'tabby', text: 'I woke up under a table at La Dolce Notte. I never left either.' },
-    { who: 'gerald', mood: 'nervous', text: "That is exactly what she would say. I'll log it. 2:4... what time is it? I'll log it." },
+    { who: 'gerald', mood: 'sleepy', text: 'Five letters. Starts with S. “A long, deep rest.” Snore? No. Sleep? Tried sleep...' },
+    { who: 'narrator', text: 'He notices Tabby and nearly falls off his chair.' },
+    { who: 'gerald', mood: 'nervous', text: 'Customer! We’re closed. Very closed. How did you get in?' },
+    { who: 'tabby', text: 'I never got out. I fell asleep in La Dolce Notte and woke up alone. I’m Tabby.' },
+    { who: 'gerald', text: 'Gerald. Night security. Sorry, I’m in the middle of something important.' },
+    { who: 'tabby', text: 'The lockdown?' },
+    { who: 'gerald', text: 'Wordwheel. The daily word puzzle. I was on a streak of one thousand, two hundred and three days.' },
+    { who: 'tabby', text: 'Was?' },
+    { who: 'gerald', mood: 'sleepy', text: '(quietly) It broke at midnight. My friend brought me a slice of tiramisu and a big warm milk. On the house. Lovely fellow. I got... distracted.' },
   ],
-  introThen: [{ give: ['gerald', 'shopper'] }],
-  greeting: [{ who: 'gerald', text: 'Still corporeal, I see. Good. Good. Logged.' }],
+  introThen: [{ give: ['gerald'] }],
+  greeting: [{ who: 'gerald', mood: 'sleepy', text: 'Seven letters, “a person who asks too many questions”...' }],
   cards: [
     {
-      id: 'awake',
-      label: 'Were you awake all night?',
-      when: { notFlags: ['gerald-napped'] },
-      lines: [
-        { who: 'gerald', text: 'All night, miss. Eyes on the corridors. Pen on the log. The Shopper does not get past Gerald.' },
-        { who: 'tabby', text: "Then you'll have seen my friends leave. And whoever told them I'd gone home." },
-        { who: 'gerald', mood: 'nervous', text: 'I saw... a great many things. Most of them ghostly. Next question.' },
-      ],
-    },
-    {
-      id: 'log',
-      label: 'Can I see your ghost log?',
-      lines: [
-        { who: 'gerald', text: 'Carefully. It is the only complete record of her movements.' },
-        { who: 'narrator', text: '"10:02. Shutters down. The Shopper sighs." "11:31. Three ladies leave the Trattoria, laughing. The Shopper counts herself in."' },
-        { who: 'narrator', text: '"11:52. Footsteps near the Trattoria, heading for the loading dock. Shopper on the move." "11:58. All quiet."' },
-        { who: 'narrator', text: '"2:00. The lights flickered. Classic Shopper behaviour. Logged it." It is underlined twice.' },
-        { who: 'tabby', mood: 'smug', text: "Nothing between 11:58 and 2:00. Two whole hours, and not one ghost?" },
-        { who: 'gerald', mood: 'nervous', text: 'She was... resting. Ghosts rest.' },
-        { who: 'tabby', text: "He's hiding something. A flash photo up close might catch what he won't say." },
-      ],
-      then: [{ give: ['ghost-log', 'log-gap', 't-1152'] }],
-    },
-    {
       id: 'doors',
-      label: 'Why are the doors locked?',
-      when: { notFlags: ['gerald-napped'] },
+      label: 'The locked doors',
       lines: [
-        { who: 'gerald', text: 'The Shopper locked them. She wants company.' },
-        { who: 'tabby', text: 'Is there any explanation that is not a ghost?' },
-        { who: 'gerald', mood: 'sleepy', text: 'Not one I was awake for. I mean: not one I believe in.' },
+        { who: 'gerald', text: 'New system. If the headcount at closing doesn’t match, every outside door seals until 9:00. And every door inside unlocks, so nobody gets trapped in a cupboard. Fire rules. Even the manager’s office pops open.' },
+        { who: 'tabby', text: 'So anyone in here can go anywhere inside, but nobody can get out.' },
+        { who: 'gerald', text: 'Exactly. Clever, isn’t it? Six letters: “clever”.' },
       ],
+      then: [{ give: ['inside-doors'] }, { flag: 'heard-doors' }],
     },
     {
-      id: 'doors-honest',
-      label: 'What really locked the doors?',
-      when: { flags: ['gerald-napped'] },
+      id: 'open',
+      label: 'Can you open them?',
       lines: [
-        { who: 'gerald', text: 'New security system. Installed Monday. At closing it counts everyone who came in against everyone who went out.' },
-        { who: 'gerald', text: "If the headcount doesn't match, it seals every outside door until a manager overrides it. Ms Celeste comes in at nine." },
-        { who: 'tabby', mood: 'worried', text: "And tonight it didn't match." },
-        { who: 'gerald', mood: 'nervous', text: 'One short. Sealed itself at midnight, on the dot. I logged that as the Shopper counting herself in. In hindsight: you.' },
+        { who: 'gerald', text: 'Only the manager has the override, and she’s at home asleep. Doors open at 9:00 am.' },
+        { who: 'tabby', mood: 'worried', text: 'That’s six hours.' },
+        { who: 'gerald', mood: 'sleepy', text: 'Six hours. And the next Wordwheel isn’t until six. Day one of my new streak.' },
       ],
-      then: [{ give: ['headcount', 't-9am', 'one-short', 't-midnight'] }, { flag: 'heard-doors' }],
     },
     {
       id: 'friends',
       label: 'Have you seen my friends?',
       lines: [
-        { who: 'gerald', text: 'Three ladies came out of the Trattoria at 11:31. A bulldog paying, a rabbit with a camera. The hedgehog had gone long before.' },
-        { who: 'gerald', text: 'They looked relieved, if anything. Someone had told them their friend went home early.' },
-        { who: 'tabby', mood: 'worried', text: 'Someone told them. Who?' },
-        { who: 'gerald', mood: 'sleepy', text: 'Not the Shopper. She is very shy.' },
+        { who: 'gerald', text: 'A bulldog and a rabbit, just before midnight. The tall waiter fellow from your restaurant walked them to the doors. A heron. Lovely posture. He told them their friend was worn out and had gone home early in a taxi.' },
+        { who: 'tabby', mood: 'worried', text: 'He told them I’d left?' },
+        { who: 'gerald', text: 'Very convincingly. I believed it too, and I’d never even met you.' },
+        { who: 'gerald', text: 'Oh, and a hedgehog left on her own around half ten. Looked worried about a dessert.' },
       ],
-      then: [{ give: ['told-gone-home'] }, { flag: 'heard-friends' }],
+      then: [{ give: ['heron-taxi'] }, { flag: 'heard-friends' }],
+    },
+    {
+      id: 'awake',
+      label: 'Were you awake all night?',
+      when: { flags: ['gerald-suspect'], notFlags: ['gerald-napped'] },
+      lines: [
+        { who: 'gerald', mood: 'nervous', text: 'Wide awake. Eyes on the doors. Every second.' },
+        { who: 'tabby', mood: 'smug', text: '(thinking) Hmm. Maybe I should show him what I found.' },
+      ],
+    },
+    {
+      id: 'flicker',
+      label: 'The lights flickering',
+      when: { words: ['t-200'] },
+      ...flicker,
     },
     {
       id: 'stuck',
-      label: "So we're stuck here?",
-      when: { flags: ['heard-doors', 'heard-friends'] },
+      label: 'So we’re stuck here?',
+      when: { flags: ['heard-doors', 'heard-friends', 'gerald-napped'] },
       lines: [
-        { who: 'tabby', mood: 'worried', text: "So I'm locked in a mall until nine, someone told my friends I'd gone home, and nobody knows I'm here." },
-        { who: 'gerald', text: 'I know you are here, miss. I have logged it.' },
-        { who: 'tabby', text: 'Thank you, Gerald.' },
-        { who: 'gerald', mood: 'sleepy', text: 'Besides. Nobody is ever truly alone in Starlight Mall after dark.' },
+        { who: 'tabby', mood: 'worried', text: 'So we’re stuck here? Until nine?' },
+        { who: 'gerald', text: 'Just you, me and an empty mall. Don’t worry. It’s very quiet at night. Nothing ever happens.' },
       ],
       then: [{ flag: 'cliffhanger' }],
     },
   ],
   aboutWord: {
-    'keyboard-cheek': [
-      confession,
-      {
-        when: { notFlags: ['gerald-napped'] },
-        lines: [
-          { who: 'tabby', mood: 'smug', text: "Gerald, there's a keyboard printed on your face." },
-          { who: 'gerald', mood: 'nervous', text: "Ectoplasm. The Shopper leaves marks. It's all in the log." },
-        ],
-      },
-      { lines: [{ who: 'gerald', mood: 'sleepy', text: 'It is fading. Like my dignity.' }] },
-    ],
-    'log-gap': [
-      confession,
-      {
-        when: { notFlags: ['gerald-napped'] },
-        lines: [
-          { who: 'gerald', mood: 'nervous', text: 'A quiet patch. I was watching so hard I forgot to write. That happens to professionals.' },
-        ],
-      },
-      { lines: [{ who: 'gerald', mood: 'sleepy', text: 'Two hours. My finest nap in thirty-one years. Please do not log that.' }] },
-    ],
-    'ghost-log': [{ lines: [{ who: 'gerald', text: 'Every time in there is exact to the minute, miss. The explanations are... still being peer reviewed.' }] }],
-    shopper: [
-      { lines: [
-        { who: 'gerald', text: 'Opening night, 1984. Locked in at closing, never seen leaving. She moves things. Flickers lights. Counts herself in.' },
-        { who: 'tabby', text: 'Or the lights are old and the system is new.' },
-        { who: 'gerald', mood: 'sleepy', text: 'That is what she wants you to think.' },
-      ] },
-    ],
-    't-1152': [{ lines: [
-      { who: 'gerald', text: '11:52. Footsteps by the Trattoria, heading for the loading dock. Too heavy for a ghost, I thought. Then I thought: big ghost.' },
-    ] }],
-    'one-short': [{ lines: [{ who: 'gerald', text: 'The Shopper, counting herself in. Or, I am now told, a cat under a tablecloth.' }] }],
-    headcount: [{ lines: [{ who: 'gerald', text: 'Everyone in, everyone out. The system is very sure of itself. Like me, before tonight.' }] }],
-    tablecloth: [
-      { lines: [{ who: 'gerald', text: "Under the tablecloth? That's why the counting camera missed you. It counts heads, miss, and yours was under a tablecloth." }] },
-    ],
-    'all-guests-out': [
-      { lines: [{ who: 'gerald', text: 'Each shop fills in its own closing sheet and the system believes it. I believe in other things.' }] },
-    ],
-    checklist: [
-      { lines: [{ who: 'gerald', text: 'Each shop fills in its own closing sheet and the system believes it. I believe in other things.' }] },
-    ],
-    taxi: [{ lines: [{ who: 'gerald', text: "No taxis came in after ten. Not in my log. They can't get past the barrier." }] }],
-    bea: [{ lines: [{ who: 'gerald', text: 'The bulldog? Paid at the till, left at 11:31. Logged her as "firm handshake, probably".' }] }],
-    'sig-o': [{ lines: [{ who: 'gerald', text: '"O."? Plenty of O\'s in this mall, miss. O for Ottoman Rugs. O for... oh. O for "Oooo". Ghost noise.' }] }],
+    'keyboard-mark': [confession, { lines: [{ who: 'gerald', mood: 'sleepy', text: 'It’s fading. Like my streak.' }] }],
+    'last-guess': [confession, { lines: [{ who: 'gerald', mood: 'sleepy', text: 'TIRAM-J-J-J-J. My worst guess in three years.' }] }],
+    'gerald-asleep': [{ lines: [{ who: 'gerald', mood: 'nervous', text: 'You said you wouldn’t... you didn’t say anything, did you.' }] }],
+    bea: [{ lines: [{ who: 'gerald', text: 'The organised one? She held the door for me. I liked her.' }] }],
+    taxi: [{ lines: [{ who: 'gerald', text: 'That’s what the waiter said. You went home in a taxi. You look very not-home.' }] }],
+    'heron-taxi': [{ lines: [{ who: 'gerald', text: 'That’s what the waiter said. You went home in a taxi. You look very not-home.' }] }],
+    'sig-o': [{ lines: [{ who: 'gerald', text: 'Ottavio, the maître d’. Signs everything with that big loop. Twenty-five years here. Never late, never wrong.' }] }],
+    ottavio: [{ lines: [{ who: 'gerald', text: 'Ottavio, the maître d’. Signs everything with that big loop. Twenty-five years here. Never late, never wrong.' }] }],
+    'all-guests-out': [{ lines: [{ who: 'gerald', text: 'He hands me that checklist every night. He’s never made a mistake on it before.' }] }],
+    'rent-notice': [{ lines: [{ who: 'gerald', text: 'The manager’s been very strict this year. Lots of shops in trouble. She even keeps things in her office until people pay up.' }] }],
+    'recipe-book': [{ lines: [{ who: 'gerald', text: 'His nonna’s book? He loves that thing. Haven’t seen him with it for weeks, come to think of it.' }] }],
+    'loading-dock': [{ lines: [{ who: 'gerald', mood: 'nervous', text: 'Can’t be. Everyone was gone by then. You’d need a staff key to open the dock.' }] }],
+    'fresh-coffee': [{ lines: [{ who: 'gerald', mood: 'nervous', text: 'Coffee? At this hour? Nobody’s in that kitchen. I’d know. I was... very alert.' }] }],
+    'one-short': [{ lines: [{ who: 'gerald', text: 'One short at midnight. That’s you. Unless someone else is also hiding somewhere.' }] }],
+    't-200': [flicker],
   },
-  shrug: [
-    { who: 'gerald', text: 'Nothing about that in the log. I will keep an eye out. Both eyes. Open.' },
-  ],
+  shrug: [{ who: 'gerald', text: 'Hmm. How many letters is it?' }],
 };
 
 export const conversations: Record<string, Conversation> = { gerald };

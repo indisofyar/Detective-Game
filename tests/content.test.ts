@@ -21,6 +21,7 @@ function walkActions(actions: Action[] | undefined, out: { words: string[]; art:
     if ('goto' in a) out.scenes.push(a.goto);
     if ('talk' in a) out.talks.push(a.talk);
     if ('photoReel' in a) out.art.push(...a.photoReel);
+    if ('choice' in a) for (const o of a.choice.options) walkActions(o.then, out);
   }
 }
 function condWords(c?: Condition) {
@@ -84,6 +85,19 @@ describe('content references', () => {
       return !ch || (l.mood !== undefined && !ch.portraits[l.mood]);
     });
     expect(bad).toEqual([]);
+  });
+  it('every deduction quip names a real blank and word', () => {
+    for (const d of deductions) {
+      const blanks = new Set(blanksOf(d).map((b) => b.blank));
+      for (const w of d.wrong ?? []) {
+        expect(blanks.has(w.blank), `${d.id}/${w.blank}`).toBe(true);
+        expect(wordIds.has(w.word), `${d.id}/${w.word}`).toBe(true);
+      }
+    }
+  });
+  it('every word in the notebook can be found somewhere', () => {
+    const found = new Set(refs.words);
+    expect(words.filter((w) => !found.has(w.id)).map((w) => w.id)).toEqual([]);
   });
   it('every character has a neutral portrait', () => {
     for (const ch of Object.values(characters)) expect(ch.portraits.neutral).toBeTruthy();

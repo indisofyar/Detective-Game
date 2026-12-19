@@ -5,7 +5,7 @@ import { cliffhanger, coldOpen, scenes } from '../content/scenes';
 import { voices } from '../content/sounds';
 import { wordById } from '../content/words';
 import { check, clearSave, giveWords, save, setFlag, type GameState } from '../engine/state';
-import type { Action, CharacterPlacement, Exit, Hotspot, Line, PhotoShot, RoomMood, Scene } from '../engine/types';
+import type { Action, CharacterPlacement, Effect, Exit, Hotspot, Line, PhotoShot, RoomMood, Scene } from '../engine/types';
 import { h, nextTap, reducedMotion, toStagePoint, wait } from './dom';
 import { Notebook } from './notebook';
 import { Room3D } from './room3d';
@@ -114,6 +114,12 @@ export class Game {
       else if ('roomMood' in a) this.setRoomMood(a.roomMood);
       else if ('photoReel' in a) await this.photoReel(a.photoReel);
       else if ('title' in a) await this.titleCard(a.title, a.sub);
+      else if ('textCard' in a) await this.textCard(a.textCard, a.sub, a.style, a.hold);
+      else if ('clock' in a) await this.clockCard(a.clock.from, a.clock.to);
+      else if ('choice' in a) {
+        const picked = await this.choose(a.choice.prompt, a.choice.options.map((o) => o.label));
+        await this.run(a.choice.options[picked].then);
+      }
       else if ('sfx' in a) {
         sound.play(a.sfx);
         if (a.wait) await wait(a.wait);
@@ -278,7 +284,9 @@ export class Game {
     this.targets = [];
 
     for (const hs of s.hotspots) {
-      if (!check(this.state, hs.when)) continue;
+      const shown = check(this.state, hs.when);
+      this.room.setTargetVisible(`h:${hs.id}`, shown);
+      if (!shown) continue;
       this.targets.push(this.hotspotTarget(hs));
     }
     for (const c of s.characters) {
@@ -331,6 +339,7 @@ export class Game {
 
   renderHud(): void {
     const camLabel = this.cameraMode ? 'Put camera away' : 'Camera';
+    const hasCamera = this.state.flags.includes('has-camera');
     this.hudEl.replaceChildren(
       h('div', { class: 'place' }, this.scene.name),
       h(
@@ -340,6 +349,7 @@ export class Game {
           'button',
           {
             class: `hud-btn camera-btn${this.cameraMode ? ' on' : ''}`,
+            hidden: !hasCamera,
             'aria-pressed': String(this.cameraMode),
             'aria-keyshortcuts': 'C',
             onclick: () => this.toggleCamera(),
@@ -363,7 +373,7 @@ export class Game {
   }
 
   private toggleCamera(): void {
-    if (this.busy) return;
+    if (this.busy || !this.state.flags.includes('has-camera')) return;
     this.cameraMode = !this.cameraMode;
     this.room.setZoom(this.cameraMode ? 1.08 : 1.0);
     this.render();
@@ -701,9 +711,18 @@ export class Game {
 
   // ------------------------------------------------------------------ effects
 
-  async effect(kind: 'blackout' | 'flash' | 'neon' | 'fade-to-black' | 'fade-from-black'): Promise<void> {
+  async effect(kind: Effect): Promise<void> {
     const motion = !reducedMotion();
-    if (kind === 'flash') {
+    if (kind === 'shake') {
+      if (motion) {
+        const el = this.room.domElement;
+        el.classList.remove('shake');
+        void el.offsetWidth;
+        el.classList.add('shake');
+        await wait(520);
+        el.classList.remove('shake');
+      }
+    } else if (kind === 'flash') {
       const f = h('div', { class: 'flash' });
       this.fxEl.append(f);
       await wait(motion ? 380 : 0);
@@ -768,6 +787,119 @@ export class Game {
     card.classList.add('out');
     await wait(reducedMotion() ? 0 : 500);
     card.remove();
+  }
+
+  /** Full-screen text on a solid background, until a tap (or `hold` ms). */
+  private async textCard(text: string, sub?: string, style: 'plain' | 'kitty' | 'sound' = 'plain', hold?: number): Promise<void> {
+    const card = h('div', { class: `text-card ${style}` },
+      style === 'kitty'
+        ? h('div', { class: 'kitty-book' },
+            h('div', { class: 'kitty-spine' }, 'A Kitty Keene Mystery'),
+            h('div', { class: 'kitty-title' }, text),
+            sub ? h('div', { class: 'kitty-sub' }, sub) : '')
+        : h('div', { class: 'text-card-body' }, h('p', { class: 'text-card-text' }, text), sub ? h('p', { class: 'text-card-sub' }, sub) : ''),
+      style === 'sound' ? '' : h('div', { class: 'tap-hint' }, 'tap to continue'),
+    );
+    this.overlayEl.append(card);
+    if (hold !== undefined) await Promise.race([wait(reducedMotion() ? Math.min(hold, 400) : hold), nextTap(this.stage)]);
+    else {
+      await wait(reducedMotion() ? 0 : 500);
+      await nextTap(this.stage);
+    }
+    card.classList.add('out');
+    await wait(reducedMotion() ? 0 : 400);
+    card.remove();
+  }
+
+  /** A clock fills the screen and its hands sweep from one time to another, slowing as they arrive. */
+  private async clockCard(from: string, to: string): Promise<void> {
+    const mins = (t: string) => {
+      const [hh, mm] = t.split(':').map(Number);
+      return (hh % 12) * 60 + mm;
+    };
+    const start = mins(from);
+    let end = mins(to);
+    while (end <= start) end += 720;
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '-110 -110 220 220');
+    svg.setAttribute('class', 'clock-face');
+    const ticks = Array.from({ length: 60 }, (_, i) => {
+      const a = (i / 60) * Math.PI * 2;
+      const r0 = i % 5 === 0 ? 80 : 86;
+      return `<line x1="${Math.sin(a) * r0}" y1="${-Math.cos(a) * r0}" x2="${Math.sin(a) * 92}" y2="${-Math.cos(a) * 92}" class="${i % 5 === 0 ? 'hour-tick' : 'min-tick'}"/>`;
+    }).join('');
+    const nums = Array.from({ length: 12 }, (_, i) => {
+      const n = i + 1;
+      const a = (n / 12) * Math.PI * 2;
+      return `<text x="${Math.sin(a) * 66}" y="${-Math.cos(a) * 66 + 7}">${n}</text>`;
+    }).join('');
+    svg.innerHTML = `<circle r="100" class="rim"/><circle r="96" class="dial"/>${ticks}${nums}
+      <line id="hh" x1="0" y1="10" x2="0" y2="-46" class="hand-h"/><line id="mh" x1="0" y1="14" x2="0" y2="-74" class="hand-m"/><circle r="5" class="pin"/>`;
+    const hh = svg.querySelector('#hh')!;
+    const mh = svg.querySelector('#mh')!;
+    const setTime = (m: number) => {
+      hh.setAttribute('transform', `rotate(${((m % 720) / 720) * 360})`);
+      mh.setAttribute('transform', `rotate(${((m % 60) / 60) * 360})`);
+    };
+    setTime(start);
+    const card = h('div', { class: 'clock-card' }, svg);
+    this.overlayEl.append(card);
+    const dur = reducedMotion() ? 300 : 4200;
+    const t0 = performance.now();
+    let lastTick = 0;
+    await new Promise<void>((resolve) => {
+      const step = (now: number) => {
+        const k = Math.min(1, (now - t0) / dur);
+        const eased = 1 - Math.pow(1 - k, 3);
+        setTime(start + (end - start) * eased);
+        // Fast ticks while the hands race, slowing to a heartbeat as they land.
+        const gap = 90 + 520 * eased;
+        if (now - lastTick > gap) {
+          sound.play('clock.tick', 0.9);
+          lastTick = now;
+        }
+        if (k < 1) requestAnimationFrame(step);
+        else resolve();
+      };
+      requestAnimationFrame(step);
+    });
+    for (let i = 0; i < 2 && !reducedMotion(); i++) {
+      await wait(620);
+      sound.play('clock.tick');
+    }
+    await wait(reducedMotion() ? 0 : 500);
+    card.classList.add('out');
+    await wait(reducedMotion() ? 0 : 400);
+    card.remove();
+  }
+
+  /** Shows a few options as buttons and resolves with the index picked. */
+  private choose(prompt: string | undefined, labels: string[]): Promise<number> {
+    const wasBusy = this.busy;
+    this.busy = true;
+    return new Promise((resolve) => {
+      const layer = h('div', { class: 'choice-layer' },
+        h('div', { class: 'choice-box' },
+          prompt ? h('p', { class: 'choice-prompt' }, prompt) : '',
+          h('div', { class: 'choice-options' },
+            ...labels.map((label, i) =>
+              h('button', {
+                class: 'choice-btn',
+                onclick: (e: Event) => {
+                  e.stopPropagation();
+                  sound.play('talk.card');
+                  layer.remove();
+                  this.busy = wasBusy;
+                  resolve(i);
+                },
+              }, label),
+            ),
+          ),
+        ),
+      );
+      this.overlayEl.append(layer);
+    });
   }
 
   private async endScreen(): Promise<void> {

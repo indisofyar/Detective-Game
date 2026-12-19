@@ -935,14 +935,15 @@ export class Room3D {
     });
 
     // --- Unified grounded 4-seat Dinner Club table (visible ONLY during the warm 'dinner' cold open!) ---
+    // Measured tabletop slope in table-dinner-occupied.png is ~0.354 vs floor slope 0.3347 -> scale.x = 1.06
     const dinnerTex = this.getArtTexture('prop.table-dinner-occupied');
-    const dinnerEnt = this.createSpriteEntity(dinnerTex, null, 248, true);
-    dinnerEnt.group.scale.x = 1.15;
-    dinnerEnt.group.position.set(cTx, STAGE_H - (cTy + 8), cTy * 0.05);
+    const dinnerEnt = this.createSpriteEntity(dinnerTex, null, 238, true);
+    dinnerEnt.group.scale.x = 1.06;
+    dinnerEnt.group.position.set(cTx + 16, STAGE_H - (cTy + 8), cTy * 0.05);
     dinnerEnt.group.visible = isDinner;
     this.roomGroup.add(dinnerEnt.group);
     this.dinnerOnlyObjs.push(dinnerEnt.group);
-    this.boilObjects.push({ obj: dinnerEnt.mesh, baseX: 0, baseY: 248 / 2 });
+    this.boilObjects.push({ obj: dinnerEnt.mesh, baseX: 0, baseY: 238 / 2 });
 
     // Extra warm golden candlelight pools around the dining tables during the warm dinner cold open!
     const tableGlow = new THREE.Mesh(

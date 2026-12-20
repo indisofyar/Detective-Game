@@ -876,8 +876,7 @@ export class Game {
   private async textCard(text: string, sub?: string, style: 'plain' | 'kitty' | 'sound' = 'plain', hold?: number): Promise<void> {
     const card = h('div', { class: `text-card ${style}` },
       style === 'kitty'
-        ? h('div', { class: 'kitty-book' },
-            h('div', { class: 'kitty-spine' }, 'A Kitty Keene Mystery'),
+        ? h('div', { class: 'kitty-book', style: `background-image: url('${artUrl('ui.kitty-cover')}')` },
             h('div', { class: 'kitty-title' }, text),
             sub ? h('div', { class: 'kitty-sub' }, sub) : '')
         : h('div', { class: 'text-card-body' }, h('p', { class: 'text-card-text' }, text), sub ? h('p', { class: 'text-card-sub' }, sub) : ''),

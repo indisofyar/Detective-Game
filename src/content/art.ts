@@ -16,6 +16,14 @@ export const art = {
   'prop.table-shakers': 'art/b3/table-shakers.png',
   'prop.mall-bench': 'art/b3/mall-bench.png',
   'prop.mall-palm': 'art/b3/mall-palm.png',
+  'prop.napkin-folded': 'art/b3/napkin-folded.png',
+  'prop.napkin-doodle': 'art/b3/napkin-doodle.png',
+  'prop.tiramisu': 'art/b3/tiramisu.png',
+  'prop.water-glass': 'art/b3/water-glass.png',
+  'prop.staff-photo': 'art/b3/staff-photo.png',
+  'prop.kitchen-door': 'art/b3/kitchen-door.png',
+  'prop.security-desk': 'art/b3/security-desk.png',
+  'ui.kitty-cover': 'art/ui/kitty-cover.png',
 
   // Legacy prop keys kept for content test compatibility
   'prop.bill': 'art/props/bill.svg',

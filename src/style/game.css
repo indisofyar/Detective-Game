@@ -417,10 +417,11 @@ body.trattoria-dark, #stage.trattoria-dark { background: #4f5571; }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 .text-card.kitty { background: #0d0b14; }
 .kitty-book {
-  width: 420px; height: 560px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
-  background: #f2c53d; color: #241f33; border: 4px solid #241f33; border-radius: 4px 12px 12px 4px;
-  box-shadow: inset 26px 0 0 #d9a92a, inset 30px 0 0 #241f33, 0 18px 40px rgba(0, 0, 0, .5);
-  padding: 30px 30px 30px 60px; text-align: center; animation: drop .5s ease-out;
+  width: 420px; height: 560px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  background-color: #fbf5e8; background-size: cover; background-position: center; background-repeat: no-repeat;
+  color: #241f33; border: 4px solid #241f33; border-radius: 4px 12px 12px 4px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .5);
+  padding: 118px 54px 170px 80px; text-align: center; animation: drop .5s ease-out;
 }
 .kitty-spine { font-family: var(--font-chip); font-weight: 700; font-size: 16px; letter-spacing: .22em; text-transform: uppercase; }
 .kitty-title { font-family: var(--font-display); font-weight: 700; font-size: 54px; line-height: 1.05; }

@@ -39,6 +39,26 @@ Handy URL options: `?debug` outlines hotspots and the walkable floor,
 Every push to `main` builds and publishes to GitHub Pages (after the one-time
 setting in Settings > Pages > Source: GitHub Actions).
 
+## Play it as an iOS app
+
+`ios/` is an Xcode project that wraps the built game (Capacitor 8). It needs a
+Mac with Xcode 26 or newer, and Node 22 or newer. It runs on iOS 16.4 and up.
+
+```sh
+npm install
+npm run ios        # builds the game, copies it into the app, opens Xcode
+```
+
+In Xcode, pick a simulator or your iPhone at the top and press Run. For a real
+iPhone, first choose your team once under App > Signing & Capabilities. If Xcode
+says the bundle identifier is taken, change it there and in
+`capacitor.config.json`.
+
+Releasing it is covered in `RELEASE-IOS.md`.
+
+After changing the game, run `npm run ios:sync` and press Run again. The app is
+landscape only. Its icon and launch image are in `ios/App/App/Assets.xcassets`.
+
 ## How it's built
 
 TypeScript and Vite. Each room is an illustrated isometric diorama drawn with
@@ -63,6 +83,7 @@ src/
   ui/             the scene, caption box, camera, talk view, notebook
   style/          theme.css (Night film tokens) and game.css
 public/art/       generated art in the rough-grain style (see ART.md to swap it)
+ios/              the iOS app project (Capacitor), landscape and full screen
 tools/            key-green.py (cuts out green-screen art), the prop SVG generator
 tests/            content checks (vitest) and a browser playthrough
 ```
@@ -97,5 +118,5 @@ node tests/e2e/playthrough.mjs http://localhost:4173/   # plays start to finish,
 ## Not in this slice yet
 
 Sound, walk-cycle animation (Tabby slides with a bob for now), the food court
-and Mortimer, the iOS wrapper, more than one save slot, and anything after
+and Mortimer, more than one save slot, and anything after
 the cliffhanger.

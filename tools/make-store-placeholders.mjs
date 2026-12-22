@@ -140,7 +140,7 @@ function djDeck() {
     s += ell(x, y, 25, 11, C.night, 1.8) + ell(x, y, 8, 3.6, C.violet, 1.2) + line([x + 20, y - 9], [x + 7, y - 1], C.cream, 2);
   }
   s += box(0.135, 0.185, 0.02, 0.1, 62, 70, [C.slate, '#56618a', C.cream], 1.4);
-  return prop(u, v, 78, s);
+  return prop(u, v, 63, s);
 }
 
 function rack() {
@@ -157,7 +157,7 @@ function rack() {
   }
   const [x, y] = at(0.222, m, 62);
   s += path(`M${x} ${y + 12} c-13 -9 -6 -18 0 -10 c6 -8 13 1 0 10Z`, C.violet, 1.2);
-  return prop(u, v, 110, s);
+  return prop(u, v, 106.5, s);
 }
 
 function danceFloor() {
@@ -184,7 +184,7 @@ function pyramid() {
     const off = (d - n * 0.06) / 2;
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) s += shoeBoxAt(off + i * 0.06 + 0.002, off + j * 0.06 + 0.002, k * 21, 0.056, 0.056, 21);
   }
-  return prop(d, d, 58, s);
+  return prop(d, d, 55, s);
 }
 
 const shoeBox = () => prop(0.06, 0.06, 21, shoeBoxAt(0.002, 0.002, 0, 0.056, 0.056, 21));
@@ -200,7 +200,7 @@ function baskets() {
     for (const [bu, bv] of [[0.035, 0.035], [0.09, 0.035], [0.035, 0.095], [0.09, 0.095]]) s += ball(...at(bu, v0 + bv, 52), k);
     for (let i = 1; i < 5; i++) s += line(at((i * u) / 5, v1, 2), at((i * u) / 5, v1, 42), C.cream, 1.3) + line(at(u, v0 + (i * 0.14) / 5, 2), at(u, v0 + (i * 0.14) / 5, 42), C.cream, 1.3);
   }
-  return prop(u, v, 60, s);
+  return prop(u, v, 54.5, s);
 }
 
 function ladder() {
@@ -216,7 +216,7 @@ function ladder() {
   s += rect(26, 146, 44, 8, C.mustard, 1.4) + ell(48, 150, 5, 2.4, '#bfe6c8', 1);
   s += poly([[30, 166], [54, 168], [56, 184], [31, 182]], C.cream, 1.4) + line([35, 172], [50, 173], C.slate, 1.2) + line([35, 177], [48, 178], C.slate, 1.2);
   s += poly([[60, 168], [84, 170], [84, 175], [60, 173]], C.terra, 1.2);
-  return { w: 104 * PX, h: 228 * PX, art: `<g transform="scale(${PX})">${s}</g>` };
+  return { w: 90 * PX, h: 222 * PX, art: `<g transform="scale(${PX}) translate(-7 -5)">${s}</g>` };
 }
 
 // ---------------------------------------------------------------- characters

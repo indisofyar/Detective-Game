@@ -243,9 +243,9 @@ function buildSportsStore(kit: StoreKit): StoreRoom {
   const [lx, ly] = S(0.55, 0.16);
   const ladderTex = kit.texture('prop.store-ladder');
   const ladderImg = ladderTex.image as { width: number; height: number };
-  const ladderH = 228;
+  const ladderH = 222;
   const ladderW = (ladderH * ladderImg.width) / ladderImg.height;
-  kit.sprite(ladderTex, lx, ly + 8, ladderW, ladderH, depth(ly - 6));
+  kit.sprite(ladderTex, lx, ly + 7, ladderW, ladderH, depth(ly - 6));
   kit.obstacle({ u: [0.47, 0.63], v: [0.06, 0.19] });
   const perch: XY = [lx - 2, ly - FREYA_STEP];
   const freya = kit.actor('freya', perch[0], perch[1], FREYA_HEIGHT, depth(ly));

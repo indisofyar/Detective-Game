@@ -17,7 +17,7 @@ export const sounds = {
   'footsteps': 'sfx/footsteps.mp3', // cliffhanger: someone crosses the dark hall
   'pan.clatter': 'sfx/pan-clatter.mp3', // cliffhanger: inside the trattoria
   // Walking around and using things
-  'ui.prompt': 'sfx/ui-prompt.mp3', // a prompt bubble appears
+  'ui.prompt': 'sfx/ui-prompt.mp3', // a prompt bubble appears (soft page fold)
   'ui.use': 'sfx/ui-use.mp3', // using the nearest thing
   'phone.buzz': 'sfx/phone-buzz.mp3',
   'phone.message': 'sfx/phone-message.mp3',

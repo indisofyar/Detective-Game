@@ -137,12 +137,13 @@ export interface Character {
   sprite: ArtKey;
   /** Shown instead of `sprite` while walking (side view). */
   spriteWalk?: ArtKey;
-  /** Ordered walk-cycle frames [contactA, passingA, contactB, passingB]. */
+  /** Ordered walk-cycle frames (4-frame single stride or 8-frame varied double stride). */
   spriteWalkFrames?: ArtKey[];
-  /** Optional standing idle pose frames (eye blink, notebook glance, tail curl). */
+  /** Optional blinked variants keyed by 0-based index into `spriteWalkFrames`. */
+  spriteWalkBlinkFrames?: Record<number, ArtKey>;
+  /** Optional standing idle pose frames (eye blink, tail curl). */
   spriteIdle?: {
     blink?: ArtKey;
-    look?: ArtKey;
     tail?: ArtKey;
   };
   /** Which way the sprite art faces. Used to flip it when they turn. */

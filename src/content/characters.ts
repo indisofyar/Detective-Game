@@ -16,10 +16,17 @@ export const characters: Record<string, Character> = {
       'sprite.tabby.walk.2',
       'sprite.tabby.walk.3',
       'sprite.tabby.walk.4',
+      'sprite.tabby.walk.5',
+      'sprite.tabby.walk.6',
+      'sprite.tabby.walk.7',
+      'sprite.tabby.walk.8',
     ],
+    spriteWalkBlinkFrames: {
+      1: 'sprite.tabby.walk.2.blink',
+      5: 'sprite.tabby.walk.6.blink',
+    },
     spriteIdle: {
       blink: 'sprite.tabby.idle.blink',
-      look: 'sprite.tabby.idle.look',
       tail: 'sprite.tabby.idle.tail',
     },
     spriteFaces: 'right',

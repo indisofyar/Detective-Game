@@ -65,6 +65,7 @@ for (const ch of Object.values(characters)) {
     ch.sprite,
     ...(ch.spriteWalk ? [ch.spriteWalk] : []),
     ...(ch.spriteWalkFrames ?? []),
+    ...Object.values(ch.spriteWalkBlinkFrames ?? {}),
     ...Object.values(ch.spriteIdle ?? {}),
     ...Object.values(ch.portraits),
   );

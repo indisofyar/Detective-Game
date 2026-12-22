@@ -1,8 +1,8 @@
 # Locked in at Closing
 
 A cosy detective game. Tabitha "Tabby" Moretti, a cat, wakes up under a table in
-a dark Italian restaurant inside Starlight Mall. Her friends are gone and the
-mall is locked until 9 am.
+a dark Italian restaurant inside Starlight Mall. Everyone has gone and the mall
+is locked until 9 am.
 
 This is the **first playable slice**: about five minutes, two rooms, in the
 "rough grain" style picked from the Tabby design exploration. You walk Tabby
@@ -11,16 +11,15 @@ the spirit of Duck Detective, rather than pointing and clicking.
 
 | Room | What it tests |
 | --- | --- |
-| Cold open | A text card, Dinner Club's lemonade toast, a clock racing to 2 am |
-| La Dolce Notte (the trattoria) | Walking, looking, choices (push the glass?), flash photos, the case page "The Clue of the Cancelled Taxi" |
-| Starlight Mall main entrance | Gerald, the night guard who lost his 1,203-day Wordwheel streak: card conversation, catching his lie with a photo and a clue, the cliffhanger |
+| Cold open | Dinner with Bea, a dropped earring, a bump on the head |
+| La Dolce Notte (the trattoria) | Walking, looking, choices (push the glass?), flash photos, the case page "The Clue of the Missing Earring" |
+| Starlight Mall main entrance | Meeting Gerald, the night guard who only cares about his Wordwheel, and leaving to explore the mall |
 
-The story follows the slice script ("Slice script: La Dolce Notte and the mall
-entrance"). A few props from the script (the security desk, the staff photo,
-the kitchen door, the water glass, the napkins and the tiramisu) are drawn in
-code in `src/ui/placeholders.ts` until their paintings land: add the painting
-under its key (`prop.security-desk`, `prop.staff-photo`, ...) in
-`src/content/art.ts` and the game uses it instead.
+The story follows the Script tab of the "Locked in at Closing" doc, scenes 1 and
+2. The dinner table (`prop.dinner-both`, `prop.dinner-tabby`,
+`prop.dinner-under`) and the earring (`prop.earring`) are stand-ins put together
+in code in `src/ui/placeholders.ts` until their paintings land: add the painting
+under its key in `src/content/art.ts` and the game uses it instead.
 
 Controls: arrow keys or WASD to walk, Space/Enter/E to interact with the
 nearest thing, C for the camera, N for the notebook, M to mute sound. On a phone, tap the floor
@@ -72,7 +71,7 @@ play in landscape: the game turns itself sideways if the phone is upright.
 ```
 src/
   content/        everything the player reads and sees, as data
-    scenes.ts         rooms (floor band, spawn, hotspots, characters, exits), cold open, cliffhanger
+    scenes.ts         rooms (floor band, spawn, hotspots, characters, exits), cold open
     conversations.ts  card conversations, one block per character
     deductions.ts     case pages with blanks
     words.ts          every notebook word chip
@@ -95,12 +94,12 @@ Story changes rarely need code. A conversation card looks like this:
 ```ts
 {
   id: 'doors',
-  label: 'The locked doors',
+  label: 'The jammed doors',
   lines: [
-    { who: 'gerald', text: 'New security system. Installed Monday.' },
-    { who: 'tabby', mood: 'worried', text: "And tonight it didn't match." },
+    { who: 'gerald', text: 'They’re old clankers, from the 80s.' },
+    { who: 'tabby', mood: 'worried', text: 'What am I supposed to do till then?' },
   ],
-  then: [{ give: ['headcount', 'one-short'] }],
+  then: [{ give: ['lockdown'] }],
 }
 ```
 
@@ -117,6 +116,5 @@ node tests/e2e/playthrough.mjs http://localhost:4173/   # plays start to finish,
 
 ## Not in this slice yet
 
-Sound, walk-cycle animation (Tabby slides with a bob for now), the food court
-and Mortimer, more than one save slot, and anything after
-the cliffhanger.
+The rest of the mall (Dead Cute, the sports store, the golden fountain), more
+than one save slot, and anything after Tabby leaves the main entrance.

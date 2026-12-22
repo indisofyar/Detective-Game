@@ -1,4 +1,4 @@
-// Plays the whole slice in a real browser, start to cliffhanger, by tapping
+// Plays the whole slice in a real browser, start to finish, by tapping
 // things in the room the way a player would, and saves screenshots to
 // test-results/. Run against a built preview:
 //
@@ -15,6 +15,8 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const url = process.argv[2] ?? 'http://localhost:4173/';
+/** Optional: `restaurant` or `mall` plays just that half (they can run side by side). */
+const part = process.argv[3] ?? 'all';
 const out = 'test-results';
 mkdirSync(out, { recursive: true });
 
@@ -120,7 +122,7 @@ async function photograph(key) {
   await advance();
   if (await page.evaluate(() => window.__game.cameraMode)) await camera();
 }
-/** Picks an option on a choice (Leave it / Push it, whose seat...). */
+/** Picks an option on a choice (Leave it / Push it, ...). */
 async function pick(label) {
   const btn = page.locator('.choice-btn', { hasText: label });
   await btn.waitFor({ timeout: 5000 }).catch(() => fail(`no "${label}" choice`));
@@ -139,7 +141,10 @@ async function solve(title, chips, { expectWrong } = {}) {
     await page.waitForTimeout(300);
     const msg = await page.locator('.nb-result').textContent();
     if (!msg?.includes(expectWrong)) fail(`expected a wrong-answer line with "${expectWrong}", got "${msg}"`);
-    await page.locator('.blank').first().click(); // pick the first blank up again
+    for (const b of await page.locator('.blank').all()) {
+      await b.click(); // select it
+      await b.click(); // empty it
+    }
     await page.locator('.blank').first().click();
     return;
   }
@@ -163,75 +168,82 @@ const leave = async () => {
   await advance();
 };
 
-await page.goto(url);
-await page.getByRole('button', { name: /Start|New game/ }).click({ timeout: 15000 });
-await page.waitForTimeout(900);
-await shot('01-text-card');
-await page.locator('.text-card').click();
-await page.waitForTimeout(900);
-await shot('02-cold-open');
-await advance();
-await shot('03-trattoria');
-
-// Walk with the keyboard for a moment.
-await page.keyboard.down('ArrowLeft');
-await page.waitForTimeout(500);
-await shot('04-walking');
-await page.keyboard.up('ArrowLeft');
-
-// La Dolce Notte: the tablecloth turns up the camera
-await use('h:tablecloth');
-await photograph('h:tablecloth');
-await use('h:glass');
-await pick('Push it');
-await use('h:seats');
-await pick('Roz’s seat');
-await use('h:phone');
-await use('h:clock');
-await use('h:checklist');
-await photograph('h:checklist');
-await use('h:staff-photo');
-await use('h:kitchen-door');
-await use('h:windows');
-await use('exit:mall-entrance'); // locked until the case page is solved
-await solve('Where do my friends think I am?', ['Roz', 'taxi', 'Dot'], { expectWrong: 'dramatic' });
-await solve('Where do my friends think I am?', ['Bea', 'taxi', 'Dot']);
-
-// The main entrance: Gerald talks as soon as Tabby arrives
-await tap('exit:mall-entrance');
-await advance();
-await shot('06-gerald-talk');
-await talkCard('The locked doors');
-await talkCard('Can you open them?');
-await talkCard('Have you seen my friends?');
-await talkCard('The lights flickering');
-await leave();
-
-// Clues around the desk, then catch him out
-await use('h:panel');
-await use('h:sign-out');
-await use('h:computer');
-await photograph('c:gerald');
-await tap('c:gerald');
-await advance();
-await talkCard('Were you awake all night?');
-await showClue('keyboard mark');
-await talkCard('So we’re stuck here?');
-
-// The blackout and neon play between lines, so keep tapping until the end screen.
-for (let i = 0; i < 15 && !(await visible('.end-screen')); i++) {
-  await advance();
-  await page.waitForTimeout(700);
-  if (i === 1) await shot('07-blackout');
-  if (await visible('.text-card.kitty')) await shot('075-kitty-card');
+/** Taps through captions until one contains `text`. */
+async function until(text) {
+  for (let i = 0; i < 60; i++) {
+    if ((await page.locator('.say-text:visible').first().textContent({ timeout: 1000 }).catch(() => ''))?.includes(text)) return;
+    await page.locator('.say:visible').first().click({ timeout: 2000 }).catch(() => {});
+    await page.waitForTimeout(150);
+  }
+  fail(`never saw "${text}"`);
 }
-await shot('08-end');
 
-const ended = await visible('.end-screen');
+if (part !== 'mall') {
+  await page.goto(url);
+  await page.getByRole('button', { name: /Start|New game/ }).click({ timeout: 15000 });
+  await page.waitForTimeout(1500);
+  await shot('01-dinner');
+  await until('Bea heads to');
+  await shot('02-earring');
+  await until('She ducks');
+  await shot('02-under-the-table');
+  await advance();
+  await shot('03-trattoria');
+
+  // Walk with the keyboard for a moment.
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForTimeout(500);
+  await shot('04-walking');
+  await page.keyboard.up('ArrowLeft');
+
+  // La Dolce Notte: looking under the table turns up the camera
+  await use('h:tablecloth');
+  await use('h:glass');
+  await pick('Push it');
+  await use('exit:mall-entrance'); // locked until the case page is solved
+  await use('h:phone');
+  await use('h:checklist');
+  await photograph('h:checklist');
+  await use('h:staff-photo');
+  await use('h:windows');
+  await solve('Why did everyone leave without me?', ['Bea’s text', 'under the table', 'Ottavio'], { expectWrong: 'what did he tick' });
+  await solve('Why did everyone leave without me?', ['Bea’s text', 'under the table', 'all guests out']);
+}
+
+if (part === 'mall') await page.goto(url + '?chapter=gerald');
+if (part !== 'restaurant') {
+  // The main entrance: Gerald talks as soon as Tabby arrives, then waves her away
+  if (part === 'all') await tap('exit:mall-entrance');
+  await until('Customer!');
+  await page.waitForTimeout(1500);
+  await shot('06-gerald-talk');
+  await advance();
+  if (await visible('.talk-tray')) fail('Gerald should go back to his Wordwheel after the intro');
+  await shot('07-mall-entrance');
+  await use('h:computer');
+  await use('h:panel');
+  await use('h:shutters');
+  await use('h:palm');
+  await tap('c:gerald');
+  await advance();
+  await talkCard('The jammed doors');
+  await showClue('Ottavio');
+  await leave();
+
+  // Leaving the entrance ends this part
+  await page.locator('[data-exit="mall"]').click();
+  for (let i = 0; i < 15 && !(await visible('.end-screen')); i++) {
+    await advance();
+    await page.waitForTimeout(700);
+  }
+  await shot('08-end');
+}
+
+const ended = part === 'restaurant' || (await visible('.end-screen'));
 console.log(JSON.stringify({ ended, errors }, null, 2));
 
 // Phones: landscape, and held upright (the game turns itself sideways)
-for (const [name, viewport] of [
+if (part !== 'mall') for (const [name, viewport] of [
   ['09-phone-landscape', { width: 844, height: 390 }],
   ['10-phone-upright', { width: 390, height: 844 }],
 ]) {

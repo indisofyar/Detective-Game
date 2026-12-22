@@ -20,7 +20,8 @@ export interface GameState {
 }
 
 export const FILM_PER_ROLL = 12;
-export const SAVE_KEY = 'tabby-slice-save-v2';
+/** Bump when the story changes enough that an old save would no longer make sense. */
+export const SAVE_KEY = 'tabby-slice-save-v3';
 
 export function newGame(startScene: string): GameState {
   return {

@@ -3,7 +3,7 @@ import { artUrl } from '../content/art';
 import { chapters } from '../content/chapters';
 import { characters } from '../content/characters';
 import { deductions } from '../content/deductions';
-import { cliffhanger, coldOpen, scenes } from '../content/scenes';
+import { coldOpen, scenes } from '../content/scenes';
 import { voices } from '../content/sounds';
 import { wordById } from '../content/words';
 import { check, clearSave, giveWords, save, setFlag, type GameState } from '../engine/state';
@@ -115,9 +115,9 @@ export class Game {
         this.talkOpen = true;
         await this.talk.open(a.talk);
         this.talkOpen = false;
-        await this.maybeCliffhanger();
       } else if ('effect' in a) await this.effect(a.effect);
       else if ('roomMood' in a) this.setRoomMood(a.roomMood);
+      else if ('dinnerTable' in a) this.room.setDinnerTable(a.dinnerTable);
       else if ('photoReel' in a) await this.photoReel(a.photoReel);
       else if ('title' in a) await this.titleCard(a.title, a.sub);
       else if ('textCard' in a) await this.textCard(a.textCard, a.sub, a.style, a.hold);
@@ -295,6 +295,8 @@ export class Game {
       if (!shown) continue;
       this.targets.push(this.hotspotTarget(hs));
     }
+    // Tabby pockets the earring when she looks under the table.
+    this.room.setTargetVisible('x:earring', !this.state.flags.includes('has-earring'));
     for (const c of s.characters) {
       if (!check(this.state, c.when)) continue;
       this.targets.push(this.actorTarget(c));
@@ -645,7 +647,8 @@ export class Game {
     const gx = tu - this.room.pos.x;
     const gz = tv - this.room.pos.y;
     const dist = Math.hypot(gx, gz);
-    if (dist < 0.02) {
+    // Corners are turned exactly on the spot, or the next stretch clips the furniture.
+    if (dist < (goal.path.length > 1 ? 0.002 : 0.02)) {
       goal.path.shift();
       if (!goal.path.length) {
         this.goal = null;
@@ -726,7 +729,8 @@ export class Game {
       this.busy = false;
     } else {
       this.busy = true;
-      await this.goto(exit.to, exit.side === 'right' ? 'left' : 'right');
+      if (exit.then) await this.run(exit.then);
+      else await this.goto(exit.to, exit.side === 'right' ? 'left' : 'right');
       this.busy = false;
     }
     this.exiting = false;
@@ -740,15 +744,7 @@ export class Game {
     this.room.setZoom(1.0);
     this.talkOpen = false;
     this.busy = false;
-    await this.maybeCliffhanger();
     this.render();
-  }
-
-  private async maybeCliffhanger(): Promise<void> {
-    if (this.state.flags.includes('cliffhanger') && !this.state.flags.includes('lights-out')) {
-      this.busy = true;
-      await this.run(cliffhanger);
-    }
   }
 
   // ------------------------------------------------------------------ camera

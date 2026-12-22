@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { getCachedImage } from '../engine/preloader';
+import type { DinnerTable } from '../engine/types';
 
 /**
  * Placeholder props for the new script, drawn in code so the slice plays before
@@ -102,67 +104,79 @@ export function makeWaterGlassTexture(): THREE.CanvasTexture {
   return tex(c);
 }
 
-/** Bea's napkin, folded into a perfect square, lying flat on the table. 26 x 13. */
-export function makeFoldedNapkinTexture(): THREE.CanvasTexture {
-  const [c, ctx] = canvas(26, 13);
-  poly(ctx, [[13, 1], [25, 6.5], [13, 12], [1, 6.5]], '#fbf5e8', 5, 1.1);
-  ctx.strokeStyle = 'rgba(58,51,82,0.55)';
-  ctx.lineWidth = 0.7;
-  ctx.beginPath();
-  ctx.moveTo(7, 3.8);
-  ctx.lineTo(19, 9.2);
-  ctx.stroke();
-  grain(ctx, 26, 13, 6);
-  return tex(c);
-}
-
-/** Roz's napkin, crumpled and covered in little doodles. 30 x 14. */
-export function makeDoodleNapkinTexture(): THREE.CanvasTexture {
-  const [c, ctx] = canvas(30, 14);
-  poly(ctx, [[14, 1], [22, 2.5], [29, 7], [17, 13], [9, 12], [1, 7.5], [6, 3]], '#f7efe0', 7, 1.1);
-  ctx.strokeStyle = '#6f7c9e';
-  ctx.lineWidth = 0.6;
-  // three tiny faces and a sleepy one with Zs
-  for (const [x, y] of [[9, 6], [15, 4.6], [21, 6.5]] as Pt[]) {
+/** A small gold hoop, lying on the floor with a glint on it. 16 x 16. */
+export function makeEarringTexture(): THREE.CanvasTexture {
+  const [c, ctx] = canvas(16, 16);
+  for (const [style, width] of [[INK, 4], ['#f2c14e', 2.4]] as const) {
+    ctx.strokeStyle = style;
+    ctx.lineWidth = width;
     ctx.beginPath();
-    ctx.arc(x, y, 1.6, 0, Math.PI * 2);
+    ctx.ellipse(8, 10, 5, 3.4, -0.2, 0, Math.PI * 2);
     ctx.stroke();
   }
-  ctx.strokeStyle = '#d96342';
+  ctx.strokeStyle = '#fffdf0';
+  ctx.lineWidth = 1.1;
   ctx.beginPath();
-  ctx.arc(15, 9.2, 1.7, 0, Math.PI * 2);
-  ctx.moveTo(18, 8.4);
-  ctx.lineTo(19.4, 8.4);
-  ctx.lineTo(18, 9.6);
-  ctx.lineTo(19.4, 9.6);
+  ctx.moveTo(12, 2);
+  ctx.lineTo(12, 7);
+  ctx.moveTo(9.5, 4.5);
+  ctx.lineTo(14.5, 4.5);
   ctx.stroke();
-  grain(ctx, 30, 14, 8);
   return tex(c);
 }
 
-/** Dot's tiramisu, untouched, on a little plate. 28 x 18. */
-export function makeTiramisuTexture(): THREE.CanvasTexture {
-  const [c, ctx] = canvas(28, 18);
-  ctx.fillStyle = '#fbf5e8';
+/**
+ * The dinner table in the cold open, put together from the empty table and the
+ * portraits until the paintings (prop.dinner-both, -tabby, -under) land.
+ * Same frame as those paintings: 588 x 480, the table's front leg at the bottom.
+ */
+export function makeDinnerTableTexture(who: DinnerTable): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 588;
+  c.height = 480;
+  const ctx = c.getContext('2d')!;
+  const draw = (key: string, x: number, y: number, h: number, scaleX = 1) => {
+    const img = getCachedImage(key);
+    if (!img) return;
+    const w = (h * img.naturalWidth) / img.naturalHeight;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scaleX, 1);
+    ctx.drawImage(img, -w / 2, 0, w, h);
+    ctx.restore();
+  };
+  // Behind the table: Bea along the back right edge, Tabby along the back left.
+  if (who === 'both') draw('portrait.bea.neutral', 372, 62, 170, -1);
+  if (who !== 'under') draw(who === 'both' ? 'portrait.tabby.neutral' : 'portrait.tabby.worried', 176, 74, 170);
+  draw('prop.table-clues', 280, 120, 360, 1.24); // as wide as the same table after dark
+  // The spaghetti
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.1;
+  ctx.lineWidth = 4;
+  ctx.fillStyle = '#fbf5e8';
   ctx.beginPath();
-  ctx.ellipse(14, 12.5, 12.5, 4.6, 0, 0, Math.PI * 2);
+  ctx.ellipse(232, 246, 44, 20, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  // A square slice: cocoa top, then cream and sponge layers
-  const top: Pt[] = [[14, 3], [21, 6], [14, 9], [7, 6]];
-  poly(ctx, [[7, 6], [14, 9], [14, 14], [7, 11]], '#efe2c6', 9, 0.9);
-  poly(ctx, [[14, 9], [21, 6], [21, 11], [14, 14]], '#e6d4b0', 10, 0.9);
-  ctx.strokeStyle = '#9a6b45';
-  ctx.lineWidth = 1;
+  ctx.fillStyle = '#e9b04a';
   ctx.beginPath();
-  ctx.moveTo(7, 8.6);
-  ctx.lineTo(14, 11.6);
-  ctx.lineTo(21, 8.6);
-  ctx.stroke();
-  poly(ctx, top, '#8a5a3c', 11, 0.9);
-  grain(ctx, 28, 18, 12, 1);
+  ctx.ellipse(232, 240, 33, 13, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#d96342';
+  ctx.beginPath();
+  ctx.ellipse(232, 235, 15, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (who === 'under') {
+    // Only her tail shows, poking out from under the cloth.
+    ctx.lineCap = 'round';
+    for (const [style, width] of [['#fbf5e8', 26], ['#28263f', 18]] as const) {
+      ctx.strokeStyle = style;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(196, 424);
+      ctx.bezierCurveTo(140, 446, 92, 420, 112, 370);
+      ctx.stroke();
+    }
+  }
   return tex(c);
 }
 
@@ -241,13 +255,12 @@ export function makeKitchenDoorTexture(): THREE.CanvasTexture {
 // ---------------------------------------------------------------- mall
 
 /** Size of the security desk drawing, and where its screen sits (for the glow). */
-export const DESK = { w: 160, h: 160, screen: [-30, -114] as Pt, sheet: [1, -76] as Pt, scale: 1.35 };
+export const DESK = { w: 160, h: 160, screen: [-30, -114] as Pt, scale: 1.35 };
 
 /**
  * Gerald's security desk, drawn in the room's isometric angle. Its front
  * corner is the bottom centre of the image. On top: a chunky computer with a
- * blue Wordwheel screen (Wally the wheel weeping), a sticky note, and the
- * staff sign-out sheet on a clipboard.
+ * blue Wordwheel screen (Wally the wheel), a sticky note and a clipboard.
  */
 export function makeSecurityDeskTexture(): THREE.CanvasTexture {
   const W = DESK.w;
@@ -286,7 +299,7 @@ export function makeSecurityDeskTexture(): THREE.CanvasTexture {
   const uDir: Pt = [U[0] / Math.hypot(...U), U[1] / Math.hypot(...U)];
   const along = (p: Pt, d: number, hgt: number): Pt => [p[0] + uDir[0] * d, p[1] + uDir[1] * d - hgt];
 
-  // Clipboard with the sign-out sheet, flat on the top
+  // Clipboard, flat on the top
   const q = (a: number, b: number) => T(a, b);
   poly(ctx, [q(0.6, 0.78), q(0.9, 0.78), q(0.9, 0.18), q(0.6, 0.18)], '#9a6b45', 36, 1);
   poly(ctx, [q(0.63, 0.72), q(0.87, 0.72), q(0.87, 0.24), q(0.63, 0.24)], '#fbf5e8', 37, 0.8);
@@ -319,7 +332,7 @@ export function makeSecurityDeskTexture(): THREE.CanvasTexture {
   g.addColorStop(0, '#9fe0ff');
   g.addColorStop(1, '#3f7fd8');
   poly(ctx, [sbl, sbr, str, stl], g, 41, 0.9);
-  // Wally the wheel, weeping
+  // Wally the wheel
   const wc = lerp(lerp(stl, sbr, 0.5), lerp(str, sbl, 0.5), 0.5);
   ctx.fillStyle = '#f6d36a';
   ctx.strokeStyle = INK;
@@ -335,16 +348,13 @@ export function makeSecurityDeskTexture(): THREE.CanvasTexture {
     ctx.lineTo(wc[0] + Math.cos(a) * 6.5, wc[1] - 2 + Math.sin(a) * 6.5);
     ctx.stroke();
   }
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(wc[0] - 4, wc[1] + 1, 1.4, 4);
-  ctx.fillRect(wc[0] + 2.6, wc[1] + 1, 1.4, 4);
   ctx.fillStyle = 'rgba(255,255,255,0.9)';
   ctx.font = 'bold 3.6px monospace';
   ctx.textAlign = 'center';
-  ctx.fillText('STREAK: 0', wc[0], wc[1] + 10.5);
+  ctx.fillText('STUCK?', wc[0], wc[1] + 10.5);
   // DO NOT BREAK THE CHAIN
   poly(ctx, [add(tr, [-3, -4]), add(tr, [6, -1]), add(tr, [6, 8]), add(tr, [-3, 5])], '#f6e27a', 42, 0.7);
-  // A mug of (finished) warm milk
+  // A mug
   const m = T(0.08, 0.45);
   poly(ctx, [add(m, [-4, 0]), add(m, [4, 0]), add(m, [4, -9]), add(m, [-4, -9])], '#eb8aa8', 43, 0.9);
 

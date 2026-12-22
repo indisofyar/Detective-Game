@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { characters } from '../content/characters';
 import { getCachedImage } from '../engine/preloader';
-import type { RoomMood, Scene } from '../engine/types';
+import type { DinnerTable, RoomMood, Scene } from '../engine/types';
 import {
   makeDoorwayLightTexture,
   makeLampConeLightTexture,
@@ -12,12 +12,11 @@ import {
 } from './textures';
 import {
   DESK,
-  makeDoodleNapkinTexture,
-  makeFoldedNapkinTexture,
+  makeDinnerTableTexture,
+  makeEarringTexture,
   makeKitchenDoorTexture,
   makeSecurityDeskTexture,
   makeStaffPhotoTexture,
-  makeTiramisuTexture,
   makeWaterGlassTexture,
 } from './placeholders';
 
@@ -199,6 +198,8 @@ export class Room3D {
   private actors = new Map<string, SpriteEntity>();
   private dinnerActors: SpriteEntity[] = [];
   private dinnerOnlyObjs: THREE.Object3D[] = [];
+  /** The dinner table's picture, swapped by setDinnerTable. */
+  private dinnerMat: THREE.MeshBasicMaterial | null = null;
   private emptyTableObj: THREE.Object3D | null = null;
   private warmGlows: { mesh: THREE.Mesh; baseOpacity: number }[] = [];
   private dinnerGlows: { mesh: THREE.Mesh; baseOpacity: number }[] = [];
@@ -362,6 +363,17 @@ export class Room3D {
       this.syncEntityTransform(this.tabby, this.pos.x, this.pos.y);
     }
     this.applyLightingState();
+  }
+
+  /** Changes who is at the table during the cold open. */
+  setDinnerTable(who: DinnerTable): void {
+    if (!this.dinnerMat) return;
+    this.dinnerMat.map = this.dinnerTexture(who);
+    this.dinnerMat.needsUpdate = true;
+  }
+
+  private dinnerTexture(who: DinnerTable): THREE.Texture {
+    return this.artOr(`prop.dinner-${who}`, () => makeDinnerTableTexture(who));
   }
 
   spawnForScene(sceneId: string, fromSide?: 'left' | 'right'): [number, number] {
@@ -939,7 +951,7 @@ export class Room3D {
 
   /** True if a straight walk from a to b doesn't clip furniture. */
   private clearLine(a: [number, number], b: [number, number]): boolean {
-    const steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / (GRID / 2));
+    const steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / (GRID / 10)); // fine enough not to cut a furniture corner
     for (let i = 1; i <= steps; i++) {
       const t = i / steps;
       if (!this.isFree(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)) return false;
@@ -1043,6 +1055,7 @@ export class Room3D {
     this.actors.clear();
     this.dinnerActors = [];
     this.dinnerOnlyObjs = [];
+    this.dinnerMat = null;
     this.emptyTableObj = null;
     this.warmGlows = [];
     this.dinnerGlows = [];
@@ -1250,7 +1263,7 @@ export class Room3D {
       obstacle: [0.10, 0.10],
       targetKey: 'h:tablecloth',
     });
-    // Grab the empty table group we just added so we can swap it cleanly for the 4-seat dinner table during cold open
+    // Grab the empty table group we just added so we can swap it cleanly for the dinner table during the cold open
     this.emptyTableObj = this.roomGroup.children[this.roomGroup.children.length - 1];
     this.emptyTableObj.visible = !isDinner;
 
@@ -1262,10 +1275,10 @@ export class Room3D {
       anchor: new THREE.Vector3(cTx, cTy - 174, 0),
     });
 
-    // --- Unified grounded 4-seat Dinner Club table (visible ONLY during the warm 'dinner' cold open!) ---
-    // Measured tabletop slope in table-dinner-occupied.png is ~0.354 vs floor slope 0.3347 -> scale.x = 1.06
-    const dinnerTex = this.getArtTexture('prop.table-dinner-occupied');
-    const dinnerEnt = this.createSpriteEntity(dinnerTex, null, 238, true);
+    // --- Tabby and Bea's dinner table (visible ONLY during the warm 'dinner' cold open!) ---
+    // Measured tabletop slope in the dinner pictures is ~0.354 vs floor slope 0.3347 -> scale.x = 1.06
+    const dinnerEnt = this.createSpriteEntity(this.dinnerTexture('both'), null, 238, true);
+    this.dinnerMat = dinnerEnt.mat;
     dinnerEnt.group.scale.x = 1.06;
     dinnerEnt.group.position.set(cTx + 16, STAGE_H - (cTy + 8), cTy * 0.05);
     dinnerEnt.group.visible = isDinner;
@@ -1302,25 +1315,16 @@ export class Room3D {
     this.roomGroup.add(roomWarmth);
     this.dinnerGlows.push({ mesh: roomWarmth, baseOpacity: 0.14 });
 
-    // On the table where the friends sat: Bea's folded napkin, Roz's doodled one,
-    // Dot's untouched tiramisu, and a full glass of water right on the edge.
+    // A full glass of water right on the edge of the table, and Tabby's earring
+    // glinting on the floor by the hem of the cloth until she picks it up.
     const topZ = cTy * 0.05 + 0.02;
-    const dressing = [
-      this.addFlatSprite(this.artOr('prop.napkin-folded', makeFoldedNapkinTexture), cTx - 64, cTy - 104, 26, 13, topZ),
-      this.addFlatSprite(this.artOr('prop.napkin-doodle', makeDoodleNapkinTexture), cTx - 40, cTy - 126, 30, 14, topZ),
-      this.addFlatSprite(this.artOr('prop.tiramisu', makeTiramisuTexture), cTx + 28, cTy - 84, 28, 18, topZ + 0.01),
-    ];
     const glass = this.addFlatSprite(this.artOr('prop.water-glass', makeWaterGlassTexture), cTx - 66, cTy - 80, 18, 28, topZ + 0.02);
-    this.tableDressing.push(...dressing, glass);
+    const earring = this.addFlatSprite(this.artOr('prop.earring', makeEarringTexture), cTx - 82, cTy - 12, 16, 16, topZ + 0.02);
+    this.tableDressing.push(glass, earring);
     this.ownedBy('h:glass', glass);
-    for (const o of [...dressing, glass]) o.visible = !isDinner;
+    this.ownedBy('x:earring', earring);
+    for (const o of this.tableDressing) o.visible = !isDinner;
 
-    this.clickRects.push({ x0: cTx - 84, y0: cTy - 146, x1: cTx + 46, y1: cTy - 88, targetKey: 'h:seats' });
-    this.targets.set('h:seats', {
-      key: 'h:seats',
-      stand: nearTable(-0.11, 0.14),
-      anchor: new THREE.Vector3(cTx - 20, cTy - 156, 0),
-    });
     this.clickRects.push({ x0: cTx - 80, y0: cTy - 112, x1: cTx - 52, y1: cTy - 76, targetKey: 'h:glass' });
     this.targets.set('h:glass', {
       key: 'h:glass',
@@ -1371,22 +1375,6 @@ export class Room3D {
       anchor: new THREE.Vector3(tx(642), ty(265), 0),
     });
 
-    // Wall clock (2:00)
-    this.clickRects.push({ x0: tx(656), y0: ty(186), x1: tx(710), y1: ty(248), targetKey: 'h:clock' });
-    this.targets.set('h:clock', {
-      key: 'h:clock',
-      stand: [0.32, 0.12],
-      anchor: new THREE.Vector3(tx(682), ty(180), 0),
-    });
-
-    // Framed Italian paintings
-    this.clickRects.push({ x0: tx(710), y0: ty(215), x1: tx(874), y1: ty(334), targetKey: 'h:paintings' });
-    this.targets.set('h:paintings', {
-      key: 'h:paintings',
-      stand: [0.5, 0.12],
-      anchor: new THREE.Vector3(tx(792), ty(210), 0),
-    });
-
     // Arched glowing windows on back-left wall
     this.clickRects.push({ x0: tx(330), y0: ty(150), x1: tx(586), y1: ty(410), targetKey: 'h:windows' });
     this.targets.set('h:windows', {
@@ -1407,16 +1395,8 @@ export class Room3D {
       anchor: new THREE.Vector3((sp0x + sp1x) / 2, sp1y - 222, 0),
     });
 
-    // Kitchen swing door, at the front end of the left wall
+    // Kitchen swing door, at the front end of the left wall (scenery for now)
     this.addLeftWallDecal(this.artOr('prop.kitchen-door', makeKitchenDoorTexture), 0.855, 0.975, 0, 178);
-    const [kd0x, kd0y] = uvToStage(0, 0.975);
-    const [kd1x, kd1y] = uvToStage(0, 0.855);
-    this.clickRects.push({ x0: kd0x, y0: kd1y - 180, x1: kd1x, y1: kd0y, targetKey: 'h:kitchen-door' });
-    this.targets.set('h:kitchen-door', {
-      key: 'h:kitchen-door',
-      stand: [0.13, 0.88],
-      anchor: new THREE.Vector3((kd0x + kd1x) / 2, kd1y - 186, 0),
-    });
 
     // Exit doorway into Starlight Mall (far-right of back-right wall)
     this.clickRects.push({ x0: tx(882), y0: ty(260), x1: tx(985), y1: ty(470), exitTo: 'mall-entrance' });
@@ -1564,7 +1544,7 @@ export class Room3D {
     this.roomGroup.add(gerald.group);
     this.actors.set('gerald', gerald);
 
-    // The security desk, in front of Gerald: computer, sign-out sheet, a mug.
+    // The security desk, in front of Gerald, with his computer on it.
     const deskU = 0.5;
     const deskV = 0.34;
     const [dX, dY] = this.addForegroundProp({
@@ -1590,15 +1570,6 @@ export class Room3D {
       stand: [deskU - 0.14, deskV + 0.16],
       anchor: new THREE.Vector3(scrX, scrY - 28, 0),
     });
-    const shX = dX + DESK.sheet[0] * DESK.scale;
-    const shY = dY + DESK.sheet[1] * DESK.scale;
-    this.clickRects.push({ x0: shX - 30, y0: shY - 18, x1: shX + 32, y1: shY + 18, targetKey: 'h:sign-out' });
-    this.targets.set('h:sign-out', {
-      key: 'h:sign-out',
-      stand: [deskU + 0.06, deskV + 0.15],
-      anchor: new THREE.Vector3(shX, shY - 22, 0),
-    });
-
     this.obstacles.push({ u: geraldU - 0.03, v: geraldV - 0.03, ru: 0.05, rv: 0.05 });
     this.clickRects.push({ x0: gX - 58, y0: gY - 196, x1: gX + 64, y1: gY, targetKey: 'c:gerald' });
     this.targets.set('c:gerald', {
@@ -1635,6 +1606,16 @@ export class Room3D {
       pos: [0.14, 0.56],
       radius: 0.16,
       anchor: new THREE.Vector3(tx(398), ty(212), 0),
+    });
+
+    // The way into the rest of the mall, over the open front-left edge of the floor.
+    // Its radius is tiny so nobody wanders out by accident.
+    this.exits.push({
+      to: 'mall',
+      side: 'left',
+      pos: [0.5, 0.9],
+      radius: 0.04,
+      anchor: new THREE.Vector3(430, 606, 0),
     });
   }
 }

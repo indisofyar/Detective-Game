@@ -1,4 +1,5 @@
 import type { Conversation, WordReply } from '../engine/types';
+import { storeConversations } from './stores';
 
 // Card conversations. Each character has:
 //   intro     - the first time you talk
@@ -125,4 +126,4 @@ const gerald: Conversation = {
   shrug: [{ who: 'gerald', text: 'Hmm. How many letters is it?' }],
 };
 
-export const conversations: Record<string, Conversation> = { gerald };
+export const conversations: Record<string, Conversation> = { gerald, ...storeConversations };

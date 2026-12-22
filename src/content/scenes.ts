@@ -1,4 +1,5 @@
 import type { Action, Scene } from '../engine/types';
+import { storeScenes } from './stores';
 
 // The first playable slice, about five minutes, following the slice script
 // ("Slice script: La Dolce Notte and the mall entrance"):
@@ -352,6 +353,7 @@ const mallEntrance: Scene = {
 export const scenes: Record<string, Scene> = {
   [trattoria.id]: trattoria,
   [mallEntrance.id]: mallEntrance,
+  ...storeScenes, // contained: only ?scene= opens them
 };
 
 /** Runs after the conversation that sets the 'cliffhanger' flag. */

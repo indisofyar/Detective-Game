@@ -22,6 +22,14 @@ code in `src/ui/placeholders.ts` until their paintings land: add the painting
 under its key (`prop.security-desk`, `prop.staff-photo`, ...) in
 `src/content/art.ts` and the game uses it instead.
 
+Two later rooms are built but **contained**: nothing in the game leads to them,
+and playing them never touches the save. Open them by address:
+`?scene=dead-cute` (Zoe's emo store) and `?scene=sports-store` (Freya). Their
+text is in `src/content/stores.ts` and their rooms in `src/ui/stores3d.ts`. The
+art is stand-in art from `tools/make-store-placeholders.mjs`; `python3
+tools/fit-art.py new.png public/art/<file>` puts a painting in a stand-in's place
+at the right size.
+
 Controls: arrow keys or WASD to walk, Space/Enter/E to interact with the
 nearest thing, C for the camera, N for the notebook, M to mute sound. On a phone, tap the floor
 to walk and tap a thing to walk up to it and use it.
@@ -92,6 +100,7 @@ content exists, and that every case page can be solved.
 npm test                                   # content and logic checks
 npm run build && npx vite preview --port 4173 &
 node tests/e2e/playthrough.mjs http://localhost:4173/   # plays start to finish, saves screenshots
+node tests/e2e/stores.mjs http://localhost:4173/        # plays the two contained stores
 ```
 
 ## Not in this slice yet

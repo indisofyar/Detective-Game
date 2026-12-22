@@ -4,7 +4,7 @@ import { chapters } from '../src/content/chapters';
 import { characters } from '../src/content/characters';
 import { conversations } from '../src/content/conversations';
 import { deductions } from '../src/content/deductions';
-import { cliffhanger, coldOpen, scenes } from '../src/content/scenes';
+import { START_SCENE, cliffhanger, coldOpen, scenes } from '../src/content/scenes';
 import { sounds } from '../src/content/sounds';
 import { words } from '../src/content/words';
 import { blanksOf, check, newGame, submitDeduction } from '../src/engine/state';
@@ -118,6 +118,21 @@ describe('content references', () => {
   });
   it('every character has a neutral portrait', () => {
     for (const ch of Object.values(characters)) expect(ch.portraits.neutral).toBeTruthy();
+  });
+});
+
+describe('contained scenes', () => {
+  const contained = Object.values(scenes).filter((s) => s.contained);
+  it('are Dead Cute and the sports store', () => {
+    expect(contained.map((s) => s.id)).toEqual(['dead-cute', 'sports-store']);
+  });
+  it('have no way in from the main game, and no way out', () => {
+    const ids = new Set(contained.map((s) => s.id));
+    // refs.scenes holds every exit and every goto in the content
+    expect(refs.scenes.filter((s) => ids.has(s))).toEqual([]);
+    expect(ids.has(START_SCENE)).toBe(false);
+    expect(chapters.filter((c) => ids.has(c.state().scene))).toEqual([]);
+    for (const s of contained) expect(s.exits, s.id).toEqual([]);
   });
 });
 

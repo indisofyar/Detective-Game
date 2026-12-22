@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import '@fontsource/fraunces/600.css';
 import '@fontsource/fraunces/700.css';
 import '@fontsource/lora/400.css';
@@ -14,10 +15,11 @@ import { chapters } from './content/chapters';
 import { START_SCENE, scenes } from './content/scenes';
 import { words } from './content/words';
 import { preloadAllArt } from './engine/preloader';
-import { clearSave, load, newGame, save } from './engine/state';
+import { SAVE_KEY, clearSave, load, newGame, save } from './engine/state';
+import { restore } from './engine/storage';
 import { h } from './ui/dom';
 import { Game } from './ui/game';
-import { sound } from './ui/sound';
+import { MUTED_KEY, sound } from './ui/sound';
 
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
@@ -43,7 +45,9 @@ fit();
 
 // Where the browser allows it (Android), go full screen and lock to landscape
 // on the first tap. iOS Safari can't lock, so the turned stage above covers it.
-if (isPhone) {
+// The iOS app is already full screen and landscape, and asking again there would
+// put the system's close button over the game.
+if (isPhone && !Capacitor.isNativePlatform()) {
   const lock = async () => {
     try {
       if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
@@ -74,7 +78,6 @@ function titleScreen() {
         h('button', { class: 'big-btn secondary', onclick: () => showChapters() }, 'Chapters'),
       ),
     ),
-    h('p', { class: 'title-note' }, 'First playable slice · 3/4 crayon diorama'),
   );
   stage.append(screen);
 
@@ -114,6 +117,8 @@ function startChapter(id: string) {
 }
 
 async function boot() {
+  await restore([SAVE_KEY, MUTED_KEY]);
+  sound.loadMuted();
   sound.preload();
   const fill = h('div', { class: 'loader-fill' });
   const label = h('div', { class: 'loader-label' }, 'Sketching the mall…');

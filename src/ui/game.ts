@@ -989,7 +989,7 @@ export class Game {
       'div',
       { class: 'end-screen' },
       h('div', { class: 'title-big neon-text' }, 'To be continued…'),
-      h('p', {}, 'End of the first playable slice.'),
+      h('p', {}, 'Thanks for playing.'),
       h('p', { class: 'muted' }, `Words found: ${this.state.words.length}. Photos taken: ${this.state.photos.length}.`),
       h(
         'button',

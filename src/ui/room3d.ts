@@ -86,6 +86,13 @@ interface SpriteEntity {
   mat: THREE.MeshBasicMaterial;
   idleTex: THREE.Texture;
   walkTex: THREE.Texture | null;
+  walkFrames?: THREE.Texture[];
+  idleBlinkTex?: THREE.Texture | null;
+  idleLookTex?: THREE.Texture | null;
+  idleTailTex?: THREE.Texture | null;
+  shadow?: THREE.Mesh;
+  shadowMat?: THREE.MeshBasicMaterial;
+  footPivot?: boolean;
   height: number;
   flipScale: number;
   facing: 1 | -1;
@@ -236,7 +243,16 @@ export class Room3D {
   // Player position in normalized room floor (u, v) coordinates [0.08 .. 0.92]
   pos = new THREE.Vector2(0.45, 0.55);
   private moving = false;
-  private walkTime = 0;
+  private walkBlend = 0;
+  private walkPhase = 0;
+  private prevStagePos: [number, number] | null = null;
+  private blinkTimer = 2.6;
+  private blinkRemaining = 0;
+  private pendingDoubleBlink = false;
+  private idleBeatTimer = 2.4;
+  private idleBeatKind: 'none' | 'tail' | 'look' = 'none';
+  private idleBeatRemaining = 0;
+  private nextIdleBeat: 'tail' | 'look' = 'tail';
 
   constructor() {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
@@ -292,10 +308,34 @@ export class Room3D {
     for (const e of this.exits) e.pos = this.nearestFree(e.pos[0], e.pos[1]);
     if (!this.isFree(this.pos.x, this.pos.y)) this.pos.set(...this.nearestFree(this.pos.x, this.pos.y));
 
-    // Genuine B3 Tabby paper-cutout standee (full-body with boots, idle + walk stride)
-    const idleTex = this.getArtTexture(characters.tabby.sprite);
-    const walkTex = characters.tabby.spriteWalk ? this.getArtTexture(characters.tabby.spriteWalk) : null;
-    this.tabby = this.createSpriteEntity(idleTex, walkTex, 166, true);
+    // Genuine B3 Tabby paper-cutout standee (full-body with boots, 4-frame walk cycle + expressive idle)
+    const tabbyDef = characters.tabby;
+    const idleTex = this.getArtTexture(tabbyDef.sprite);
+    const walkTex = tabbyDef.spriteWalk ? this.getArtTexture(tabbyDef.spriteWalk) : null;
+    const walkFrames = tabbyDef.spriteWalkFrames?.map((k) => this.getArtTexture(k)) ?? (walkTex ? [walkTex] : []);
+    const idleBlinkTex = tabbyDef.spriteIdle?.blink ? this.getArtTexture(tabbyDef.spriteIdle.blink) : null;
+    const idleLookTex = tabbyDef.spriteIdle?.look ? this.getArtTexture(tabbyDef.spriteIdle.look) : null;
+    const idleTailTex = tabbyDef.spriteIdle?.tail ? this.getArtTexture(tabbyDef.spriteIdle.tail) : null;
+
+    this.tabby = this.createSpriteEntity(idleTex, walkTex, 170, true, {
+      footPivot: true,
+      shadowWidth: 86,
+      shadowHeight: 27,
+      walkFrames,
+      idleBlinkTex,
+      idleLookTex,
+      idleTailTex,
+    });
+    this.walkBlend = 0;
+    this.walkPhase = 0;
+    this.prevStagePos = null;
+    this.blinkTimer = 2.4;
+    this.blinkRemaining = 0;
+    this.pendingDoubleBlink = false;
+    this.idleBeatKind = 'none';
+    this.idleBeatRemaining = 0;
+    this.idleBeatTimer = 2.2;
+
     if (this.mood === 'dinner' && sc.id === 'trattoria') {
       this.tabby.group.visible = false;
     }
@@ -317,6 +357,7 @@ export class Room3D {
         this.pos.set(...WAKE_SPOT);
         this.tabby.facing = -1;
         this.tabby.flipScale = -1;
+        this.prevStagePos = null;
       }
       this.syncEntityTransform(this.tabby, this.pos.x, this.pos.y);
     }
@@ -410,9 +451,8 @@ export class Room3D {
     if (Math.abs(stageX - px) > 4) this.tabby.facing = stageX < px ? -1 : 1;
   }
 
-  setMoving(isMoving: boolean, dt: number): void {
+  setMoving(isMoving: boolean, _dt: number): void {
     this.moving = isMoving;
-    if (isMoving) this.walkTime += dt;
   }
 
   /** Picks clicked hotspot, character, exit, or floor point in 1280×720 stage coordinates. */
@@ -464,34 +504,9 @@ export class Room3D {
 
     // Environment & props stay completely still (no left-right backdrop shift or jitter).
 
-    // 2. Tabby paper-standee position, depth sort, hop-walk, and 3D cardstock flip!
+    // 2. Tabby paper-standee position, depth sort, natural walk cycle, grounded idle, and 3D cardstock flip
     if (this.tabby) {
-      this.syncEntityTransform(this.tabby, this.pos.x, this.pos.y);
-
-      const targetFlip = this.tabby.facing;
-      this.tabby.flipScale += (targetFlip - this.tabby.flipScale) * (reducedMotion ? 1 : Math.min(1, dt * 16));
-      if (Math.abs(this.tabby.flipScale) < 0.08) this.tabby.flipScale = targetFlip * 0.08;
-
-      const bob = reducedMotion
-        ? 0
-        : this.moving
-          ? Math.abs(Math.sin(this.walkTime * 11)) * 10
-          : Math.sin(this.animTime * 2.5) * 1.6;
-      const tilt = reducedMotion
-        ? 0
-        : this.moving
-          ? Math.sin(this.walkTime * 11) * 0.065
-          : Math.sin(this.animTime * 1.8) * 0.012;
-
-      this.tabby.mesh.position.y = this.tabby.height / 2 + bob;
-      this.tabby.mesh.rotation.z = tilt;
-      this.tabby.mesh.scale.x = this.tabby.flipScale;
-
-      const desiredTex = this.moving && this.tabby.walkTex ? this.tabby.walkTex : this.tabby.idleTex;
-      if (this.tabby.mat.map !== desiredTex) {
-        this.tabby.mat.map = desiredTex;
-        this.tabby.mat.needsUpdate = true;
-      }
+      this.animateTabby(dt, reducedMotion);
     }
 
     // 3. Gerald & dinner friends gentle idle sway
@@ -552,6 +567,155 @@ export class Room3D {
     this.camera.updateProjectionMatrix();
 
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /**
+   * Drives Tabby's foot-anchored walk cycle and standing idle animation:
+   * - Walking: stride-distance synced 4-frame cycle (contact A -> passing A -> contact B -> passing B)
+   *   with subtle passing lift, landing squash-and-stretch, slight forward lean, and dynamic shadow.
+   * - Standing: boots stay planted on the floor (zero vertical float) with organic breathing,
+   *   gentle ankle sway, randomized natural blinks (with occasional double-blinks), cat-tail curls,
+   *   and thoughtful glances down at her detective notebook.
+   */
+  private animateTabby(dt: number, reducedMotion: boolean): void {
+    const t = this.tabby;
+    const [sx, sy] = this.syncEntityTransform(t, this.pos.x, this.pos.y);
+    const distPx = this.prevStagePos ? Math.hypot(sx - this.prevStagePos[0], sy - this.prevStagePos[1]) : 0;
+    this.prevStagePos = [sx, sy];
+
+    const targetFlip = t.facing;
+    t.flipScale += (targetFlip - t.flipScale) * (reducedMotion ? 1 : Math.min(1, dt * 14));
+    if (Math.abs(t.flipScale) < 0.08) t.flipScale = targetFlip * 0.08;
+
+    const walkFrames = t.walkFrames?.length ? t.walkFrames : t.walkTex ? [t.walkTex] : [];
+    const baseY = t.footPivot ? 0 : t.height / 2;
+
+    if (reducedMotion) {
+      t.mesh.position.y = baseY;
+      t.mesh.rotation.z = 0;
+      t.mesh.scale.set(t.facing, 1, 1);
+      if (t.shadow && t.shadowMat) {
+        t.shadow.scale.set(1, 1, 1);
+        t.shadowMat.opacity = 0.44;
+      }
+      const desired = this.moving && walkFrames.length ? walkFrames[0] : t.idleTex;
+      if (t.mat.map !== desired) {
+        t.mat.map = desired;
+        t.mat.needsUpdate = true;
+      }
+      return;
+    }
+
+    // Smoothly blend between standing (0) and walking (1) so starts/stops never pop.
+    if (this.moving) {
+      if (this.walkBlend < 0.05) this.walkPhase = 0.02;
+      this.walkBlend = Math.min(1, this.walkBlend + dt * 11);
+      // Advance cycle proportionally to stage pixels traveled (~168 px per full 2-step cycle).
+      this.walkPhase = (this.walkPhase + Math.max(distPx, 110 * dt) / 168) % 1;
+      // Arrive alert when stopping at a new spot.
+      if (this.idleBeatKind !== 'none') {
+        this.idleBeatKind = 'none';
+        this.idleBeatRemaining = 0;
+        this.idleBeatTimer = 1.8 + Math.random() * 1.4;
+      }
+    } else {
+      this.walkBlend = Math.max(0, this.walkBlend - dt * 9);
+    }
+
+    const wb = this.walkBlend * this.walkBlend * (3 - 2 * this.walkBlend); // smoothstep
+
+    // --- Walk kinematics (contact troughs at 0.125 / 0.625, passing peaks at 0.375 / 0.875) ---
+    const cycle = this.walkPhase;
+    const stepWave = Math.cos((cycle - 0.375) * Math.PI * 4);
+    const walkLift = Math.max(0, (stepWave + 1) * 0.5) * 2.8;
+    const walkScaleY = 1 + stepWave * 0.02;
+    const walkScaleX = 1 - stepWave * 0.014;
+    const forwardLean = -0.026 * t.flipScale;
+    const walkSway = Math.sin(cycle * Math.PI * 2) * 0.02;
+    const walkTilt = forwardLean + walkSway;
+
+    // --- Grounded standing kinematics (boots stay anchored at y = 0) ---
+    const rawBreath = Math.sin(this.animTime * 1.8) * 0.5 + 0.5;
+    const breath = Math.pow(rawBreath, 1.35) - 0.45;
+    const idleScaleY = 1 + breath * 0.022;
+    const idleScaleX = 1 - breath * 0.014;
+    const idleTilt = Math.sin(this.animTime * 0.92) * 0.008;
+
+    const lift = walkLift * wb;
+    const scaleY = idleScaleY * (1 - wb) + walkScaleY * wb;
+    const scaleXMag = idleScaleX * (1 - wb) + walkScaleX * wb;
+    const tilt = idleTilt * (1 - wb) + walkTilt * wb;
+
+    t.mesh.position.y = baseY + lift;
+    t.mesh.rotation.z = tilt;
+    t.mesh.scale.set(t.flipScale * scaleXMag, scaleY, 1);
+
+    // Subtle ground shadow response to stride lift and foot contact squash
+    if (t.shadow && t.shadowMat) {
+      const liftNorm = lift / 2.8;
+      const sxShadow = 1 - liftNorm * 0.12 + (1 - scaleY) * 1.1;
+      const syShadow = 1 - liftNorm * 0.08;
+      t.shadow.scale.set(sxShadow, syShadow, 1);
+      t.shadowMat.opacity = 0.44 - liftNorm * 0.09;
+    }
+
+    // --- Frame selection ---
+    let desiredTex = t.idleTex;
+    if (this.walkBlend > 0.15 && walkFrames.length) {
+      const frameIdx = Math.floor(cycle * walkFrames.length) % walkFrames.length;
+      desiredTex = walkFrames[frameIdx];
+    } else {
+      // Natural randomized eye blinks (with occasional quick double-blink)
+      if (this.blinkRemaining > 0) {
+        this.blinkRemaining -= dt;
+        if (this.blinkRemaining <= 0) {
+          if (this.pendingDoubleBlink) {
+            this.pendingDoubleBlink = false;
+            this.blinkTimer = 0.14;
+          } else {
+            this.blinkTimer = 2.7 + Math.random() * 2.8;
+          }
+        }
+      } else {
+        this.blinkTimer -= dt;
+        if (this.blinkTimer <= 0) {
+          this.blinkRemaining = 0.13;
+          if (!this.pendingDoubleBlink && Math.random() < 0.22) {
+            this.pendingDoubleBlink = true;
+          }
+        }
+      }
+
+      // Cozy alternating standing beats: gentle tail curl & thoughtful glance at notebook
+      if (this.idleBeatRemaining > 0) {
+        this.idleBeatRemaining -= dt;
+        if (this.idleBeatRemaining <= 0) {
+          this.idleBeatKind = 'none';
+          this.idleBeatTimer = 2.4 + Math.random() * 2.6;
+        }
+      } else {
+        this.idleBeatTimer -= dt;
+        if (this.idleBeatTimer <= 0) {
+          this.idleBeatKind = this.nextIdleBeat;
+          this.nextIdleBeat = this.nextIdleBeat === 'tail' ? 'look' : 'tail';
+          this.idleBeatRemaining =
+            this.idleBeatKind === 'look' ? 1.5 + Math.random() * 1.0 : 1.3 + Math.random() * 0.9;
+        }
+      }
+
+      if (this.blinkRemaining > 0 && t.idleBlinkTex) {
+        desiredTex = t.idleBlinkTex;
+      } else if (this.idleBeatKind === 'look' && t.idleLookTex) {
+        desiredTex = t.idleLookTex;
+      } else if (this.idleBeatKind === 'tail' && t.idleTailTex) {
+        desiredTex = t.idleTailTex;
+      }
+    }
+
+    if (t.mat.map !== desiredTex) {
+      t.mat.map = desiredTex;
+      t.mat.needsUpdate = true;
+    }
   }
 
   private applyLightingState(): void {
@@ -910,16 +1074,27 @@ export class Room3D {
     walkTex: THREE.Texture | null,
     height: number,
     withShadow: boolean,
+    opts?: {
+      footPivot?: boolean;
+      shadowWidth?: number;
+      shadowHeight?: number;
+      walkFrames?: THREE.Texture[];
+      idleBlinkTex?: THREE.Texture | null;
+      idleLookTex?: THREE.Texture | null;
+      idleTailTex?: THREE.Texture | null;
+    },
   ): SpriteEntity {
     const group = new THREE.Group();
     const aspect = aspectOf(idleTex) ?? 0.78;
     const width = height * aspect;
 
+    let shadow: THREE.Mesh | undefined;
+    let shadowMat: THREE.MeshBasicMaterial | undefined;
     if (withShadow) {
-      const shadowMat = new THREE.MeshBasicMaterial({ map: this.shadowTex, transparent: true, opacity: 0.45, depthWrite: false });
+      shadowMat = new THREE.MeshBasicMaterial({ map: this.shadowTex, transparent: true, opacity: 0.45, depthWrite: false });
       this.tintableMats.push(shadowMat);
-      const shadow = new THREE.Mesh(
-        new THREE.PlaneGeometry(width * 0.76, width * 0.24),
+      shadow = new THREE.Mesh(
+        new THREE.PlaneGeometry(opts?.shadowWidth ?? width * 0.76, opts?.shadowHeight ?? width * 0.24),
         shadowMat,
       );
       shadow.position.set(0, 4, -0.02);
@@ -934,11 +1109,32 @@ export class Room3D {
     });
     this.tintableMats.push(mat);
 
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
-    mesh.position.set(0, height / 2, 0);
+    const geom = new THREE.PlaneGeometry(width, height);
+    if (opts?.footPivot) {
+      // Shift geometry upward so mesh origin (0, 0) sits right at the bottom of the boots.
+      geom.translate(0, height / 2, 0);
+    }
+    const mesh = new THREE.Mesh(geom, mat);
+    mesh.position.set(0, opts?.footPivot ? 0 : height / 2, 0);
     group.add(mesh);
 
-    return { group, mesh, mat, idleTex, walkTex, height, flipScale: 1, facing: 1 };
+    return {
+      group,
+      mesh,
+      mat,
+      idleTex,
+      walkTex,
+      walkFrames: opts?.walkFrames,
+      idleBlinkTex: opts?.idleBlinkTex,
+      idleLookTex: opts?.idleLookTex,
+      idleTailTex: opts?.idleTailTex,
+      shadow,
+      shadowMat,
+      footPivot: opts?.footPivot,
+      height,
+      flipScale: 1,
+      facing: 1,
+    };
   }
 
   /** Positions an entity's feet at room (u, v) and sets Z from stageY for automatic 2.5D depth sorting! */

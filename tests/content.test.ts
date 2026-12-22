@@ -60,7 +60,15 @@ for (const d of deductions) {
   refs.words.push(...blanksOf(d).map((b) => b.answer), ...condWords(d.when));
   walkActions(d.onSolve, refs);
 }
-for (const ch of Object.values(characters)) refs.art.push(ch.sprite, ...(ch.spriteWalk ? [ch.spriteWalk] : []), ...Object.values(ch.portraits));
+for (const ch of Object.values(characters)) {
+  refs.art.push(
+    ch.sprite,
+    ...(ch.spriteWalk ? [ch.spriteWalk] : []),
+    ...(ch.spriteWalkFrames ?? []),
+    ...Object.values(ch.spriteIdle ?? {}),
+    ...Object.values(ch.portraits),
+  );
+}
 
 describe('content references', () => {
   it('every word id exists', () => {

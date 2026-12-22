@@ -31,7 +31,14 @@ export const art = {
 
   // B3 paper-cutout character standees (transparent PNG with cream sticker border)
   'sprite.tabby': 'art/characters/tabby-front.png',
+  'sprite.tabby.idle.blink': 'art/characters/tabby-idle-blink.png',
+  'sprite.tabby.idle.look': 'art/characters/tabby-idle-look.png',
+  'sprite.tabby.idle.tail': 'art/characters/tabby-idle-tail.png',
   'sprite.tabby.walk': 'art/characters/tabby-side.png',
+  'sprite.tabby.walk.1': 'art/characters/tabby-walk-1.png',
+  'sprite.tabby.walk.2': 'art/characters/tabby-walk-2.png',
+  'sprite.tabby.walk.3': 'art/characters/tabby-walk-3.png',
+  'sprite.tabby.walk.4': 'art/characters/tabby-walk-4.png',
   'sprite.gerald': 'art/characters/gerald.png',
   'sprite.bea': 'art/characters/bea-seated.png',
   'sprite.roz': 'art/characters/roz-seated.png',

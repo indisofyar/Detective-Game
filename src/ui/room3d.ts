@@ -521,8 +521,8 @@ export class Room3D {
     mat.map = this.getArtTexture('prop.dinner-table');
     await this.tween(0.75, (t) => seat.position.set(mesh.position.x, mesh.position.y - 190 * k * t * t, 0.02));
     group.remove(seat);
-    // Across under the cloth after the earring, then up too soon.
-    await this.flip(mesh, [['prop.dinner-under-1', 0.55], ['prop.dinner-under-2', 0.4], ['prop.dinner-under-3', 0.65], ['prop.dinner-under-4', 0.16]]);
+    // Across under the cloth after the earring.
+    await this.flip(mesh, [['prop.dinner-under-1', 0.55], ['prop.dinner-under-2', 0.4], ['prop.dinner-under-3', 0.7]]);
   }
 
   /** Rocks on the edge of the table, goes over and falls, spilling as it goes. Ends as it hits the floor. */
@@ -627,9 +627,9 @@ export class Room3D {
     return this.tween(0.5, (k) => (this.pose.lean = 0.2 * Math.sin(Math.PI * Math.sqrt(k))));
   }
 
-  /** Tabby comes to under the table: a small stir, a rest, then she sits up. */
+  /** Tabby comes to under the table: two small stirs, and the cloth hangs still again. */
   private stir(): Promise<void> {
-    return this.flip(this.tableMesh(), [['prop.table-stir-1', 0.45], ['prop.table-clues', 0.5], ['prop.table-stir-1', 0.25], ['prop.table-stir-2', 0.7]]);
+    return this.flip(this.tableMesh(), [['prop.table-stir-1', 0.45], ['prop.table-clues', 0.5], ['prop.table-stir-1', 0.4], ['prop.table-clues', 0]]);
   }
 
   /** Changes Tabby's drawn pose (null: back on her feet) with a small settle. */
@@ -646,7 +646,7 @@ export class Room3D {
     const path = [[28, -4], [4, 7], [-15, 14], [-39, 24], [-82, 36]].map(([dx, dy]): layout.Pt => [tx + dx, ty + dy]);
     path.push(uvToStage(...layout.STAND.wake));
 
-    await this.flip(table, [['prop.table-stir-2', 0.3], ['prop.table-stir-3', 0]]);
+    await this.flip(table, [['prop.table-clues', 0.6], ['prop.table-stir-3', 0]]);
     // While she's in the gap, the cloth hangs in front of her and she's cut off along its right edge.
     const cloth = new THREE.Mesh(table.geometry, (table.material as THREE.MeshBasicMaterial).clone());
     cloth.material.map = this.getArtTexture('prop.table-stir-3-front');

@@ -167,7 +167,7 @@ if ((await page.evaluate((k) => localStorage.getItem(k), SAVE)) !== save) fail('
 const others = {
   brush: { who: 'alvin', topics: { 'Where were you at nine?': 'pale square', 'The Moaning Lizard': 'a Monday feels' }, things: { 'alvin-computer': 'steal a painting', easel: 'Because I Was Interrupted', 'paint-shelf': 'Regret' } },
   techcrazee: { who: 'marcus', topics: { 'The robo vacuum': 'what scares me', 'Where were you at nine?': 'DECEMBER' }, things: { workbench: 'Kevin', 'robo-vacuum': 'boot', 'old-tvs': 'plugged in' } },
-  juce: { who: 'juce-robot', topics: { 'Tonight’s orders': 'NOT ON THE MENU', 'One smoothie, please': 'FOURTEEN' }, things: { blenders: 'to sleep', 'fruit-jars': 'BESTSELLER' } },
+  juce: { who: 'juce-robot', topics: { 'Tonight’s orders': 'NOT ON THE MENU', 'One smoothie, please': 'FOURTEEN' }, things: { 'juice-arm': 'ONLY NEED THE ONE', blenders: 'to sleep', 'fruit-jars': 'BESTSELLER' } },
   'janitor-closet': { topics: {}, things: { smudge: 'sweat', 'mop-bucket': 'not to mop', boxes: 'Toilet paper', 'closet-floor': 'Small wheels' } },
   luxe: { who: 'montegro', topics: { 'The Moaning Lizard': 'pin code', 'The boats': 'seasick', Alvin: 'at school' }, things: { 'luxe-desk': 'not one piece of paper', 'model-boats': 'rigging', 'round-window': 'moon', armchair: 'cocoa' } },
   'security-room': { topics: {}, things: { screens: 'fuzz', 'guard-desk': 'Wordwheel', 'cork-board': 'Gerald', 'guard-chair': 'dent' } },

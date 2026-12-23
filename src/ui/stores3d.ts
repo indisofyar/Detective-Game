@@ -51,6 +51,7 @@ export interface StoreRoom {
 }
 
 const STAGE_H = 720;
+const WALL_Z = -21; // behind every light and shadow
 const depth = (stageY: number) => stageY * 0.05;
 const ease = (k: number) => k * k * (3 - 2 * k);
 
@@ -136,6 +137,13 @@ class Props {
     const entry = { mesh, f, z };
     this.list.push(entry);
     return { rect: [x - w / 2, y - h, x + w / 2, y], z: () => entry.mesh.position.z };
+  }
+
+  /** Hangs a picture on the back wall, its bottom middle at stage (x, y). Everything in the room stands in front of it. */
+  hang(artKey: string, x: number, y: number, w: number): void {
+    const tex = this.kit.texture(artKey);
+    const img = tex.image as { width: number; height: number };
+    this.kit.sprite(tex, x, y, w, (w * img.height) / img.width, WALL_Z);
   }
 
   /** The current depth of the nth prop added. */
@@ -226,6 +234,12 @@ function buildDeadCute(kit: StoreKit): StoreRoom {
   kit.tap(rackB, 'h:clothes-racks');
   kit.target('h:clothes-racks', [0.14, 0.22], [(rackA[0] + rackA[2]) / 2, rackA[1] - 6], [(rackA[0] + rackA[2]) / 2, (rackA[1] + rackA[3]) / 2], () => props.zOf(1));
 
+  // Stock: boots and band tees on the back wall, a stand of belts under them, folded tees by the deck
+  props.hang('wall.cute-tees', 385, 180, 158);
+  props.hang('wall.cute-shelf', 482, 276, 165);
+  props.place('prop.cute-table', 300, 520, 132);
+  props.place('prop.cute-stand', 432, 380, 50);
+
   // Dial spun: the whole floor swells purple, twice, slowly enough to be easy on the eyes.
   let flash = 0;
   const flashClip = new Clip((k) => (flash = k < 1 ? Math.sin(k * Math.PI * 2) ** 2 : 0));
@@ -302,6 +316,12 @@ function buildSportsStore(kit: StoreKit): StoreRoom {
 
   const baskets = props.add('prop.ball-baskets', { u: [-0.11, 0.02], v: [0.6, 0.9] });
   kit.tap(baskets, undefined, [0.14, 0.78]);
+
+  // Stock: team shirts and trophies on the wall, a rail of tracksuits under them, a bin of bats and rackets
+  props.hang('wall.sport-jerseys', 485, 190, 146);
+  props.hang('wall.sport-shelf', 645, 208, 126);
+  props.place('prop.sport-rail', 402, 426, 106, 0.28);
+  props.place('prop.sport-bin', 1075, 585, 74);
 
   const placeBox = () => {
     topBox.position.set(home.x + nudged * 13, home.y - nudged * 2, topBox.position.z);
@@ -412,6 +432,12 @@ function buildBrush(kit: StoreKit): StoreRoom {
   r.thing('easel', easel, [480, 480]);
   r.thing('alvin-computer', counter, [800, 530], [0, 0.1, 0.55, 0.6]);
   r.painted('paint-shelf', [905, 135, 1090, 310], [1085, 470]);
+  // Stock: a shelf of brushes and a few small paintings on the wall, sketchbooks and canvases on the floor
+  r.props.hang('wall.art-shelf', 1150, 372, 72);
+  r.props.hang('wall.art-frame-1', 670, 182, 46);
+  r.props.hang('wall.art-frame-2', 1146, 276, 50);
+  r.props.place('prop.art-table', 520, 618, 146, 0.33);
+  r.props.place('prop.art-crate', 1085, 560, 98, 0.42);
   return r.done('left', [235, 440], [320, 510]);
 }
 
@@ -445,13 +471,33 @@ function buildTechCrazee(kit: StoreKit): StoreRoom {
 
 function buildJuce(kit: StoreKit): StoreRoom {
   const r = room(kit, 'juce');
-  r.person('juce-robot', 790, 440, 185, [600, 545], 345);
+  // The arm that makes the smoothies is bolted down behind the bar
+  const [ax, ay] = [818, 460];
+  const armW = 262;
+  const armTex = kit.texture('prop.juice-arm');
+  const armImg = armTex.image as { width: number; height: number };
+  const armH = (armW * armImg.height) / armImg.width;
+  kit.sprite(armTex, ax, ay, armW, armH, depth(ay));
+  const [au, av] = stageToUV(ax - 25, ay - 10);
+  kit.obstacle({ u: [au - 0.12, au + 0.12], v: [av - 0.12, av + 0.12] });
+
   const bar = r.props.place('prop.smoothie-bar', 800, 545, 330);
-  r.thing('blenders', bar, [705, 590], [0.12, 0, 0.5, 0.45]);
-  r.painted('fruit-jars', [930, 212, 1085, 320], [1010, 440]);
+  // The tablet that runs the place stands on the bar, facing the customers
+  const [tx, ty] = [822, 450];
+  const tabletH = 70;
+  const tablet = kit.actor('juce-robot', tx, ty, tabletH, depth(545));
+  kit.tap([tx - 42, ty - tabletH, tx + 42, ty + 4], 'c:juce-robot');
+  kit.target('c:juce-robot', stageToUV(700, 600), [tx, ty - tabletH - 8]);
+
+  kit.tap([ax - 120, ay - armH, ax + 128, ty - tabletH - 2], 'h:juice-arm');
+  kit.target('h:juice-arm', stageToUV(600, 545), [ax - 20, ay - armH - 6], [ax - 40, ay - armH + 60], () => depth(ay));
+  r.thing('blenders', bar, [650, 590], [0.12, 0, 0.4, 0.45]);
+  r.painted('fruit-jars', [965, 212, 1085, 320], [1010, 440]);
   r.props.place('prop.bar-stool', 850, 612, 62);
   r.props.place('prop.bar-stool', 960, 585, 62);
-  return r.done('left', [420, 520], [470, 575]);
+  return r.done('left', [420, 520], [470, 575], () => {
+    tablet.position.z = bar.z() + 0.02; // it goes wherever the bar goes
+  });
 }
 
 function buildCloset(kit: StoreKit): StoreRoom {

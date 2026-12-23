@@ -38,6 +38,10 @@ export interface StoreKit {
 
 export interface StoreRoom {
   spawn: UV;
+  /** The side its door to the mall is on, once it has one. */
+  doorSide?: 'left' | 'right';
+  /** Where Tabby uses the door, if not the usual spot by the back corner of a square room. */
+  door?: UV;
   /** Runs every frame. `tabby` is where she stands. */
   update(dt: number, time: number, reducedMotion: boolean, tabby: { x: number; y: number }): void;
   /** Plays one of the store's own effects and resolves when it is over. */

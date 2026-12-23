@@ -1,4 +1,5 @@
 import type { Action, Scene } from '../engine/types';
+import { mall } from './mall';
 import { storeScenes } from './stores';
 
 // The opening of the game, following the Script tab of "Locked in at Closing":
@@ -6,7 +7,7 @@ import { storeScenes } from './stores';
 //   1. La Dolce Notte after dark: look around (Tabby photographs the clues),
 //      and fill in the case page (why did everyone leave without me?).
 //   2. The main entrance: Gerald, his Wordwheel, and doors that won't open.
-//      Leaving the entrance ends this part of the game for now.
+//      Leaving the entrance opens up the rest of the mall (mall.ts).
 //
 // Tap areas and stand points live in src/ui/room3d.ts, keyed by hotspot id
 // (h:<id>) and character id (c:<id>). The rects here are legacy world px.
@@ -256,7 +257,10 @@ const trattoria: Scene = {
         ],
         then: [{ pulse: 'notebook' }],
       },
+      when: { notFlags: ['entered:mall'] },
     },
+    // The first time, she goes straight on to the main entrance. After that the door opens on the hall outside.
+    { to: 'mall', door: 'mall-entrance', label: 'Into the mall', side: 'right', spawn: [200, 640], when: { flags: ['entered:mall'] } },
   ],
 };
 
@@ -320,21 +324,20 @@ const mallEntrance: Scene = {
     },
   ],
   exits: [
-    { to: 'trattoria', label: 'Back to La Dolce Notte', side: 'left', spawn: [1560, 600] },
+    { to: 'mall', label: 'Into the mall', side: 'left', spawn: [200, 640], when: { flags: ['entered:mall'] } },
     {
-      // The rest of the mall isn't joined on yet, so this ends the game for now.
       to: 'mall',
       label: 'Explore the mall',
       side: 'left',
       spawn: [200, 640],
+      when: { notFlags: ['entered:mall'] },
       then: [
         { say: [
           { who: 'gerald', text: 'Don’t wander off too far. Actually, wander wherever you like. Just let me concentrate.' },
           { who: 'tabby', mood: 'worried', text: '(thinking) Nine hours. A locked mall. Absolutely nothing to do.' },
           { who: 'tabby', text: '(thinking) Maybe I can talk to some others about getting out of here.' },
         ] },
-        { effect: 'fade-to-black' },
-        { end: true },
+        { goto: 'mall' },
       ],
     },
   ],
@@ -343,5 +346,6 @@ const mallEntrance: Scene = {
 export const scenes: Record<string, Scene> = {
   [trattoria.id]: trattoria,
   [mallEntrance.id]: mallEntrance,
+  [mall.id]: mall,
   ...storeScenes, // contained: opened from the chapter screen, not from another room
 };

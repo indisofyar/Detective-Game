@@ -18,6 +18,8 @@ import {
   WALK_SPEED,
   walkStep,
 } from './floor';
+import * as hall from './mall';
+import { storeFloors } from './store-floors';
 import { buildStore, type StoreKit, type StoreRoom } from './stores3d';
 import {
   makeDoorwayLightTexture,
@@ -48,6 +50,8 @@ export interface RoomExit3D {
   pos: [number, number];
   radius: number;
   anchor: THREE.Vector3;
+  /** Its label only shows when Tabby is this close, in floor units: a painted sign already names it. */
+  labelWithin?: number;
 }
 
 interface Mote {
@@ -64,6 +68,13 @@ interface ObstacleUV {
   v: number;
   ru: number;
   rv: number;
+}
+
+/** A round obstacle: its middle and radius in floor units. */
+interface RoundUV {
+  u: number;
+  v: number;
+  r: number;
 }
 
 interface ClickRect {
@@ -183,6 +194,9 @@ export class Room3D {
   private boilObjects: { obj: THREE.Object3D; baseX: number; baseY: number }[] = [];
   private clickRects: ClickRect[] = [];
   private obstacles: ObstacleUV[] = [];
+  private rounds: RoundUV[] = [];
+  /** Big things that turn see-through while Tabby is behind them, with the stage box that hides her. */
+  private screens: { mesh: THREE.Mesh; y: number; box: [number, number, number, number] }[] = [];
   private targets = new Map<string, RoomTarget3D>();
   private exits: RoomExit3D[] = [];
 
@@ -277,7 +291,9 @@ export class Room3D {
 
   /** The floor of a scene's room. */
   static floorFor(sceneId: string): FloorPlan {
-    return sceneId === 'trattoria' ? layout.RESTAURANT_FLOOR : SCREEN_FLOOR;
+    if (sceneId === 'trattoria') return layout.RESTAURANT_FLOOR;
+    if (sceneId === 'mall') return hall.MALL_FLOOR;
+    return storeFloors[sceneId] ?? SCREEN_FLOOR;
   }
 
   private getArtTexture(artKey: string): THREE.Texture {
@@ -303,9 +319,13 @@ export class Room3D {
     this.neonActive = false;
     this.mood = opts.mood ?? (sc.id === 'trattoria' ? 'dark' : 'normal');
 
-    this.store = sc.contained ? buildStore(sc.id, this.storeKit()) : null;
+    this.store = buildStore(sc.id, this.storeKit());
     if (this.store) {
+      this.addStoreDoor(this.store);
       this.pos.set(...(opts.spawn ?? this.store.spawn));
+    } else if (sc.id === 'mall') {
+      this.buildMall();
+      this.pos.set(...(opts.spawn ?? hall.MALL_DOORS.at(-1)!.spawn));
     } else if (sc.id === 'trattoria') {
       this.buildTrattoria();
       this.pos.set(...(opts.spawn ?? layout.STAND.wake));
@@ -713,11 +733,12 @@ export class Room3D {
     shadow?.scale.set(Math.max(1, w * 1.1), 1, 1);
   }
 
-  spawnForScene(sceneId: string, fromSide?: 'left' | 'right'): [number, number] {
-    if (sceneId === 'trattoria') {
-      return fromSide === 'right' ? layout.STAND.fromMall : layout.STAND.wake;
-    }
-    return [0.36, 0.60];
+  /** Where Tabby appears in a scene, by the door she came through. Undefined leaves it to the room itself. */
+  spawnForScene(sceneId: string, from?: string): [number, number] | undefined {
+    if (sceneId === 'trattoria') return from ? layout.STAND.fromMall : layout.STAND.wake;
+    if (sceneId === 'mall') return hall.MALL_DOORS.find((d) => d.to === from)?.spawn;
+    if (sceneId === 'mall-entrance') return from === 'mall' ? [0.34, 0.6] : [0.36, 0.6];
+    return undefined;
   }
 
   /** The middle of a thing's tap area, in stage px (before the camera), for its sparkle. */
@@ -815,6 +836,15 @@ export class Room3D {
     if (!this.collides(u, u2)) this.pos.set(u, u2);
     const [v2, v] = clampToFloor(this.floor, this.pos.x, this.pos.y + dv);
     if (!this.collides(v2, v)) this.pos.set(v2, v);
+  }
+
+  /** Moves Tabby out of a doorway she couldn't use, so that she doesn't try it again at once. */
+  stepBackFrom(door: string): void {
+    const ex = this.exits.find((e) => e.to === door);
+    if (!ex) return;
+    const into = hall.MALL_DOORS.find((d) => d.to === door)?.spawn;
+    if (this.floor === hall.MALL_FLOOR && into) this.pos.set(...this.nearestFree(...into));
+    else this.moveByWorldDelta(ex.side === 'right' ? -0.14 : 0.14, 0.12);
   }
 
   faceToward(targetU: number, targetV: number): void {
@@ -930,6 +960,13 @@ export class Room3D {
     }
 
     this.store?.update(dt, this.animTime, reducedMotion, this.pos);
+
+    const [tx, ty] = uvToStage(this.pos.x, this.pos.y);
+    for (const { mesh, y, box } of this.screens) {
+      const hides = ty < y && tx > box[0] && tx < box[2] && ty > box[1] + 30;
+      const mat = mesh.material as THREE.MeshBasicMaterial;
+      mat.opacity += ((hides ? 0.45 : 1) - mat.opacity) * (reducedMotion ? 1 : Math.min(1, dt * 8));
+    }
 
     // 5b. Window light & mall floor lamp light animation
     this.animateNightLight(dt, reducedMotion);
@@ -1316,11 +1353,12 @@ export class Room3D {
     const goal = this.nearestFree(u, v);
     if (this.clearLine(start, goal)) return [goal];
 
-    // n columns along u by m rows along v
-    const n = Math.floor((this.floor.uMax - 2 * EDGE) / GRID + 1e-6) + 1;
-    const m = Math.floor((this.floor.vMax - 2 * EDGE) / GRID + 1e-6) + 1;
-    const cell = (x: number, count: number) => Math.max(0, Math.min(count - 1, Math.round((x - EDGE) / GRID)));
-    const at = (i: number): [number, number] => [EDGE + (i % n) * GRID, EDGE + Math.floor(i / n) * GRID];
+    // n columns along u by m rows along v. The mall has far more floor, and wider gaps.
+    const step = this.floor.uMax * this.floor.vMax > 8 ? GRID * 2.5 : GRID;
+    const n = Math.floor((this.floor.uMax - 2 * EDGE) / step + 1e-6) + 1;
+    const m = Math.floor((this.floor.vMax - 2 * EDGE) / step + 1e-6) + 1;
+    const cell = (x: number, count: number) => Math.max(0, Math.min(count - 1, Math.round((x - EDGE) / step)));
+    const at = (i: number): [number, number] => [EDGE + (i % n) * step, EDGE + Math.floor(i / n) * step];
     const free = (i: number) => {
       const [cu, cv] = at(i);
       return this.isFree(cu, cv);
@@ -1376,7 +1414,7 @@ export class Room3D {
           if (nx < 0 || ny < 0 || nx >= n || ny >= m) continue;
           const ni = ny * n + nx;
           if (ni !== g && !free(ni)) continue;
-          const c = (cost.get(cur) ?? 0) + Math.hypot(dx, dy) * GRID;
+          const c = (cost.get(cur) ?? 0) + Math.hypot(dx, dy) * step;
           if (c < (cost.get(ni) ?? Infinity)) {
             cost.set(ni, c);
             from.set(ni, cur);
@@ -1408,6 +1446,7 @@ export class Room3D {
     for (const o of this.obstacles) {
       if (Math.abs(u - o.u) < o.ru + r && Math.abs(v - o.v) < o.rv + r) return true;
     }
+    for (const o of this.rounds) if (Math.hypot(u - o.u, v - o.v) < o.r + r) return true;
     return false;
   }
 
@@ -1426,6 +1465,8 @@ export class Room3D {
     this.boilObjects = [];
     this.clickRects = [];
     this.obstacles = [];
+    this.rounds = [];
+    this.screens = [];
     this.targets.clear();
     this.exits = [];
     this.actors.clear();
@@ -1446,10 +1487,10 @@ export class Room3D {
   // 2.5D Illustrated Plane & Depth-Sorted Cutout Helpers
   // =========================================================================
 
-  private addBackdrop(artKey: string): void {
+  private addBackdrop(artKey: string, [x0, x1] = [this.floor.bounds.x0, this.floor.bounds.x1]): void {
     const mat = new THREE.MeshBasicMaterial({ map: this.getArtTexture(artKey) });
     this.tintableMats.push(mat);
-    const { x0, y0, x1, y1 } = this.floor.bounds;
+    const { y0, y1 } = this.floor.bounds;
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0), mat);
     mesh.position.set((x0 + x1) / 2, STAGE_H - (y0 + y1) / 2, -50);
     this.roomGroup.add(mesh);
@@ -1942,30 +1983,84 @@ export class Room3D {
     // Corner floor lamp obstacle so Tabby walks cleanly around the lamp base
     this.obstacles.push({ u: 0.07, v: 0.23, ru: 0.05, rv: 0.05 });
 
-    // Exit back to La Dolce Notte (recessed blush-pink doorway on left wall)
-    this.clickRects.push({ x0: 312, y0: 225, x1: 420, y1: 440, exitTo: 'trattoria' });
+    // The way into the mall's main hall (recessed blush-pink doorway on left wall)
+    this.clickRects.push({ x0: 312, y0: 225, x1: 420, y1: 440, exitTo: 'mall' });
     this.exits.push({
-      to: 'trattoria',
+      to: 'mall',
       side: 'left',
       pos: [0.14, 0.56],
       radius: 0.16,
       anchor: new THREE.Vector3(366, 218, 0),
     });
+  }
 
-    // The way into the rest of the mall, over the open front-left edge of the floor.
-    // Its radius is tiny so nobody wanders out by accident.
-    this.exits.push({
-      to: 'mall',
-      side: 'left',
-      pos: [0.5, 0.9],
-      radius: 0.04,
-      anchor: new THREE.Vector3(430, 606, 0),
-    });
+  // =========================================================================
+  // Scene 3: the mall's main hall (layout in mall.ts)
+  // =========================================================================
+
+  private buildMall(): void {
+    const { x0, x1 } = this.floor.bounds;
+    this.addBackdrop('bg.mall-left', [x0, hall.MALL_MIDDLE]);
+    this.addBackdrop('bg.mall-right', [hall.MALL_MIDDLE, x1]);
+
+    for (const d of hall.MALL_DOORS) {
+      const [bx0, by0, bx1, by1] = d.box;
+      this.clickRects.push({ x0: bx0, y0: by0, x1: bx1, y1: by1, exitTo: d.to });
+      this.exits.push({ to: d.to, side: d.side, pos: d.pos, radius: 0.1, anchor: new THREE.Vector3(...d.anchor, 0), labelWithin: 0.8 });
+    }
+
+    // Everything sorts by the middle of its foot, so Tabby can walk right round it.
+    const stand = (artKey: string, x: number, y: number, wide: number, drop: number): THREE.Mesh => {
+      const tex = this.getArtTexture(artKey);
+      return this.addFlatSprite(tex, x, y + drop, wide, wide / (aspectOf(tex) ?? 1), y * 0.05);
+    };
+    const shade = (x: number, y: number, w: number, hgt: number) => {
+      const mesh = this.addFlatSprite(this.shadowTex, x, y + hgt / 2, w, hgt, -20);
+      (mesh.material as THREE.MeshBasicMaterial).opacity = 0.45;
+    };
+
+    const { at, r, wide } = hall.FOUNTAIN;
+    const [fx, fy] = uvToStage(...at);
+    const front = r * HALF_H * Math.SQRT2;
+    shade(fx, fy + 14, wide * 1.12, front * 2.5);
+    const fountain = stand('prop.mall-hall-fountain', fx, fy, wide, front);
+    const top = fy + front - (fountain.geometry as THREE.PlaneGeometry).parameters.height;
+    this.rounds.push({ u: at[0], v: at[1], r });
+    this.screens.push({ mesh: fountain, y: fy, box: [fx - wide * 0.25, top - 10, fx + wide * 0.25, fy] });
+    const beside = at[0] + (r + 0.12) / Math.SQRT2;
+    const target = (key: string, box: [number, number, number, number], pos: [number, number], y: number, spark?: [number, number]) => {
+      this.clickRects.push({ x0: box[0], y0: box[1], x1: box[2], y1: box[3], targetKey: key });
+      this.targets.set(key, { key, stand: pos, spark, anchor: new THREE.Vector3((box[0] + box[2]) / 2, box[1] - 6, 0), depth: () => y * 0.05 });
+    };
+    target('h:fountain', [fx - wide * 0.4, fy - 60, fx + wide * 0.4, fy + front], [beside - 0.2, beside + 0.2], fy, [fx - wide * 0.24, fy + 6]);
+    target('h:painting', [fx - wide * 0.21, top, fx + wide * 0.21, fy - 70], [beside + 0.14, beside - 0.14], fy);
+
+    for (const p of hall.MALL_PROPS) {
+      const [x, y] = p.at;
+      shade(x, y + 3, p.foot[0] * 2.7, p.foot[1] * 3.4);
+      const mesh = stand(p.art, x, y, p.wide, p.foot[1]);
+      this.rounds.push(...hall.footprint(p));
+      const { height } = (mesh.geometry as THREE.PlaneGeometry).parameters;
+      if (height > TABBY_H) this.screens.push({ mesh, y, box: [x - p.wide * 0.4, y - height, x + p.wide * 0.4, y] });
+      const box: [number, number, number, number] = [x - p.wide * 0.4, y + p.foot[1] - height * 0.95, x + p.wide * 0.4, y + p.foot[1]];
+      const inFront = stageToUV(x, y + p.foot[1] + 46);
+      if (p.key) target(p.key, box, inFront, y);
+      else this.clickRects.push({ x0: box[0], y0: box[1], x1: box[2], y1: box[3], walk: clampToFloor(this.floor, ...inFront) });
+    }
   }
 
   // =========================================================================
   // Contained stores (Dead Cute, the sports store): built in stores3d.ts
   // =========================================================================
+
+  /** The way back out to the mall. The doorway itself is in the store's own painting. */
+  private addStoreDoor({ doorSide, door }: StoreRoom): void {
+    if (!doorSide) return;
+    const pos: [number, number] = door ?? (doorSide === 'right' ? [0.86, 0.1] : [0.1, 0.86]);
+    const [x, y] = uvToStage(...pos);
+    this.clickRects.push({ x0: x - 60, y0: y - 220, x1: x + 60, y1: y, exitTo: 'mall' });
+    this.exits.push({ to: 'mall', side: doorSide, pos, radius: 0.1, anchor: new THREE.Vector3(x, y - 236, 0) });
+  }
 
   private storeKit(): StoreKit {
     return {

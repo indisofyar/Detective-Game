@@ -120,6 +120,12 @@ export interface Exit {
   label: string;
   /** Which edge of the room it is on. Walking into that edge uses it. */
   side: 'left' | 'right';
+  /** It is at the front of the room: its arrow points down. */
+  front?: boolean;
+  /** The room's doorway it uses (RoomExit3D.to), if that isn't named after `to`: two exits can share a door. */
+  door?: string;
+  /** There is no room behind it yet: Tabby says this instead of going in. */
+  shut?: Line[];
   /** Where Tabby appears in the next scene, in its world px. */
   spawn: [number, number];
   when?: Condition;

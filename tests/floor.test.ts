@@ -1,3 +1,5 @@
+import { mall } from '../src/content/mall';
+import { footprint, FOUNTAIN, MALL_DOORS, MALL_FLOOR, MALL_PROPS } from '../src/ui/mall';
 import { describe, expect, it } from 'vitest';
 import { cameraOffset, clampToFloor, onFloor, SCREEN_FLOOR, STAGE_H, STAGE_W, stageToUV, uvToStage, WALK_SPEED, walkStep, type FloorPlan } from '../src/ui/floor';
 import { CLUE_TABLE, EXIT, FLOOR_ELLIPSE, GONDOLA, KITCHEN_DOOR, OTTAVIO, OVEN, PODIUM, RESTAURANT_FLOOR, STAND, TABLES, VOLCANO, WINDOWS } from '../src/ui/restaurant';
@@ -6,6 +8,7 @@ const bounds = { x0: -300, y0: -20, x1: 1900, y1: 1000 };
 const big: FloorPlan[] = [
   { shape: 'rect', uMax: 2, vMax: 1.3, bounds },
   { shape: 'round', uMax: 1.8, vMax: 1.8, bounds },
+  { shape: 'poly', uMax: 1.8, vMax: 1.8, points: [[0, 0.6], [0.6, 0], [1.8, 0], [1.8, 1.8], [1, 1.8], [1, 1], [0, 1]], bounds }, // a cut corner and a dent
 ];
 
 describe('room floors', () => {
@@ -25,6 +28,23 @@ describe('room floors', () => {
   it('a round floor has no corners', () => {
     expect(onFloor(big[1], 0.15, 0.15)).toBe(false);
     expect(onFloor(big[1], 0.9, 0.9)).toBe(true);
+  });
+});
+
+describe('the mall', () => {
+  it('has every door on the floor, clear of everything in the hall, with room to come out of it', () => {
+    for (const d of MALL_DOORS) {
+      for (const [u, v] of [d.pos, d.spawn]) {
+        expect(onFloor(MALL_FLOOR, u, v), d.to).toBe(true);
+        for (const o of [{ u: FOUNTAIN.at[0], v: FOUNTAIN.at[1], r: FOUNTAIN.r }, ...MALL_PROPS.flatMap(footprint)]) {
+          expect(Math.hypot(u - o.u, v - o.v), d.to).toBeGreaterThan(o.r + 0.05);
+        }
+      }
+      expect(Math.hypot(d.pos[0] - d.spawn[0], d.pos[1] - d.spawn[1]), d.to).toBeGreaterThan(0.15);
+    }
+  });
+  it('has a door in the hall for each of its exits', () => {
+    expect(MALL_DOORS.map((d) => [d.to, d.side])).toEqual(mall.exits.map((e) => [e.to, e.side]));
   });
 });
 

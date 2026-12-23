@@ -237,14 +237,14 @@ export class Game {
 
   // ------------------------------------------------------------------ scenes
 
-  async goto(sceneId: string, fromSide?: 'left' | 'right'): Promise<void> {
+  async goto(sceneId: string): Promise<void> {
     if (!scenes[sceneId]) throw new Error(`No scene "${sceneId}"`);
     this.goal = null;
     this.keys.clear();
     this.viewport.classList.add('fade');
     await wait(reducedMotion() ? 0 : 260);
+    const spawn = this.room.spawnForScene(sceneId, this.state.scene);
     this.state.scene = sceneId;
-    const spawn = this.room.spawnForScene(sceneId, fromSide);
     this.loadCurrentScene(spawn);
     this.persist();
     this.viewport.classList.remove('fade');
@@ -327,14 +327,14 @@ export class Game {
         const btn = h(
           'button',
           {
-            class: `exit ${e.side}${e.locked && !check(this.state, e.locked.when) ? ' locked' : ''}`,
-            'data-exit': e.to,
+            class: `exit ${e.side}${e.shut || (e.locked && !check(this.state, e.locked.when)) ? ' locked' : ''}`,
+            'data-exit': e.door ?? e.to,
           },
-          e.side === 'left' ? h('span', { class: 'arrow', 'aria-hidden': 'true' }, '←') : '',
+          e.side === 'left' && !e.front ? h('span', { class: 'arrow', 'aria-hidden': 'true' }, '←') : '',
           h('span', {}, e.label),
-          e.side === 'right' ? h('span', { class: 'arrow', 'aria-hidden': 'true' }, '→') : '',
+          e.side === 'right' || e.front ? h('span', { class: 'arrow', 'aria-hidden': 'true' }, e.front ? '↓' : '→') : '',
         );
-        this.exitButtons.set(e.to, btn);
+        this.exitButtons.set(e.door ?? e.to, btn);
         return btn;
       });
 
@@ -484,7 +484,7 @@ export class Game {
       for (const ex3d of this.room.allExits()) {
         const d = Math.hypot(ex3d.pos[0] - this.room.pos.x, ex3d.pos[1] - this.room.pos.y);
         if (d <= ex3d.radius) {
-          const exit = this.scene.exits.find((e) => e.to === ex3d.to && check(this.state, e.when));
+          const exit = this.exitAt(ex3d.to);
           if (exit) void this.useExit(exit);
           break;
         }
@@ -512,6 +512,7 @@ export class Game {
     for (const ex3d of this.room.allExits()) {
       const btn = this.exitButtons.get(ex3d.to);
       if (!btn) continue;
+      if (ex3d.labelWithin) btn.hidden = Math.hypot(ex3d.pos[0] - this.room.pos.x, ex3d.pos[1] - this.room.pos.y) > ex3d.labelWithin;
       const [sx, sy] = this.room.projectToStage(ex3d.anchor);
       btn.style.left = `${Math.max(100, Math.min(STAGE_W - 100, sx))}px`;
       btn.style.top = `${Math.max(88, Math.min(640, sy))}px`;
@@ -651,8 +652,13 @@ export class Game {
     return true;
   }
 
+  /** The exit a doorway leads through right now. */
+  private exitAt(door: string): Exit | undefined {
+    return this.scene.exits.find((e) => (e.door ?? e.to) === door && check(this.state, e.when));
+  }
+
   private walkToExit(exitTo: string): void {
-    const exit = this.scene.exits.find((x) => x.to === exitTo);
+    const exit = this.exitAt(exitTo);
     const ex3d = this.room.allExits().find((x) => x.to === exitTo);
     if (!exit || !ex3d) return;
     const dist = Math.hypot(ex3d.pos[0] - this.room.pos.x, ex3d.pos[1] - this.room.pos.y);
@@ -685,17 +691,18 @@ export class Game {
     this.exiting = true;
     this.goal = null;
     this.keys.clear();
-    if (exit.locked && !check(this.state, exit.locked.when)) {
+    const locked = exit.shut ? { say: exit.shut, then: undefined } : exit.locked && !check(this.state, exit.locked.when) ? exit.locked : null;
+    if (locked) {
       this.busy = true;
       // Nudge Tabby slightly away from the doorway so she doesn't re-trigger immediately
-      this.room.moveByWorldDelta(exit.side === 'right' ? -0.14 : 0.14, 0.12);
-      await this.say(exit.locked.say);
-      if (exit.locked.then) await this.run(exit.locked.then);
+      this.room.stepBackFrom(exit.door ?? exit.to);
+      await this.say(locked.say);
+      if (locked.then) await this.run(locked.then);
       this.busy = false;
     } else {
       this.busy = true;
       if (exit.then) await this.run(exit.then);
-      else await this.goto(exit.to, exit.side === 'right' ? 'left' : 'right');
+      else await this.goto(exit.to);
       this.busy = false;
     }
     this.exiting = false;

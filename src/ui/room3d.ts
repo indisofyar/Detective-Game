@@ -21,7 +21,7 @@ import {
 } from './floor';
 import * as hall from './mall';
 import { storeFloors } from './store-floors';
-import { buildStore, type StoreKit, type StoreRoom } from './stores3d';
+import { buildStore, HALLWAY_DOORS, type StoreKit, type StoreRoom } from './stores3d';
 import {
   makeDoorwayLightTexture,
   makeLampConeLightTexture,
@@ -327,7 +327,9 @@ export class Room3D {
 
     this.store = buildStore(sc.id, this.storeKit());
     if (this.store) {
-      this.addStoreDoor(this.store);
+      const { doorSide, door } = this.store;
+      if (sc.id === 'luxe-hallway') for (const [to, d] of Object.entries(HALLWAY_DOORS)) this.addStoreDoor(to, d.side, d.at, d.x);
+      else if (doorSide && door) this.addStoreDoor(sc.exits[0]?.to ?? 'mall', doorSide, door);
       this.pos.set(...(opts.spawn ?? this.store.spawn));
     } else if (sc.id === 'mall') {
       this.buildMall();
@@ -743,6 +745,7 @@ export class Room3D {
   spawnForScene(sceneId: string, from?: string): [number, number] | undefined {
     if (sceneId === 'trattoria') return from ? layout.STAND.fromMall : layout.STAND.wake;
     if (sceneId === 'mall') return hall.MALL_DOORS.find((d) => d.to === from)?.spawn;
+    if (sceneId === 'luxe-hallway') return HALLWAY_DOORS[from ?? 'mall']?.spawn;
     if (sceneId === 'mall-entrance') return from === 'mall' ? [0.34, 0.6] : [0.36, 0.6];
     return undefined;
   }
@@ -2107,13 +2110,14 @@ export class Room3D {
   // Contained rooms (the stores, the closet, the offices): built in stores3d.ts
   // =========================================================================
 
-  /** The way back out to the mall. The doorway itself is in the store's own painting. */
-  private addStoreDoor({ doorSide, door }: StoreRoom): void {
-    if (!doorSide) return;
-    const pos: [number, number] = door ?? (doorSide === 'right' ? [0.86, 0.1] : [0.1, 0.86]);
-    const [x, y] = uvToStage(...pos);
-    this.clickRects.push({ x0: x - 60, y0: y - 220, x1: x + 60, y1: y, exitTo: 'mall' });
-    this.exits.push({ to: 'mall', side: doorSide, pos, radius: 0.1, anchor: new THREE.Vector3(x, y - 236, 0) });
+  /** A way out of a store. The doorway itself is in the store's own painting. */
+  private addStoreDoor(to: string, side: 'left' | 'right', pos: [number, number], middle?: number): void {
+    const [px, y] = uvToStage(...pos);
+    const x = middle ?? px;
+    const half = middle ? 85 : 60;
+    this.clickRects.push({ x0: x - half, y0: y - 220, x1: x + half, y1: y, exitTo: to });
+    // In a long room, a label only shows near its door, or it would hang at the edge of the screen.
+    this.exits.push({ to, side, pos, radius: 0.1, anchor: new THREE.Vector3(x, y - 236, 0), labelWithin: middle ? 0.9 : undefined });
   }
 
   /** Somebody who stands with their feet at stage (x, y). */

@@ -71,7 +71,7 @@ export const MALL_DOORS: MallDoor[] = [
   door('janitor-closet', 'back', 0.511, 0.2, 240, 'right'),
   door('juce', 'back', 0.726, 0.68, 320, 'right'),
   door('techcrazee', 'right', 0.177, 0.55, 330, 'right'),
-  door('luxe', 'right', 0.822, 0.19, 240, 'right'),
+  door('luxe-hallway', 'right', 0.822, 0.19, 240, 'right'),
   {
     to: 'mall-entrance',
     side: 'right',

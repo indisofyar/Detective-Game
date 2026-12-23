@@ -144,6 +144,7 @@ export const art = {
   'bg.juce': 'art/backgrounds/juce.jpg',
   'bg.janitor-closet': 'art/backgrounds/janitor-closet.jpg',
   'bg.luxe': 'art/backgrounds/luxe.jpg',
+  'bg.luxe-hallway': 'art/backgrounds/luxe-hallway.jpg',
   'bg.security-room': 'art/backgrounds/security-room.jpg',
   'prop.art-counter': 'art/b3/art-counter.png',
   'prop.easel': 'art/b3/easel.png',

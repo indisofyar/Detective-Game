@@ -163,6 +163,7 @@ const builders: Record<string, (kit: StoreKit) => StoreRoom> = {
   juce: buildJuce,
   'janitor-closet': buildCloset,
   luxe: buildLuxe,
+  'luxe-hallway': buildHallway,
   'security-room': buildSecurityRoom,
 };
 
@@ -474,6 +475,21 @@ function buildLuxe(kit: StoreKit): StoreRoom {
   r.painted('model-boats', [850, 262, 1095, 395], [900, 495]);
   r.painted('round-window', [500, 130, 750, 345], [520, 480]);
   return r.done('left', [270, 530], [345, 590]);
+}
+
+/** The hallway's two doors, one at each end: where Tabby uses each, where she comes in by it, and its drawing's middle in stage px. */
+export const HALLWAY_DOORS: Record<string, { side: 'left' | 'right'; at: UV; spawn: UV; x: number }> = {
+  mall: { side: 'left', at: stageToUV(314, 564), spawn: stageToUV(410, 585), x: 250 },
+  luxe: { side: 'right', at: stageToUV(1366, 564), spawn: stageToUV(1270, 585), x: 1430 },
+};
+
+function buildHallway(kit: StoreKit): StoreRoom {
+  const r = room(kit, 'luxe-hallway');
+  r.painted('notice-board', [473, 208, 600, 332], [540, 515]);
+  r.painted('fuse-cupboard', [680, 265, 777, 480], [728, 515]);
+  r.painted('boat-picture', [857, 205, 966, 323], [911, 515]);
+  r.painted('owl-portrait', [1047, 196, 1179, 337], [1113, 515]);
+  return { spawn: HALLWAY_DOORS.mall.spawn, update: () => {}, play: async () => {} };
 }
 
 function buildSecurityRoom(kit: StoreKit): StoreRoom {

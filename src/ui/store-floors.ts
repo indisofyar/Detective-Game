@@ -2,6 +2,9 @@ import { STAGE_H, STAGE_W, stageToUV, type FloorPlan } from './floor';
 
 // The shape of each room's floor, traced from its painting in stage px (the same
 // px as the 1280 x 720 screen), going round the edge. See the mall's floor plan.
+// The hallway is longer than the screen, so the camera follows Tabby along it.
+
+const HALLWAY_LONG = 1680;
 
 const outlines: Record<string, [number, number][]> = {
   // A blob of paint
@@ -27,6 +30,10 @@ const outlines: Record<string, [number, number][]> = {
   luxe: [
     [75, 562], [452, 436], [828, 436], [1205, 562], [828, 688], [452, 688],
   ],
+  // Long and narrow, from the mall to the grand doors
+  'luxe-hallway': [
+    [60, 607], [440, 480], [1240, 480], [1620, 607], [1520, 640], [160, 640],
+  ],
   // A fan, with the screens round its curve
   'security-room': [
     [130, 517], [190, 499], [256, 484], [327, 470], [402, 460], [480, 453], [559, 448], [640, 447],
@@ -43,7 +50,7 @@ const outlines: Record<string, [number, number][]> = {
   ],
 };
 
-function floorOf(outline: [number, number][]): FloorPlan {
+function floorOf(id: string, outline: [number, number][]): FloorPlan {
   const points = outline.map(([x, y]) => stageToUV(x, y));
   const us = points.map((p) => p[0]);
   const vs = points.map((p) => p[1]);
@@ -54,8 +61,8 @@ function floorOf(outline: [number, number][]): FloorPlan {
     vMin: Math.min(...vs),
     uMax: Math.max(...us),
     vMax: Math.max(...vs),
-    bounds: { x0: 0, y0: 0, x1: STAGE_W, y1: STAGE_H },
+    bounds: { x0: 0, y0: 0, x1: id === 'luxe-hallway' ? HALLWAY_LONG : STAGE_W, y1: STAGE_H },
   };
 }
 
-export const storeFloors: Record<string, FloorPlan> = Object.fromEntries(Object.entries(outlines).map(([id, o]) => [id, floorOf(o)]));
+export const storeFloors: Record<string, FloorPlan> = Object.fromEntries(Object.entries(outlines).map(([id, o]) => [id, floorOf(id, o)]));

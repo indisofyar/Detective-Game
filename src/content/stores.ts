@@ -409,7 +409,55 @@ const luxe: Scene = {
     },
   ],
   characters: [{ character: 'montegro', at: [980, 560], height: 205, facing: 'right', conversation: 'montegro' }],
-  exits: [toMall('left')],
+  exits: [{ to: 'luxe-hallway', label: 'Hallway', side: 'left', spawn: [840, 640] }],
+};
+
+// What's behind the mall's small, plain door: shabby at the mall's end, grand at
+// the manager's. Its lines are first drafts, not from the script.
+const luxeHallway: Scene = {
+  id: 'luxe-hallway',
+  name: 'Back hallway',
+  background: 'bg.luxe-hallway',
+  width: 1697,
+  floor: { top: 505, bottom: 700 },
+  spawn: [450, 600],
+  onFirstEnter: [
+    { say: [
+      { who: 'tabby', text: 'So that’s what the small door is hiding. A very long hallway.' },
+      { who: 'tabby', mood: 'smug', text: 'Shabby at my end, velvet at the other. Somebody only decorated the half they look at.' },
+    ] },
+  ],
+  hotspots: [
+    {
+      id: 'notice-board',
+      label: 'Notice board',
+      rect: [470, 210, 130, 120],
+      look: [{ say: { who: 'tabby', text: 'Old staff rotas, and a stern note about who keeps eating whose yoghurt.' } }],
+    },
+    {
+      id: 'fuse-cupboard',
+      label: 'Cupboard',
+      rect: [680, 265, 100, 215],
+      look: [{ say: { who: 'tabby', text: 'Locked. It’s humming to itself, the way fuse boxes do.' } }],
+    },
+    {
+      id: 'boat-picture',
+      label: 'Boat picture',
+      rect: [857, 205, 110, 118],
+      look: [{ say: { who: 'tabby', text: 'A small boat on a flat sea. Somebody finds this very relaxing.' } }],
+    },
+    {
+      id: 'owl-portrait',
+      label: 'Portrait',
+      rect: [1047, 196, 132, 141],
+      look: [{ say: [
+        { who: 'tabby', text: 'An owl in splendid robes. The manager, I’d guess.' },
+        { who: 'tabby', mood: 'worried', text: 'The eyes follow you. All the way down the carpet.' },
+      ] }],
+    },
+  ],
+  characters: [],
+  exits: [toMall('left'), { to: 'luxe', label: 'Grand doors', side: 'right', spawn: [840, 640] }],
 };
 
 const securityRoom: Scene = {
@@ -655,6 +703,6 @@ const alex: Conversation = {
   shrug: [{ who: 'alex', text: 'Couldn’t tell you. If it’s not on the floor, I don’t see it.' }],
 };
 
-const rooms = [deadCute, sportsStore, brush, techcrazee, juce, janitorCloset, luxe, securityRoom];
+const rooms = [deadCute, sportsStore, brush, techcrazee, juce, janitorCloset, luxe, luxeHallway, securityRoom];
 export const storeScenes: Record<string, Scene> = Object.fromEntries(rooms.map((s) => [s.id, s]));
 export const storeConversations: Record<string, Conversation> = { zoe, freya, alvin, marcus, 'juce-robot': juceRobot, montegro, alex };

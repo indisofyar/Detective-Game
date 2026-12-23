@@ -63,6 +63,20 @@ async function useDoor(to) {
   await page.waitForTimeout(500);
 }
 
+/** Walks to a thing or a person the way a tap does, and checks that something is said. */
+async function look(key) {
+  await page.evaluate((key) => {
+    const g = window.__game;
+    window.__looked = false;
+    g.walkTo(g.room.getTarget(key).stand, async () => {
+      window.__looked = true;
+      await g.interact(g.targets.find((t) => t.key === key));
+    });
+  }, key);
+  await page.waitForFunction(() => window.__looked, null, { timeout: 30000 }).catch(() => fail(`never reached ${key}`));
+  if (!(await advance()).length) fail(`${key} said nothing`);
+}
+
 await page.goto(url + '?scene=mall');
 await page.waitForFunction(() => window.__game);
 await page.waitForTimeout(500);
@@ -90,18 +104,7 @@ for (const [x, y] of climbs) {
 }
 
 const things = part && part !== 'things' ? [] : ['h:fountain', 'h:painting', 'h:directory', 'h:bench', 'h:bin', 'h:palm', 'c:alex'];
-for (const key of things) {
-  await page.evaluate((key) => {
-    const g = window.__game;
-    window.__looked = false;
-    g.walkTo(g.room.getTarget(key).stand, async () => {
-      window.__looked = true;
-      await g.interact(g.targets.find((t) => t.key === key));
-    });
-  }, key);
-  await page.waitForFunction(() => window.__looked, null, { timeout: 30000 }).catch(() => fail(`never reached ${key}`));
-  if (!(await advance()).length) fail(`${key} said nothing`);
-}
+for (const key of things) await look(key);
 
 let doors = await page.evaluate(() => window.__game.scene.exits.map((e) => ({ to: e.to, side: e.side, shut: !!e.shut })));
 if (part) doors = doors.filter((d, i) => part === `doors-${i % 3}`);
@@ -113,6 +116,19 @@ for (const { to, side, shut } of doors) {
     if ((await scene()) !== 'mall') fail(`the shut ${to} door opened`);
   } else {
     if ((await scene()) !== to) fail(`the ${to} door led to ${await scene()}`);
+    if (to === 'luxe-hallway') {
+      // On through the grand doors, and back into the hallway at their end.
+      await page.screenshot({ path: `${out}/mall-hallway.png` });
+      for (const key of ['h:notice-board', 'h:fuse-cupboard', 'h:boat-picture', 'h:owl-portrait']) await look(key);
+      await page.screenshot({ path: `${out}/mall-hallway-far.png` });
+      await useDoor('luxe');
+      await advance();
+      if ((await scene()) !== 'luxe') fail(`the grand doors led to ${await scene()}`);
+      await useDoor('luxe-hallway');
+      await advance();
+      if ((await scene()) !== 'luxe-hallway') fail(`LUXE led back to ${await scene()}`);
+      if (!(await page.evaluate(() => window.__game.room.pos.x > window.__game.room.pos.y + 0.8))) fail('came back from LUXE at the wrong end');
+    }
     const back = await page.evaluate(() => window.__game.room.allExits().find((e) => e.to === 'mall' || window.__game.exitAt(e.to)?.to === 'mall'));
     if (!back) fail(`no way back to the mall from ${to}`);
     if (back.side === side) fail(`the door inside ${to} should be on the other side`);

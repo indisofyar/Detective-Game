@@ -78,7 +78,7 @@ export const mall: Scene = {
     store('janitor-closet', 'Janitor’s closet', 'right', 'Locked. It smells of mop.'),
     store('juce', 'JUCE', 'right', 'Something in there just whirred. I’ll come back when I’m braver.'),
     store('techcrazee', 'TechCrazee', 'right', 'Forty televisions, all watching me. Not yet.'),
-    store('luxe', 'Small door', 'right', 'No sign, no window. Somebody doesn’t want this door noticed. It’s locked.'),
+    store('luxe-hallway', 'Small door', 'right', 'No sign, no window. Somebody doesn’t want this door noticed. It’s locked.'),
     { to: 'mall-entrance', label: 'Main entrance', side: 'right', front: true, spawn: [200, 640] },
   ],
 };

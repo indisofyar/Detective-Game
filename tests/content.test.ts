@@ -144,12 +144,12 @@ describe('contained scenes', () => {
   it('are all on the chapter screen', () => {
     expect(rooms.map((r) => r.scene)).toEqual(contained.map((s) => s.id));
   });
-  it('are only joined to the mall', () => {
+  it('are only joined to the mall, the manager’s office by its hallway', () => {
     const ids = new Set(contained.map((s) => s.id));
     expect(ids.has(START_SCENE)).toBe(false);
     expect(chapters.filter((c) => ids.has(c.state().scene))).toEqual([]);
-    for (const s of contained) expect(s.exits.filter((e) => e.to !== 'mall'), s.id).toEqual([]);
-    for (const s of Object.values(scenes)) if (s.id !== 'mall') expect(s.exits.filter((e) => ids.has(e.to)), s.id).toEqual([]);
+    for (const s of contained) expect(s.exits.map((e) => e.to), s.id).toEqual([s.id === 'luxe' ? 'luxe-hallway' : 'mall']);
+    for (const s of Object.values(scenes)) if (s.id !== 'mall') expect(s.exits.map((e) => e.to).filter((to) => ids.has(to)), s.id).toEqual(s.id === 'luxe-hallway' ? ['luxe'] : []);
   });
 });
 

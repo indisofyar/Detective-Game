@@ -32,7 +32,8 @@ export interface StoreKit {
   obstacle(f: Footprint): void;
   /** A tap area in stage px. Without `key` it walks Tabby to `walk`. */
   tap(rect: [number, number, number, number], key?: string, walk?: UV): void;
-  target(key: string, stand: UV, anchor: XY, spark?: XY): void;
+  /** `spark` and `depth` place its sparkle: see RoomTarget3D. */
+  target(key: string, stand: UV, anchor: XY, spark?: XY, depth?: () => number): void;
 }
 
 export interface StoreRoom {
@@ -174,14 +175,14 @@ function buildDeadCute(kit: StoreKit): StoreRoom {
   kit.tap([zx - 62, zy - 176, zx + 62, deck[1] + 26], 'c:zoe');
   kit.target('c:zoe', [0.52, 0.3], [zx, zy - 186]);
   kit.tap([deck[0], deck[1] + 26, deck[2], deck[3]], 'h:dj-deck');
-  kit.target('h:dj-deck', [0.36, 0.4], [(deck[0] + deck[2]) / 2, deck[1] + 10], [(deck[0] + deck[2]) / 2 + 30, deck[1] + 96]);
+  kit.target('h:dj-deck', [0.36, 0.4], [(deck[0] + deck[2]) / 2, deck[1] + 10], [(deck[0] + deck[2]) / 2 + 30, deck[1] + 96], () => props.zOf(0));
 
   // One rack along the right wall, and its mirror image along the front-right edge
   const rackA = props.add('prop.clothes-rack', { u: [0.53, 0.79], v: [0.1, 0.2] });
   const rackB = props.add('prop.clothes-rack', { u: [0.82, 0.92], v: [0.52, 0.78] }, { mirror: true });
   kit.tap(rackA, 'h:clothes-racks');
   kit.tap(rackB, 'h:clothes-racks');
-  kit.target('h:clothes-racks', [0.7, 0.34], [(rackA[0] + rackA[2]) / 2, rackA[1] - 6]);
+  kit.target('h:clothes-racks', [0.7, 0.34], [(rackA[0] + rackA[2]) / 2, rackA[1] - 6], [(rackA[0] + rackA[2]) / 2, (rackA[1] + rackA[3]) / 2], () => props.zOf(1));
 
   // Dial spun: the whole floor swells purple, twice, slowly enough to be easy on the eyes.
   let flash = 0;
@@ -237,7 +238,7 @@ function buildSportsStore(kit: StoreKit): StoreRoom {
   const midY = (pyr[1] + pyr[3]) / 2;
   kit.tap([pyr[0] + 20, midY - 14, pyr[2] - 20, pyr[3]], 'h:shoe-pyramid');
   kit.tap([bx - 70, boxY - boxH, bx + 70, midY - 14], 'h:shoe-pyramid');
-  kit.target('h:shoe-pyramid', [0.4, 0.73], [bx, boxY - boxH - 8], [bx, midY + 6]);
+  kit.target('h:shoe-pyramid', [0.4, 0.73], [bx, boxY - boxH - 8], [bx, midY + 6], () => props.zOf(0));
 
   // The ladder stands against the shelves; its picture is upright, not on a footprint
   const [lx, ly] = S(0.55, 0.16);
@@ -252,7 +253,7 @@ function buildSportsStore(kit: StoreKit): StoreRoom {
   kit.tap([lx - 62, perch[1] - FREYA_HEIGHT, lx + 62, perch[1]], 'c:freya');
   kit.target('c:freya', [0.6, 0.3], [perch[0], perch[1] - FREYA_HEIGHT + 4]);
   kit.tap([lx - ladderW / 2, perch[1] + 2, lx + ladderW / 2, ly + 8], 'h:ladder');
-  kit.target('h:ladder', [0.52, 0.28], [lx, perch[1] - 6], [lx, ly - 34]);
+  kit.target('h:ladder', [0.52, 0.28], [lx, perch[1] - 6], [lx, ly - 34], () => depth(ly - 6));
 
   const baskets = props.add('prop.ball-baskets', { u: [0.79, 0.92], v: [0.5, 0.8] });
   kit.tap(baskets, undefined, [0.72, 0.66]);

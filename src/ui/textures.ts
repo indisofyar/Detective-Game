@@ -1119,3 +1119,28 @@ export function makeTorchConeLightTexture(hex: string): THREE.CanvasTexture {
   return toTexture(c);
 }
 
+/** A small cream four-pointed star with a warm glow, for things worth a look. */
+export function makeSparkleTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 176; // 4 px for each stage px, so it stays crisp on phones
+  const ctx = c.getContext('2d')!;
+  const mid = 88;
+  const tip = 29;
+  const waist = 7;
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const r = i % 2 ? waist * Math.SQRT2 : tip;
+    const a = (i * Math.PI) / 4 - Math.PI / 2;
+    ctx.lineTo(mid + Math.cos(a) * r, mid + Math.sin(a) * r);
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#fff6c9';
+  for (const [blur, colour] of [[48, 'rgba(234, 180, 69, 0.6)'], [20, 'rgba(255, 236, 160, 0.9)']] as const) {
+    ctx.shadowBlur = blur;
+    ctx.shadowColor = colour;
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}

@@ -22,6 +22,7 @@ import {
   makeLampConeLightTexture,
   makeLightPoolTexture,
   makeShadowBlobTexture,
+  makeSparkleTexture,
   makeWindowLightTexture,
   makeWindowShaftTexture,
 } from './textures';
@@ -35,6 +36,8 @@ export interface RoomTarget3D {
   anchor: THREE.Vector3;
   /** Where its sparkle sits, in stage px, if not the middle of its tap area. Must be inside the tap area. */
   spark?: [number, number];
+  /** Depth of the drawing its sparkle sits on. Left out for things painted into the backdrop. */
+  depth?: () => number;
 }
 
 export interface RoomExit3D {
@@ -106,6 +109,10 @@ interface SpriteEntity {
 
 const SPIN_SECONDS = 1.3;
 
+/** Sparkle picture size in stage px (the star is 14 of it, the rest is glow), and how far it sits in front of its thing. */
+const SPARKLE_SIZE = 44;
+const SPARKLE_LIFT = 0.03;
+
 // Mobile-first wider rectangular isometric floor diamond (widened 1.34x horizontally):
 //   (u=0, v=0) -> back corner (640, 325)
 //   (u=1, v=0) -> right corner (1133, 490)
@@ -152,6 +159,12 @@ export class Room3D {
   private scene = new THREE.Scene();
   private camera: THREE.OrthographicCamera;
   private roomGroup = new THREE.Group();
+  /** Little glints on the things Tabby can look at, sorted by depth so characters walk in front of them. */
+  private sparkleGroup = new THREE.Group();
+  private sparkles = new Map<string, THREE.Mesh>();
+  private sparkleGeom = new THREE.PlaneGeometry(SPARKLE_SIZE, SPARKLE_SIZE);
+  private sparkleMat = new THREE.MeshBasicMaterial({ map: makeSparkleTexture(), transparent: true, depthWrite: false });
+  private sparkleSeenMat = new THREE.MeshBasicMaterial({ map: this.sparkleMat.map, transparent: true, depthWrite: false, opacity: 0.45 });
 
   private textures = new Map<string, THREE.Texture>();
   private shadowTex = makeShadowBlobTexture();
@@ -253,7 +266,7 @@ export class Room3D {
     // Exact 1280x720 orthographic camera (x: 0..1280, y: 0..720 where y=720 is top!)
     this.camera = new THREE.OrthographicCamera(0, STAGE_W, STAGE_H, 0, -200, 200);
     this.camera.position.set(0, 0, 100);
-    this.scene.add(this.roomGroup);
+    this.scene.add(this.roomGroup, this.sparkleGroup);
   }
 
   /** The floor of a scene's room. */
@@ -385,6 +398,33 @@ export class Room3D {
     if (!rects.length) return undefined;
     const r = rects.reduce((a, b) => ((a.x1 - a.x0) * (a.y1 - a.y0) <= (b.x1 - b.x0) * (b.y1 - b.y0) ? a : b));
     return [(r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2];
+  }
+
+  /** Puts a sparkle on each of these things; the ones already looked at are smaller and fainter. */
+  setSparkles(list: { key: string; seen: boolean }[]): void {
+    this.sparkleGroup.clear();
+    this.sparkles.clear();
+    for (const { key, seen } of list) {
+      const mesh = new THREE.Mesh(this.sparkleGeom, seen ? this.sparkleSeenMat : this.sparkleMat);
+      mesh.userData.size = seen ? 2 / 3 : 1;
+      this.sparkles.set(key, mesh);
+      this.sparkleGroup.add(mesh);
+    }
+  }
+
+  showSparkles(visible: boolean): void {
+    this.sparkleGroup.visible = visible;
+  }
+
+  private placeSparkles(): void {
+    for (const [key, mesh] of this.sparkles) {
+      // On the middle of its tap area, so tapping the sparkle always uses the thing.
+      const p = this.tapPoint(key);
+      mesh.visible = !!p;
+      if (!p) continue;
+      mesh.position.set(p[0], STAGE_H - p[1], (this.targets.get(key)?.depth?.() ?? 0) + SPARKLE_LIFT);
+      mesh.scale.setScalar(mesh.userData.size / this.camZoom); // the same size on screen at any zoom
+    }
   }
 
   /** Shows or hides the drawings that belong to a hotspot. */
@@ -579,6 +619,7 @@ export class Room3D {
     this.camera.position.y = -this.camOffsetY;
     this.camera.updateProjectionMatrix();
 
+    this.placeSparkles();
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -1280,6 +1321,7 @@ export class Room3D {
       stand: STAND.tablecloth,
       spark: on(-52, -50), // on the hanging cloth, clear of Tabby when she crawls out
       anchor: anchor(0, -174),
+      depth: () => cTy * 0.05,
     });
 
     // --- Tabby and Bea's dinner table (only during the 'dinner' cold open) ---
@@ -1308,12 +1350,12 @@ export class Room3D {
     this.ownedBy('x:earring', earring);
     for (const o of this.tableDressing) o.visible = !isDinner;
 
-    const thing = (key: string, [ax0, ay0]: [number, number], [ax1, ay1]: [number, number], stand: [number, number], label: THREE.Vector3) => {
+    const thing = (key: string, [ax0, ay0]: [number, number], [ax1, ay1]: [number, number], stand: [number, number], label: THREE.Vector3, depth?: () => number) => {
       this.clickRects.push({ x0: ax0, y0: ay0, x1: ax1, y1: ay1, targetKey: key });
-      this.targets.set(key, { key, stand, anchor: label });
+      this.targets.set(key, { key, stand, anchor: label, depth });
     };
-    thing('h:glass', on(-55, -130), on(-25, -90), STAND.glass, anchor(-40, -134));
-    thing('h:phone', on(8, -134), on(56, -88), STAND.phone, anchor(34, -140));
+    thing('h:glass', on(-55, -130), on(-25, -90), STAND.glass, anchor(-40, -134), () => topZ);
+    thing('h:phone', on(8, -134), on(56, -88), STAND.phone, anchor(34, -140), () => topZ);
 
     // Window light also lands on the two tables nearest the windows
     this.addTabletopLight(cTx - 30, cTy - TABLE.h * 0.6, 120, cTy * 0.05 + 0.01);
@@ -1477,6 +1519,7 @@ export class Room3D {
       key: 'h:palm',
       stand: [0.76, 0.82],
       anchor: new THREE.Vector3(pX, pY - 108, 0),
+      depth: () => pY * 0.05,
     });
 
     // --- Gerald (full-body B3 sleepy basset hound paper standee with boots + flashlight beam!) ---
@@ -1515,6 +1558,7 @@ export class Room3D {
       key: 'h:computer',
       stand: [deskU - 0.14, deskV + 0.16],
       anchor: new THREE.Vector3(scrX, scrY - 28, 0),
+      depth: () => dY * 0.05,
     });
     this.obstacles.push({ u: geraldU - 0.03, v: geraldV - 0.03, ru: 0.05, rv: 0.05 });
     this.clickRects.push({ x0: gX - 58, y0: gY - 196, x1: gX + 64, y1: gY, targetKey: 'c:gerald' });
@@ -1593,7 +1637,7 @@ export class Room3D {
       obstacle: ({ u, v }) =>
         this.obstacles.push({ u: (u[0] + u[1]) / 2, v: (v[0] + v[1]) / 2, ru: (u[1] - u[0]) / 2, rv: (v[1] - v[0]) / 2 }),
       tap: ([x0, y0, x1, y1], targetKey, walk) => this.clickRects.push({ x0, y0, x1, y1, targetKey, walk }),
-      target: (key, stand, [x, y], spark) => this.targets.set(key, { key, stand, spark, anchor: new THREE.Vector3(x, y, 0) }),
+      target: (key, stand, [x, y], spark, depth) => this.targets.set(key, { key, stand, spark, depth, anchor: new THREE.Vector3(x, y, 0) }),
     };
   }
 

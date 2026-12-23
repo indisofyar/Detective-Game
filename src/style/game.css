@@ -463,15 +463,6 @@ body.trattoria-dark, #stage.trattoria-dark { background: #4f5571; }
   30%, 50%, 70% { transform: translate(-6px, 2px); } 40%, 60% { transform: translate(6px, -2px); }
 }
 
-/* Glints over things to look at (still, not animated); dimmer once looked at */
-.sparkle-layer { position: absolute; inset: 0; pointer-events: none; z-index: 11; }
-.sparkle-layer[hidden] { display: none; }
-.sparkle {
-  position: absolute; transform: translate(-50%, -50%); font-size: 18px; line-height: 1; color: #fff6c9;
-  text-shadow: 0 0 5px rgba(255, 236, 160, .9), 0 0 12px rgba(234, 180, 69, .6);
-}
-.sparkle.seen { font-size: 12px; opacity: .45; }
-
 /* Pause menu and chapter select */
 .hud-btn.pause-btn { padding: 8px 13px; }
 .pause-layer { display: grid; place-items: center; background: rgba(36, 31, 51, .72); z-index: 45; }

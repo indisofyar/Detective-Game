@@ -1,4 +1,3 @@
-import type * as THREE from 'three';
 import { artUrl } from '../content/art';
 import { characters } from '../content/characters';
 import { deductions } from '../content/deductions';
@@ -31,9 +30,6 @@ export class Game {
   readonly stage: HTMLElement;
   private viewport = h('div', { class: 'viewport' });
   private exitLayer = h('div', { class: 'exit-layer' });
-  /** Little glints over everything Tabby can look at (the tutorial says "tap anything that sparkles"). */
-  private sparkleLayer = h('div', { class: 'sparkle-layer', 'aria-hidden': 'true' });
-  private sparkles = new Map<string, HTMLElement>();
   private hudEl = h('div', { class: 'hud' });
   private promptEl = h('button', { class: 'prompt', hidden: true });
   private sayEl = h('div', { class: 'say', hidden: true });
@@ -68,7 +64,7 @@ export class Game {
   constructor(stage: HTMLElement, public state: GameState, readonly debug: boolean) {
     this.stage = stage;
     this.room = new Room3D();
-    this.viewport.append(this.room.domElement, this.sparkleLayer, this.exitLayer);
+    this.viewport.append(this.room.domElement, this.exitLayer);
 
     stage.append(this.viewport, this.hudEl, this.promptEl, this.overlayEl, this.sayEl, this.toastEl, this.fxEl);
     if (debug) stage.classList.add('debug');
@@ -303,16 +299,11 @@ export class Game {
       this.targets.push(this.actorTarget(c));
     }
 
-    this.sparkles.clear();
-    this.sparkleLayer.replaceChildren(
-      ...this.targets
+    // Little glints on everything Tabby can look at (the tutorial says "tap anything that sparkles").
+    this.room.setSparkles(
+      this.targets
         .filter((t) => t.verb === 'Look')
-        .map((t) => {
-          const seen = this.state.flags.includes(`seen:${this.scene.id}:${t.key}`);
-          const el = h('span', { class: `sparkle${seen ? ' seen' : ''}` }, '✦');
-          this.sparkles.set(t.key, el);
-          return el;
-        }),
+        .map((t) => ({ key: t.key, seen: this.state.flags.includes(`seen:${this.scene.id}:${t.key}`) })),
     );
 
     this.exitButtons.clear();
@@ -471,6 +462,7 @@ export class Game {
     const dt = Math.min(0.05, (now - (this.lastFrame || now)) / 1000);
     this.lastFrame = now;
     this.update(dt);
+    this.room.showSparkles(!this.busy);
     this.room.render(dt, reducedMotion());
     this.updateOverlays();
     requestAnimationFrame((t) => this.frame(t));
@@ -528,15 +520,6 @@ export class Game {
 
   private updateOverlays(): void {
     this.exitLayer.hidden = this.busy;
-    this.sparkleLayer.hidden = this.busy;
-    for (const [key, el] of this.sparkles) {
-      // On the middle of its tap area, so tapping the sparkle always uses the thing.
-      const p = this.room.tapPoint(key);
-      if (!p) continue;
-      const [sx, sy] = this.room.projectToStage({ x: p[0], y: p[1] } as THREE.Vector3);
-      el.style.left = `${sx}px`;
-      el.style.top = `${sy}px`;
-    }
     // Position exit pills near their 3D doorways
     for (const ex3d of this.room.allExits()) {
       const btn = this.exitButtons.get(ex3d.to);

@@ -1,11 +1,14 @@
+import { scenes } from '../src/content/scenes';
 import { describe, expect, it } from 'vitest';
 import { cameraOffset, clampToFloor, onFloor, SCREEN_FLOOR, STAGE_H, STAGE_W, stageToUV, uvToStage, WALK_SPEED, walkStep, type FloorPlan } from '../src/ui/floor';
+import { storeFloors } from '../src/ui/store-floors';
 import { CLUE_TABLE, EXIT, FLOOR_ELLIPSE, GONDOLA, KITCHEN_DOOR, OTTAVIO, OVEN, PODIUM, RESTAURANT_FLOOR, STAND, TABLES, VOLCANO, WINDOWS } from '../src/ui/restaurant';
 
 const bounds = { x0: -300, y0: -20, x1: 1900, y1: 1000 };
 const big: FloorPlan[] = [
   { shape: 'rect', uMax: 2, vMax: 1.3, bounds },
   { shape: 'round', uMax: 1.8, vMax: 1.8, bounds },
+  { shape: 'poly', uMax: 1.8, vMax: 1.8, points: [[0, 0.6], [0.6, 0], [1.8, 0], [1.8, 1.8], [1, 1.8], [1, 1], [0, 1]], bounds }, // a cut corner and a dent
 ];
 
 describe('room floors', () => {
@@ -15,7 +18,7 @@ describe('room floors', () => {
     expect(v).toBeCloseTo(0.4);
   });
   it('keeps every tap on the floor', () => {
-    for (const f of [SCREEN_FLOOR, ...big]) {
+    for (const f of [SCREEN_FLOOR, ...big, ...Object.values(storeFloors)]) {
       for (let u = -1; u < 3; u += 0.13) for (let v = -1; v < 3; v += 0.13) {
         const [cu, cv] = clampToFloor(f, u, v);
         expect(onFloor(f, cu, cv), `${f.shape} ${u},${v}`).toBe(true);
@@ -28,9 +31,18 @@ describe('room floors', () => {
   });
 });
 
+describe('the rooms off the mall', () => {
+  it('have a floor each, and it fits the screen', () => {
+    expect(Object.keys(storeFloors).sort()).toEqual(Object.values(scenes).filter((s) => s.contained).map((s) => s.id).sort());
+    for (const [id, f] of Object.entries(storeFloors)) {
+      for (const [x, y] of f.points!.map(([u, v]) => uvToStage(u, v))) expect(x >= 0 && y >= 0 && x <= STAGE_W && y <= STAGE_H, id).toBe(true);
+    }
+  });
+});
+
 describe('the camera', () => {
   it('stays still in a room that fits the screen', () => {
-    expect(cameraOffset(SCREEN_FLOOR, 1000, 600, 1)).toEqual([0, 0]);
+    for (const f of [SCREEN_FLOOR, ...Object.values(storeFloors)]) expect(cameraOffset(f, 1000, 600, 1)).toEqual([0, 0]);
   });
   it('keeps Tabby on screen and never shows past the painting', () => {
     for (const f of big) for (const zoom of [1, 1.08, 1.14]) {

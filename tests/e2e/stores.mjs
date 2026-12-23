@@ -1,4 +1,4 @@
-// Plays the two contained stores (Dead Cute, the sports store) in a real
+// Plays the contained rooms (every store, the closet and the offices) in a real
 // browser: uses everything, picks both sides of every choice, talks, and checks
 // that the player's save is left alone. Screenshots go to test-results/.
 //
@@ -93,7 +93,7 @@ await page.waitForTimeout(600);
 check('arrival', await advance(), 'Sad Sunday Morning');
 await shot('stores-1-zoe-talk');
 await page.locator('.card.topic', { hasText: 'Have you seen anything?' }).click();
-check('topic', await advance(), 'anything strange tonight');
+check('topic', await advance(), 'wandered off');
 await page.locator('.tray-leave').click();
 await advance();
 await page.waitForTimeout(600);
@@ -102,7 +102,7 @@ await use('h:dj-deck', 'on the nose');
 await choose('h:dance-floor', 'Dance', 'Spooky queen', async () => {
   await page.waitForFunction(() => window.__game.room.spin?.left < 0.8, null, { timeout: 8000, polling: 30 });
   const [u, v] = await page.evaluate(() => [window.__game.room.pos.x, window.__game.room.pos.y]);
-  if (u > 0.46 || v < 0.42) fail(`Tabby danced off the dance floor, at ${u}, ${v}`);
+  if (u < 0.27 || u > 0.63 || v < 0.31 || v > 0.67) fail(`Tabby danced off the dance floor, at ${u}, ${v}`);
   await shot('stores-3-dance');
 });
 await choose('h:dance-floor', 'Don’t dance', 'dance a little bit');
@@ -112,17 +112,17 @@ await advance();
 await page.locator('.tray-leave').click();
 await advance();
 
-// ---- The sports store, from the pause menu's chapter list
+// ---- DeKittyLon, from the pause menu's chapter list
 await page.locator('.pause-btn').click();
 await page.getByRole('button', { name: 'Chapters' }).click();
 await shot('stores-3-pause-chapters');
-await page.locator('.room-btn', { hasText: 'Sports store' }).click();
+await page.locator('.room-btn', { hasText: 'DeKittyLon' }).click();
 await page.waitForFunction(() => window.__game?.scene.id === 'sports-store', null, { timeout: 15000 });
 await page.waitForTimeout(600);
 await advance();
 await shot('stores-4-freya-talk');
 await page.locator('.card.topic', { hasText: 'What are you hiding?' }).click();
-await advance();
+check('Freya’s secret', await advance(), 'soft whirring');
 await page.locator('.tray-leave').click();
 await advance();
 await page.waitForTimeout(600);
@@ -155,6 +155,39 @@ await page.locator('.pause-btn').click();
 await page.getByRole('button', { name: 'Title screen' }).click();
 await page.locator('.title-screen').waitFor({ timeout: 15000 });
 if ((await page.evaluate((k) => localStorage.getItem(k), SAVE)) !== save) fail('going back to the title screen changed the player’s save');
+
+// ---- The other rooms, each from the chapter list: everybody, every topic and every thing in them
+const others = {
+  brush: { who: 'alvin', topics: { 'Where were you at nine?': 'pale square', 'The Moaning Lizard': 'a Monday feels' }, things: { 'alvin-computer': 'steal a painting', easel: 'Because I Was Interrupted', 'paint-shelf': 'Regret' } },
+  techcrazee: { who: 'marcus', topics: { 'The robo vacuum': 'what scares me', 'Where were you at nine?': 'DECEMBER' }, things: { workbench: 'Kevin', 'robo-vacuum': 'boot', 'old-tvs': 'plugged in' } },
+  juce: { who: 'juce-robot', topics: { 'Tonight’s orders': 'NOT ON THE MENU', 'One smoothie, please': 'FOURTEEN' }, things: { blenders: 'to sleep', 'fruit-jars': 'BESTSELLER' } },
+  'janitor-closet': { topics: {}, things: { smudge: 'sweat', 'mop-bucket': 'not to mop', boxes: 'Toilet paper', 'closet-floor': 'Small wheels' } },
+  luxe: { who: 'montegro', topics: { 'The Moaning Lizard': 'pin code', 'The boats': 'seasick', Alvin: 'at school' }, things: { 'luxe-desk': 'not one piece of paper', 'model-boats': 'rigging', 'round-window': 'moon', armchair: 'cocoa' } },
+  'security-room': { topics: {}, things: { screens: 'fuzz', 'guard-desk': 'Wordwheel', 'cork-board': 'Gerald', 'guard-chair': 'dent' } },
+};
+for (const [id, { who, topics, things }] of Object.entries(others)) {
+  await page.goto(`${url}?scene=${id}`);
+  await page.waitForFunction((id) => window.__game?.scene.id === id, id, { timeout: 15000 });
+  await page.waitForTimeout(500);
+  await advance();
+  if (who) {
+    await shot(`stores-${id}-talk`);
+    await page.locator('.tray-leave').click();
+    await advance();
+    await tap(`c:${who}`);
+    await advance();
+    for (const [label, expected] of Object.entries(topics)) {
+      await page.locator('.card.topic', { hasText: label }).click();
+      check(`${id}/${label}`, await advance(), expected);
+    }
+    await page.locator('.tray-leave').click();
+    await advance();
+  }
+  await page.waitForTimeout(500);
+  await shot(`stores-${id}`);
+  for (const [key, expected] of Object.entries(things)) await use(`h:${key}`, expected);
+}
+if ((await page.evaluate((k) => localStorage.getItem(k), SAVE)) !== save) fail('playing the rooms changed the player’s save');
 
 console.log(JSON.stringify({ ok: !errors.length, errors }, null, 2));
 await browser.close();

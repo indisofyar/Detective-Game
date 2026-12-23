@@ -80,5 +80,11 @@ export interface Room {
 
 export const rooms: Room[] = [
   { scene: 'dead-cute', title: 'Dead Cute', sub: 'Zoe’s emo store' },
-  { scene: 'sports-store', title: 'Sports store', sub: 'Freya and her shoes' },
+  { scene: 'sports-store', title: 'DeKittyLon', sub: 'Freya and her shoes' },
+  { scene: 'brush', title: 'BRUSH', sub: 'Alvin’s art store' },
+  { scene: 'techcrazee', title: 'TechCrazee', sub: 'Marcus and his gadgets' },
+  { scene: 'juce', title: 'JUCE', sub: 'The robot smoothie bar' },
+  { scene: 'janitor-closet', title: 'Janitor’s closet', sub: 'Mops, mostly' },
+  { scene: 'luxe', title: 'LUXE', sub: 'Montegro’s office' },
+  { scene: 'security-room', title: 'Security room', sub: 'Eight screens, nobody watching' },
 ];

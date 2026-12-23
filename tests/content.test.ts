@@ -137,8 +137,8 @@ describe('content references', () => {
 
 describe('contained scenes', () => {
   const contained = Object.values(scenes).filter((s) => s.contained);
-  it('are Dead Cute and the sports store', () => {
-    expect(contained.map((s) => s.id)).toEqual(['dead-cute', 'sports-store']);
+  it('are the stores, the closet and the two offices', () => {
+    expect(contained.map((s) => s.id)).toEqual(['dead-cute', 'sports-store', 'brush', 'techcrazee', 'juce', 'janitor-closet', 'luxe', 'security-room']);
   });
   it('are all on the chapter screen', () => {
     expect(rooms.map((r) => r.scene)).toEqual(contained.map((s) => s.id));

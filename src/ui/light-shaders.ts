@@ -43,7 +43,10 @@ const float DEEP=2.6; // the floor is drawn foreshortened by this much
 float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
-float flame(float s){ return .78+.3*noise(vec2(uTime*3.1,s*7.))+.1*sin(uTime*7.+s*5.)*noise(vec2(uTime,s)); }
+/** How bright a small flame is itself: a gentle flicker. */
+float flame(float s){ return .8+.3*noise(vec2(uTime*1.2,s*7.)); }
+/** How bright the light it throws on the room is: a swell too slow to notice, or whole walls seem to flash. */
+float flameLight(float s){ return .92+.06*sin(uTime*.3+s*2.); }
 float rect(vec2 p,vec2 c,vec2 h,float s){ return band(p.x,c.x-h.x,c.x+h.x,s)*band(p.y,c.y-h.y,c.y+h.y,s); }
 /** A soft glow on the screen round c. */
 float halo(vec2 c,float r){ float d=length(S-c)/r; return exp(-d*d*2.)*.7+.3*exp(-d*3.); }

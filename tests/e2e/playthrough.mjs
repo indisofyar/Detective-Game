@@ -9,6 +9,7 @@
 
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { drawLightsLessOften } from './lights.mjs';
 
 // Playwright is not a project dependency (it's big). Install it once with
 // `npm i -g playwright && npx playwright install chromium` if you don't have it.
@@ -22,6 +23,7 @@ mkdirSync(out, { recursive: true });
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+await drawLightsLessOften(page);
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -312,6 +314,7 @@ if (part !== 'mall') for (const [name, viewport] of [
   ['10-phone-upright', { width: 390, height: 844 }],
 ]) {
   const phone = await browser.newPage({ viewport, isMobile: true, hasTouch: true });
+  await drawLightsLessOften(phone);
   await phone.goto(url + '?scene=trattoria');
   await phone.waitForTimeout(3000);
   await phone.screenshot({ path: `${out}/${name}.png` });

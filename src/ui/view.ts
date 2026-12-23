@@ -4,8 +4,8 @@
 
 import { STAGE_H, STAGE_W } from './floor';
 
-/** What the screen shows, in stage px: `w` by `h`, reaching `bleedX` and `bleedY` past each side of the stage. */
-export const view = { w: STAGE_W, h: STAGE_H, bleedX: 0, bleedY: 0 };
+/** What the screen shows, in stage px: `w` by `h`, reaching `bleedX` and `bleedY` past each side of the stage. `scale` is the size of a stage px on screen. */
+export const view = { w: STAGE_W, h: STAGE_H, bleedX: 0, bleedY: 0, scale: 1 };
 
 /** The most iOS leaves out of the page's height (its status bar). A bigger difference is a keyboard or a split screen. */
 const MAX_MISSING = 100;
@@ -26,6 +26,7 @@ export function pageSize(win: [number, number], screen: [number, number], homeSc
 /** Sizes `view` for a screen `long` by `short`, and returns the stage's scale. With `fill` off, the stage keeps bars. */
 export function fitView(long: number, short: number, fill: boolean): number {
   const scale = Math.min(long / STAGE_W, short / STAGE_H);
+  view.scale = scale;
   view.w = fill ? Math.max(STAGE_W, long / scale) : STAGE_W;
   view.h = fill ? Math.max(STAGE_H, short / scale) : STAGE_H;
   view.bleedX = (view.w - STAGE_W) / 2;

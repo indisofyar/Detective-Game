@@ -66,6 +66,26 @@ export const art = {
   'photo.dinner-1': 'art/photos/dinner-1.jpg',
   'photo.dinner-2': 'art/photos/dinner-2.jpg',
   'photo.dinner-3': 'art/photos/dinner-3.jpg',
+
+  // The contained stores (src/content/stores.ts). Stand-ins drawn by
+  // tools/make-store-placeholders.mjs until the paintings are saved over them.
+  'bg.dead-cute': 'art/backgrounds/dead-cute.jpg',
+  'prop.dj-deck': 'art/b3/dj-deck.png',
+  'prop.dance-floor': 'art/b3/dance-floor.png',
+  'prop.clothes-rack': 'art/b3/clothes-rack.png',
+  'sprite.zoe': 'art/characters/zoe.png',
+  'portrait.zoe.neutral': 'art/characters/zoe-neutral.png',
+  'portrait.zoe.excited': 'art/characters/zoe-excited.png',
+  'portrait.zoe.sheepish': 'art/characters/zoe-sheepish.png',
+  'bg.sports-store': 'art/backgrounds/sports-store.jpg',
+  'prop.shoe-pyramid': 'art/b3/shoe-pyramid.png',
+  'prop.shoe-box': 'art/b3/shoe-box.png',
+  'prop.store-ladder': 'art/b3/store-ladder.png',
+  'prop.ball-baskets': 'art/b3/ball-baskets.png',
+  'sprite.freya': 'art/characters/freya.png',
+  'portrait.freya.neutral': 'art/characters/freya-neutral.png',
+  'portrait.freya.startled': 'art/characters/freya-startled.png',
+  'portrait.freya.distressed': 'art/characters/freya-distressed.png',
 } as const satisfies Record<string, string>;
 
 export type ArtKeyName = keyof typeof art;

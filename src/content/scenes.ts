@@ -1,4 +1,5 @@
 import type { Action, Scene } from '../engine/types';
+import { storeScenes } from './stores';
 
 // The opening of the game, following the Script tab of "Locked in at Closing":
 //   Cold open: dinner with Bea, a dropped earring, a bump on the head.
@@ -269,4 +270,5 @@ const mallEntrance: Scene = {
 export const scenes: Record<string, Scene> = {
   [trattoria.id]: trattoria,
   [mallEntrance.id]: mallEntrance,
+  ...storeScenes, // contained: only ?scene= opens them
 };

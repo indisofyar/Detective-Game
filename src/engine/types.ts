@@ -39,7 +39,10 @@ export type RoomMood = 'dinner' | 'dark' | 'normal';
 /** Bea and Tabby, Tabby alone, or just her tail poking out from under the cloth. */
 export type DinnerTable = 'both' | 'tabby' | 'under';
 
-export type Effect = 'blackout' | 'flash' | 'neon' | 'fade-to-black' | 'fade-from-black' | 'shake';
+export type Effect = 'blackout' | 'flash' | 'neon' | 'fade-to-black' | 'fade-from-black' | 'shake' | StoreEffect;
+
+/** Moments that belong to one of the contained stores (src/ui/stores3d.ts). */
+export type StoreEffect = 'dance-flash' | 'dance-spin' | 'nudge-box' | 'straighten-box';
 
 export type Action =
   | { say: Line | Line[] }
@@ -120,6 +123,11 @@ export interface Exit {
 export interface Scene {
   id: string;
   name: string;
+  /**
+   * Not joined to the rest of the game yet: only ?scene=<id> opens it, it has no
+   * exits, and playing it never touches the player's save.
+   */
+  contained?: boolean;
   background: ArtKey;
   /** Optional override of the background once a condition holds. */
   backgroundWhen?: { when: Condition; art: ArtKey }[];

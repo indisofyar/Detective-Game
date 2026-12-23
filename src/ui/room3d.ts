@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { characters } from '../content/characters';
 import { getCachedImage } from '../engine/preloader';
-import type { DinnerTable, RoomMood, Scene } from '../engine/types';
+import type { DinnerTable, RoomMood, Scene, StoreEffect } from '../engine/types';
 import {
   cameraOffset,
   clampToFloor,
@@ -16,6 +16,7 @@ import {
   stageToUV,
   uvToStage,
 } from './floor';
+import { buildStore, type StoreKit, type StoreRoom } from './stores3d';
 import {
   makeDoorwayLightTexture,
   makeLampConeLightTexture,
@@ -111,6 +112,7 @@ interface SpriteEntity {
   facing: 1 | -1;
 }
 
+const SPIN_SECONDS = 1.3;
 
 // Mobile-first wider rectangular isometric floor diamond (widened 1.34x horizontally):
 //   (u=0, v=0) -> back corner (640, 325)
@@ -233,6 +235,10 @@ export class Room3D {
 
   private animTime = 0;
 
+  /** The moving parts of a contained store, while Tabby is in one. */
+  private store: StoreRoom | null = null;
+  private spin: { path: [number, number][]; left: number; resolve: () => void } | null = null;
+
   // Player position in normalized room floor (u, v) coordinates [0.08 .. 0.92]
   pos = new THREE.Vector2(0.45, 0.55);
   private moving = false;
@@ -293,7 +299,10 @@ export class Room3D {
     this.neonActive = false;
     this.mood = opts.mood ?? (sc.id === 'trattoria' ? 'dark' : 'normal');
 
-    if (sc.id === 'trattoria') {
+    this.store = sc.contained ? buildStore(sc.id, this.storeKit()) : null;
+    if (this.store) {
+      this.pos.set(...(opts.spawn ?? this.store.spawn));
+    } else if (sc.id === 'trattoria') {
       this.buildTrattoria();
       this.pos.set(...(opts.spawn ?? layout.STAND.wake));
     } else {
@@ -519,7 +528,9 @@ export class Room3D {
 
     // 2. Tabby paper-standee position, depth sort, natural walk cycle, grounded idle, and 3D cardstock flip
     if (this.tabby) {
+      this.walkToSpin(dt);
       this.animateTabby(dt, reducedMotion);
+      this.animateSpin(dt);
     }
 
     // 3. Gerald & dinner friends gentle idle sway
@@ -561,6 +572,8 @@ export class Room3D {
         mat.opacity = n.baseOpacity * gentle;
       }
     }
+
+    this.store?.update(dt, this.animTime, reducedMotion, this.pos);
 
     // 5b. Window light & mall floor lamp light animation
     this.animateNightLight(dt, reducedMotion);
@@ -1568,6 +1581,79 @@ export class Room3D {
       radius: 0.04,
       anchor: new THREE.Vector3(430, 606, 0),
     });
+  }
+
+  // =========================================================================
+  // Contained stores (Dead Cute, the sports store): built in stores3d.ts
+  // =========================================================================
+
+  private storeKit(): StoreKit {
+    return {
+      root: this.roomGroup,
+      toStage: uvToStage,
+      texture: (key) => this.getArtTexture(key),
+      glowTexture: (hex) => {
+        const key = `glow:${hex}`;
+        const tex = this.textures.get(key) ?? makeLightPoolTexture(hex);
+        this.textures.set(key, tex);
+        return tex;
+      },
+      backdrop: (key) => this.addBackdrop(key),
+      sprite: (tex, x, y, w, hgt, z) => this.addFlatSprite(tex, x, y, w, hgt, z),
+      light: (tex, pts, z, opacity) => this.addLightQuad(tex, pts, z, opacity, []),
+      actor: (id, x, y, height, z) => {
+        const ent = this.createSpriteEntity(this.getArtTexture(characters[id].sprite), null, height, false);
+        ent.group.position.set(x, STAGE_H - y, z);
+        this.roomGroup.add(ent.group);
+        this.actors.set(id, ent);
+        return ent.group;
+      },
+      obstacle: ({ u, v }) =>
+        this.obstacles.push({ u: (u[0] + u[1]) / 2, v: (v[0] + v[1]) / 2, ru: (u[1] - u[0]) / 2, rv: (v[1] - v[0]) / 2 }),
+      tap: ([x0, y0, x1, y1], targetKey, walk) => this.clickRects.push({ x0, y0, x1, y1, targetKey, walk }),
+      target: (key, stand, [x, y], spark) => this.targets.set(key, { key, stand, spark, anchor: new THREE.Vector3(x, y, 0) }),
+    };
+  }
+
+  async playStoreEffect(effect: StoreEffect, reducedMotion: boolean): Promise<void> {
+    if (effect === 'dance-spin') {
+      // She may have been asked from a few steps away, so she walks onto the floor first.
+      const [u, v] = this.targets.get('h:dance-floor')?.stand ?? [this.pos.x, this.pos.y];
+      if (reducedMotion) this.pos.set(u, v);
+      else await new Promise<void>((resolve) => (this.spin = { path: this.findPath(u, v), left: SPIN_SECONDS, resolve }));
+      return;
+    }
+    await this.store?.play(effect, reducedMotion);
+  }
+
+  private walkToSpin(dt: number): void {
+    const next = this.spin?.path[0];
+    if (!this.spin || !next) return;
+    const [du, dv] = [next[0] - this.pos.x, next[1] - this.pos.y];
+    const dist = Math.hypot(du, dv);
+    const step = Math.min(dist, 0.44 * dt);
+    if (dist > 0.005) {
+      this.faceToward(next[0], next[1]);
+      this.pos.set(this.pos.x + (du / dist) * step, this.pos.y + (dv / dist) * step);
+      this.moving = true;
+    } else {
+      this.spin.path.shift();
+    }
+    if (!this.spin.path.length) void this.store?.play('dance-spin', false);
+  }
+
+  /** Tabby's one very serious spin: the paper standee turns right round, twice. */
+  private animateSpin(dt: number): void {
+    if (!this.spin || this.spin.path.length) return;
+    this.spin.left -= dt;
+    if (this.spin.left <= 0) {
+      this.spin.resolve();
+      this.spin = null;
+      return;
+    }
+    const k = 1 - this.spin.left / SPIN_SECONDS;
+    const turn = Math.cos(k * k * (3 - 2 * k) * Math.PI * 4);
+    this.tabby.mesh.scale.x *= Math.abs(turn) < 0.08 ? 0.08 : turn;
   }
 }
 

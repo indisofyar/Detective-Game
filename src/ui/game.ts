@@ -156,7 +156,7 @@ export class Game {
 
   persist(): void {
     this.state.pos = [Number(this.room.pos.x.toFixed(2)), Number(this.room.pos.y.toFixed(2))];
-    save(this.state);
+    if (!this.scene.contained) save(this.state);
     this.renderHud();
   }
 
@@ -430,8 +430,9 @@ export class Game {
           h('h2', { class: 'pause-title' }, 'Paused'),
           h('button', { class: 'big-btn', onclick: () => { layer.remove(); resolve(); } }, 'Resume'),
           soundBtn,
-          h('button', { class: 'big-btn secondary', onclick: () => chaptersView() }, 'Chapters'),
-          h('button', { class: 'big-btn secondary', onclick: () => { clearSave(); location.reload(); } }, 'Start again'),
+          // A contained scene keeps to itself: no way into the main game, and its save is left alone.
+          this.scene.contained ? '' : h('button', { class: 'big-btn secondary', onclick: () => chaptersView() }, 'Chapters'),
+          h('button', { class: 'big-btn secondary', onclick: () => { if (!this.scene.contained) clearSave(); location.reload(); } }, 'Start again'),
         );
       const chaptersView = () =>
         menu.replaceChildren(
@@ -793,7 +794,9 @@ export class Game {
 
   async effect(kind: Effect): Promise<void> {
     const motion = !reducedMotion();
-    if (kind === 'shake') {
+    if (kind === 'dance-flash' || kind === 'dance-spin' || kind === 'nudge-box' || kind === 'straighten-box') {
+      await this.room.playStoreEffect(kind, !motion);
+    } else if (kind === 'shake') {
       if (motion) {
         const el = this.room.domElement;
         el.classList.remove('shake');

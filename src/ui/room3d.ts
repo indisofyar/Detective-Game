@@ -895,14 +895,14 @@ export class Room3D {
     if (!reducedMotion) {
       for (const actor of this.actors.values()) {
         if (!actor.group.visible) continue;
-        actor.mesh.position.y = actor.height / 2 + Math.sin(this.animTime * 2.1 + 0.8) * 1.6;
-        actor.mesh.rotation.z = Math.sin(this.animTime * 1.4) * 0.01;
+        actor.mesh.position.y = actor.height / 2 + Math.sin(this.animTime * 1.7 + 0.8) * 0.7;
+        actor.mesh.rotation.z = Math.sin(this.animTime * 1.2) * 0.004;
       }
       for (let i = 0; i < this.dinnerActors.length; i++) {
         const actor = this.dinnerActors[i];
         if (!actor.group.visible) continue;
-        actor.mesh.position.y = actor.height / 2 + Math.sin(this.animTime * 2.6 + i * 1.7) * 2.2;
-        actor.mesh.rotation.z = Math.sin(this.animTime * 1.9 + i * 1.1) * 0.018;
+        actor.mesh.position.y = actor.height / 2 + Math.sin(this.animTime * 1.9 + i * 1.7) * 0.9;
+        actor.mesh.rotation.z = Math.sin(this.animTime * 1.4 + i * 1.1) * 0.007;
       }
     }
 
@@ -1037,9 +1037,9 @@ export class Room3D {
     // --- Grounded standing kinematics (boots stay anchored at y = 0) ---
     const rawBreath = Math.sin(this.animTime * 1.8) * 0.5 + 0.5;
     const breath = Math.pow(rawBreath, 1.35) - 0.45;
-    const idleScaleY = 1 + breath * 0.022;
-    const idleScaleX = 1 - breath * 0.014;
-    const idleTilt = Math.sin(this.animTime * 0.92) * 0.008;
+    const idleScaleY = 1 + breath * 0.011;
+    const idleScaleX = 1 - breath * 0.007;
+    const idleTilt = Math.sin(this.animTime * 0.92) * 0.003;
 
     const lift = walkLift * wb;
     const scaleY = idleScaleY * (1 - wb) + walkScaleY * wb;

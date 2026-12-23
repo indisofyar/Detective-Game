@@ -102,7 +102,8 @@ await use('h:dj-deck', 'on the nose');
 await choose('h:dance-floor', 'Dance', 'Spooky queen', async () => {
   await page.waitForFunction(() => window.__game.room.spin?.left < 0.8, null, { timeout: 8000, polling: 30 });
   const [u, v] = await page.evaluate(() => [window.__game.room.pos.x, window.__game.room.pos.y]);
-  if (u < 0.27 || u > 0.63 || v < 0.31 || v > 0.67) fail(`Tabby danced off the dance floor, at ${u}, ${v}`);
+  const [x, y] = [640 + (u - v) * 493, 325 + (u + v) * 165];
+  if (x < 440 || x > 735 || y < 398 || y > 521) fail(`Tabby danced off the dance floor, at ${x}, ${y}`);
   await shot('stores-3-dance');
 });
 await choose('h:dance-floor', 'Don’t dance', 'dance a little bit');

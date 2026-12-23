@@ -170,38 +170,39 @@ const builders: Record<string, (kit: StoreKit) => StoreRoom> = {
 // Dead Cute: Zoe behind her decks, a lit dance floor, racks of black clothes
 // =========================================================================
 
+/** The corners of the painted floor tiles under the dance floor, in stage px, row by row. */
+const DANCE_TILES: XY[][] = [
+  [[438, 388], [515, 391], [588, 392], [661, 395], [735, 398]],
+  [[427, 425], [511, 428], [592, 431], [671, 434], [756, 435]],
+  [[411, 467], [506, 470], [596, 473], [685, 476], [777, 477]],
+  [[394, 521], [498, 525], [600, 527], [704, 530], [808, 530]],
+];
+
 function buildDeadCute(kit: StoreKit): StoreRoom {
   kit.backdrop('bg.dead-cute');
   const props = new Props(kit);
   const S = kit.toStage;
 
-  // The dance floor lies flat, so Tabby walks over it. Each square has its own light.
-  const floor: Footprint = { u: [0.27, 0.63], v: [0.31, 0.67] };
-  const fl = kit.texture('prop.dance-floor');
-  const [fx0] = S(floor.u[0], floor.v[1]);
-  const [fx1] = S(floor.u[1], floor.v[0]);
-  const [, fy0] = S(floor.u[0], floor.v[0]);
-  const [, fy1] = S(floor.u[1], floor.v[1]);
-  kit.sprite(fl, (fx0 + fx1) / 2, fy1, fx1 - fx0, fy1 - fy0, -20);
-
-  const N = 4;
+  // The dance floor lies flat, so Tabby walks over it. Its panels cover four by three of
+  // the painted tiles, corner to corner, and each has its own light.
+  const [fx0, fy0, fx1, fy1] = [386, 380, 816, 540];
+  kit.sprite(kit.texture('prop.dance-floor'), (fx0 + fx1) / 2, fy1, fx1 - fx0, fy1 - fy0, -20);
   const violet = kit.glowTexture('#b06bff');
   const pink = kit.glowTexture('#ff7fb0');
   const squares: { mat: THREE.MeshBasicMaterial; phase: number }[] = [];
-  for (let i = 0; i < N; i++) {
-    for (let j = 0; j < N; j++) {
-      const g = (floor.u[1] - floor.u[0]) / N;
-      const u = floor.u[0] + i * g;
-      const v = floor.v[0] + j * g;
-      const pad = g * 0.32; // the glow fades out toward its edge, so let it spill over
-      const quad = [S(u - pad, v - pad), S(u + g + pad, v - pad), S(u + g + pad, v + g + pad), S(u - pad, v + g + pad)];
-      const mesh = kit.light((i + j) % 2 ? pink : violet, quad, -19, 0.3);
-      squares.push({ mat: mesh.material as THREE.MeshBasicMaterial, phase: (i * 5 + j * 3) % 7 });
+  for (let r = 0; r + 1 < DANCE_TILES.length; r++) {
+    for (let c = 0; c + 1 < DANCE_TILES[r].length; c++) {
+      const tile = [DANCE_TILES[r][c], DANCE_TILES[r][c + 1], DANCE_TILES[r + 1][c + 1], DANCE_TILES[r + 1][c]];
+      const mx = tile.reduce((sum, p) => sum + p[0], 0) / 4;
+      const my = tile.reduce((sum, p) => sum + p[1], 0) / 4;
+      const quad = tile.map(([x, y]): XY => [mx + (x - mx) * 1.6, my + (y - my) * 1.6]); // the glow fades out toward its edge, so let it spill over
+      const mesh = kit.light((r + c) % 2 ? pink : violet, quad, -19, 0.3);
+      squares.push({ mat: mesh.material as THREE.MeshBasicMaterial, phase: (r * 5 + c * 3) % 7 });
     }
   }
-  const [cx, cy] = S(0.45, 0.49);
-  kit.tap([cx - 120, cy - 42, cx + 120, cy + 42], 'h:dance-floor');
-  kit.target('h:dance-floor', [0.45, 0.49], [cx, cy - 178], [cx, cy]);
+  const [cx, cy] = [600, 460];
+  kit.tap([cx - 150, cy - 55, cx + 150, cy + 55], 'h:dance-floor');
+  kit.target('h:dance-floor', stageToUV(cx, cy + 8), [cx, cy - 178], [cx, cy]);
 
   // Purple light: off the neon heart, and washing up from the dance floor
   const neon = kit.light(pink, [[540, 110], [665, 110], [665, 250], [540, 250]], -18, 0.5);

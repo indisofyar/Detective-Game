@@ -11,6 +11,7 @@ import { h, nextTap, reducedMotion, toStagePoint, wait } from './dom';
 import { clampToFloor, STAGE_W } from './floor';
 import { paintedClock } from './clock';
 import { roundPortrait } from './portrait';
+import { CloseUpLayer } from './closeup';
 import { Notebook } from './notebook';
 import { Room3D } from './room3d';
 import { sound } from './sound';
@@ -45,6 +46,11 @@ export class Game {
   busy = false;
   cameraMode = false;
   notebookUnseen = false;
+  /** The camera button pulses until it's first used. */
+  private cameraUnseen = false;
+  private closeUp = new CloseUpLayer(this.overlayEl);
+  /** The paw that shows a new player where to tap: first the floor, then a sparkle. */
+  private hint: { step: 'walk' | 'look'; from: [number, number]; paw: HTMLElement; ring: HTMLElement } | null = null;
   private talkOpen = false;
   private paused = false;
   onLine: ((line: Line) => void) | null = null;
@@ -117,6 +123,12 @@ export class Game {
       } else if ('effect' in a) await this.effect(a.effect);
       else if ('roomMood' in a) this.setRoomMood(a.roomMood);
       else if ('dinnerTable' in a) this.room.setDinnerTable(a.dinnerTable);
+      else if ('moment' in a) await this.room.play(a.moment);
+      else if ('nudge' in a) this.room.nudge(`h:${a.nudge}`);
+      else if ('view' in a) this.room.setView(a.view);
+      else if ('placeName' in a) await this.placeName(a.placeName, a.sub);
+      else if ('closeUp' in a) this.closeUp.show(a.closeUp);
+      else if ('pulse' in a) await this.pulse(a.pulse);
       else if ('photoReel' in a) await this.photoReel(a.photoReel);
       else if ('title' in a) await this.titleCard(a.title, a.sub);
       else if ('textCard' in a) await this.textCard(a.textCard, a.sub, a.style, a.hold);
@@ -164,6 +176,7 @@ export class Game {
     const wasBusy = this.busy;
     this.busy = true;
     this.sayEl.hidden = false;
+    this.room.captioned = true;
     for (const line of lines) {
       this.onLine?.(line);
       const ch = characters[line.who];
@@ -186,6 +199,7 @@ export class Game {
       await nextTap(this.stage);
     }
     this.sayEl.hidden = true;
+    this.room.captioned = false;
     this.busy = wasBusy;
   }
 
@@ -304,7 +318,7 @@ export class Game {
     // Little glints on everything Tabby can look at (the tutorial says "tap anything that sparkles").
     this.room.setSparkles(
       this.targets
-        .filter((t) => t.verb === 'Look')
+        .filter((t) => t.verb === 'Look' && (!this.cameraMode || t.photo)) // with the camera out, only what's worth a photo
         .map((t) => ({ key: t.key, seen: this.state.flags.includes(`seen:${this.scene.id}:${t.key}`) })),
     );
 
@@ -362,7 +376,7 @@ export class Game {
         h(
           'button',
           {
-            class: `hud-btn camera-btn${this.cameraMode ? ' on' : ''}`,
+            class: `hud-btn camera-btn${this.cameraMode ? ' on' : ''}${this.cameraUnseen ? ' unseen' : ''}`,
             hidden: !hasCamera,
             'aria-pressed': String(this.cameraMode),
             'aria-keyshortcuts': 'C',
@@ -395,6 +409,7 @@ export class Game {
   private toggleCamera(): void {
     if (this.busy || !this.state.flags.includes('has-camera')) return;
     this.cameraMode = !this.cameraMode;
+    this.cameraUnseen = false;
     this.room.setZoom(this.cameraMode ? 1.08 : 1.0);
     this.render();
   }
@@ -467,6 +482,7 @@ export class Game {
     this.room.showSparkles(!this.busy);
     this.room.render(dt, reducedMotion());
     this.updateOverlays();
+    this.updateHint();
     requestAnimationFrame((t) => this.frame(t));
   }
 
@@ -547,6 +563,32 @@ export class Game {
     } else {
       this.promptEl.hidden = true;
       this.promptKey = null;
+    }
+  }
+
+  /** Shows a new player how to walk and how to look at things, by pointing. Goes once they've done both. */
+  private updateHint(): void {
+    const learnt = this.state.scene !== 'trattoria' || this.state.flags.some((f) => f === 'has-camera' || f.startsWith('seen:trattoria:'));
+    if (this.busy || this.paused || learnt) {
+      this.hint?.paw.remove();
+      this.hint?.ring.remove();
+      if (learnt) this.hint = null;
+      return;
+    }
+    const { x, y } = this.room.pos;
+    this.hint ??= {
+      step: 'walk',
+      from: [x, y],
+      paw: h('div', { class: 'paw', 'aria-hidden': 'true' }, pawIcon()),
+      ring: h('div', { class: 'paw-ring', 'aria-hidden': 'true' }),
+    };
+    const { paw, ring, from } = this.hint;
+    if (Math.hypot(x - from[0], y - from[1]) > 0.12) this.hint.step = 'look';
+    const [px, py] = this.room.hintPoint(this.hint.step === 'look' ? 'h:tablecloth' : undefined);
+    for (const el of [paw, ring]) {
+      if (!el.isConnected) this.viewport.append(el);
+      el.style.left = `${px}px`;
+      el.style.top = `${py}px`;
     }
   }
 
@@ -712,6 +754,7 @@ export class Game {
       // Nudge Tabby slightly away from the doorway so she doesn't re-trigger immediately
       this.room.moveByWorldDelta(exit.side === 'right' ? -0.14 : 0.14, 0.12);
       await this.say(exit.locked.say);
+      if (exit.locked.then) await this.run(exit.locked.then);
       this.busy = false;
     } else {
       this.busy = true;
@@ -844,6 +887,44 @@ export class Game {
     layer.classList.add('out');
     await wait(reducedMotion() ? 0 : 700);
     layer.remove();
+  }
+
+  /** The name of the place, over the room. */
+  private async placeName(name: string, sub?: string): Promise<void> {
+    const el = h('div', { class: 'place-name' }, h('b', {}, name), sub ? h('span', {}, sub) : '');
+    this.overlayEl.append(el);
+    await Promise.race([wait(2600), nextTap(this.stage)]);
+    el.classList.add('out');
+    setTimeout(() => el.remove(), 600);
+  }
+
+  private async pulse(button: 'camera' | 'notebook'): Promise<void> {
+    if (button === 'notebook') {
+      this.notebookUnseen = true;
+      this.renderHud();
+      return;
+    }
+    // Out of her pocket, held up for a moment, then onto its button.
+    const target = this.room.projectToStage(this.room.tabbyHead());
+    const found = h('div', { class: 'found-camera', role: 'img', 'aria-label': 'Tabby finds her camera' }, cameraIcon());
+    found.style.left = `${target[0]}px`;
+    found.style.top = `${Math.max(100, target[1])}px`;
+    this.overlayEl.append(found);
+    sound.play('clue.react');
+    await Promise.race([wait(1500), nextTap(this.stage)]);
+    this.renderHud();
+    const btn = this.hudEl.querySelector('.camera-btn');
+    if (btn && !reducedMotion()) {
+      const b = btn.getBoundingClientRect();
+      const [x, y] = toStagePoint(this.stage, b.left + b.width / 2, b.top + b.height / 2);
+      found.style.left = `${x}px`;
+      found.style.top = `${y}px`;
+      found.classList.add('stow');
+      await wait(550);
+    }
+    found.remove();
+    this.cameraUnseen = true;
+    this.renderHud();
   }
 
   private async titleCard(title: string, sub?: string): Promise<void> {
@@ -983,6 +1064,10 @@ const svgIcon = (path: string) => {
 const cameraIcon = () =>
   svgIcon(
     '<path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/>',
+  );
+const pawIcon = () =>
+  svgIcon(
+    '<g fill="#2b2735" stroke="#fbf5e8" stroke-width="1.1"><ellipse cx="12" cy="8.2" rx="6.2" ry="5.6"/></g><g fill="#f0a3a3"><ellipse cx="12" cy="9.8" rx="2.6" ry="2"/><circle cx="8.4" cy="7.4" r="1.1"/><circle cx="10.7" cy="5.5" r="1.1"/><circle cx="13.3" cy="5.5" r="1.1"/><circle cx="15.6" cy="7.4" r="1.1"/></g>',
   );
 const pauseIcon = () => svgIcon('<path d="M8 5v14M16 5v14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>');
 const notebookIcon = () =>

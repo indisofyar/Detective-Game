@@ -36,13 +36,19 @@ export interface Line {
 
 export type RoomMood = 'dinner' | 'dark' | 'normal';
 
-/** Bea and Tabby, Tabby alone, or just her tail poking out from under the cloth. */
-export type DinnerTable = 'both' | 'tabby' | 'under';
+/** Both of them (Tabby happy, or mid-moan), Tabby alone (happy, or losing her earring), or just her tail poking out from under the cloth. */
+export type DinnerTable = 'happy' | 'both' | 'waiting' | 'tabby' | 'under';
 
 export type Effect = 'blackout' | 'flash' | 'neon' | 'fade-to-black' | 'fade-from-black' | 'shake' | StoreEffect;
 
 /** Moments that belong to one of the contained stores (src/ui/stores3d.ts). */
 export type StoreEffect = 'dance-flash' | 'dance-spin' | 'nudge-box' | 'straighten-box';
+
+/** Things that happen in the restaurant without a caption (Room3D.play). */
+export type Moment = 'earring-drop' | 'duck' | 'cloth-twitch' | 'crawl-out' | 'stretch' | 'neon-buzz';
+
+/** Something Tabby holds up close: it fills the screen behind the dialogue (src/ui/closeup.ts). */
+export type CloseUp = 'checklist' | 'final-notice' | 'ottavio' | 'reflection' | 'bump';
 
 export type Action =
   | { say: Line | Line[] }
@@ -54,6 +60,17 @@ export type Action =
   | { roomMood: RoomMood }
   /** Who is at the table during the dinner cold open. */
   | { dinnerTable: DinnerTable }
+  /** An animation in the room; the next action waits for it. */
+  | { moment: Moment }
+  /** The hotspot with this id gives a little shake (the oven flares) while the next action runs. */
+  | { nudge: string }
+  /** The camera moves in on the dinner table, or back out to follow Tabby. */
+  | { view: 'table' | 'room' }
+  /** The name of the place, over the room, for a moment. */
+  | { placeName: string; sub?: string }
+  | { closeUp: CloseUp | null }
+  /** Makes a button at the top pulse until it's used. 'camera' also shows Tabby finding it. */
+  | { pulse: 'camera' | 'notebook' }
   | { wait: number }
   | { photoReel: ArtKey[] }
   | { title: string; sub?: string }
@@ -115,7 +132,7 @@ export interface Exit {
   spawn: [number, number];
   when?: Condition;
   /** If set and the condition fails, the exit says this instead. */
-  locked?: { when: Condition; say: Line[] };
+  locked?: { when: Condition; say: Line[]; then?: Action[] };
   /** Runs instead of going to `to`, for a way out that has no room behind it yet. */
   then?: Action[];
 }

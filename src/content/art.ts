@@ -2,7 +2,7 @@
 // Every entry is preloaded and decoded upfront before the game starts.
 
 export const art = {
-  // The round restaurant (1920 x 1080; layout in src/ui/restaurant.ts)
+  // The round restaurant (2500 x 1406, shown at 1920 x 1080; layout in src/ui/restaurant.ts)
   'bg.trattoria-round': 'art/backgrounds/trattoria-round.jpg',
 
   // Empty B3 torn-paper isometric diorama room plates (16:9, A/B hand-drawn boil frames)
@@ -16,10 +16,22 @@ export const art = {
   'prop.table-clues': 'art/b3/table-clues.png',
   'prop.table-candle': 'art/b3/table-candle.png',
   'prop.table-shakers': 'art/b3/table-shakers.png',
-  // Tabby and Bea's dinner in the cold open: the same table three times, so it can be swapped
+  'prop.table-meal': 'art/b3/table-meal.png',
+  'prop.dessert-trolley': 'art/b3/dessert-trolley.png',
+  'prop.coat-stand': 'art/b3/coat-stand.png',
+  'prop.wine-rack': 'art/b3/wine-rack.png',
+  'wall.volcano': 'art/b3/wall-volcano.png',
+  'wall.gondola': 'art/b3/wall-gondola.png',
+  'wall.ottavio': 'art/b3/wall-ottavio.png',
+  // Tabby and Bea's dinner in the cold open: the same table each time, so it can be swapped
+  'prop.dinner-happy': 'art/b3/dinner-happy.png',
+  'prop.dinner-waiting': 'art/b3/dinner-waiting.png',
   'prop.dinner-both': 'art/b3/dinner-both.png',
   'prop.dinner-tabby': 'art/b3/dinner-tabby.png',
   'prop.dinner-under': 'art/b3/dinner-under.png',
+  // Her empty seat, and Tabby on her own, for when she slides under the table
+  'prop.dinner-table': 'art/b3/dinner-table.png',
+  'prop.dinner-seat': 'art/b3/dinner-seat.png',
   'prop.earring': 'art/b3/earring.png',
   'prop.mall-bench': 'art/b3/mall-bench.png',
   'prop.mall-palm': 'art/b3/mall-palm.png',
@@ -55,6 +67,7 @@ export const art = {
 
   // B3 dialogue portraits (transparent PNG, head and shoulders, one per mood)
   'portrait.tabby.neutral': 'art/characters/tabby-neutral.png',
+  'portrait.tabby.happy': 'art/characters/tabby-happy.png',
   'portrait.tabby.worried': 'art/characters/tabby-worried.png',
   'portrait.tabby.smug': 'art/characters/tabby-smug.png',
   'portrait.gerald.neutral': 'art/characters/gerald-neutral.png',

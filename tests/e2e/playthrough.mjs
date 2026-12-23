@@ -195,7 +195,8 @@ const leave = async () => {
 
 /** Taps through captions until one contains `text`. */
 async function until(text) {
-  for (let i = 0; i < 60; i++) {
+  const end = Date.now() + 60000;
+  while (Date.now() < end) {
     if ((await page.locator('.say-text:visible').first().textContent({ timeout: 1000 }).catch(() => ''))?.includes(text)) return;
     await page.locator('.say:visible').first().click({ timeout: 2000 }).catch(() => {});
     await page.waitForTimeout(150);
@@ -208,10 +209,10 @@ if (part !== 'mall') {
   await page.getByRole('button', { name: /Start|New game/ }).click({ timeout: 15000 });
   await page.waitForTimeout(1500);
   await shot('01-dinner');
-  await until('Bea heads to');
+  await until('So good to see you');
+  await shot('01-dinner-close');
+  await until('not my good earring');
   await shot('02-earring');
-  await until('She ducks');
-  await shot('02-under-the-table');
   await until('guess she left');
   await page.locator('.say:visible').click();
   await page.locator('.clock-card').waitFor({ timeout: 30000 }).catch(() => fail('no clock after Bea leaves'));
@@ -236,6 +237,7 @@ if (part !== 'mall') {
   await photograph('h:checklist');
   await use('h:staff-photo');
   await use('h:windows');
+  for (const key of ['oven', 'garlic', 'kitchen-door', 'volcano', 'gondola', 'wine-rack', 'dessert-trolley', 'coat-stand', 'table-meal']) await use(`h:${key}`);
   await solve('Why did everyone leave without me?', ['Bea’s text', 'under the table', 'Ottavio'], { expectWrong: 'what did he tick' });
   await solve('Why did everyone leave without me?', ['Bea’s text', 'under the table', 'all guests out']);
 }

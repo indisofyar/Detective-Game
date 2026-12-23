@@ -45,6 +45,7 @@ for (const s of Object.values(scenes)) {
     if (c.photo) { refs.art.push(c.photo.art); walkActions(c.photo.then, refs); }
   }
   for (const e of s.exits) {
+    walkActions(e.locked?.then, refs);
     if (e.then) walkActions(e.then, refs);
     else refs.scenes.push(e.to);
   }
@@ -97,6 +98,16 @@ describe('content references', () => {
       return !ch || (l.mood !== undefined && !ch.portraits[l.mood]);
     });
     expect(bad).toEqual([]);
+  });
+  it('the restaurant shows what happens instead of narrating it', () => {
+    const out = { words: [], art: [], scenes: [], talks: [], lines: [] as Line[] };
+    walkActions(coldOpen, out);
+    for (const hs of scenes.trattoria.hotspots) {
+      walkActions(hs.look, out);
+      walkActions(hs.photo?.then, out);
+    }
+    for (const e of scenes.trattoria.exits) out.lines.push(...(e.locked?.say ?? []));
+    expect(out.lines.filter((l) => l.who === 'narrator')).toEqual([]);
   });
   it('every deduction quip names a real blank and word', () => {
     for (const d of deductions) {

@@ -29,17 +29,23 @@ export const TABLE = { w: 164, h: 154 };
 /** The table Tabby wakes under. */
 export const CLUE_TABLE: Pt = [813, 517];
 /** The other tables, back row first. */
-export const TABLES: Pt[] = [[482, 520], [1069, 582], [133, 885], [494, 971], [816, 967], [1170, 877]];
+export const TABLES: Pt[] = [[482, 520], [1069, 582], [133, 885], [816, 967], [1170, 877]];
 
 export const WINDOWS: Box[] = [[396, 126, 521, 321], [605, 118, 731, 311]];
 export const KITCHEN_DOOR: Box = [178, 219, 324, 511];
-export const OVEN: Box = [-221, 110, 180, 706];
+/** The oven itself, not the counter in front of it. */
+export const OVEN: Box = [-170, 360, 75, 590];
 export const OVEN_MOUTH: Pt = [5, 468];
 export const VOLCANO: Box = [794, 209, 915, 304];
 export const GONDOLA: Box = [961, 235, 1073, 342];
 export const OTTAVIO: Box = [1114, 264, 1207, 388];
+/** The garlic, chillies and salami on their rail. */
+export const GARLIC: Box = [912, 100, 1245, 262];
 export const EXIT: Box = [1274, 292, 1426, 611];
 export const PODIUM: Box = [1345, 556, 1449, 721];
+
+/** Open floor near where Tabby wakes, for the "tap to walk" paw. */
+export const HINT_FLOOR: Pt = [1060, 700];
 
 /** Where Tabby stands, in floor (u, v). */
 export const STAND = {
@@ -50,6 +56,10 @@ export const STAND = {
   windows: stageToUV(645, 500),
   ottavio: stageToUV(1200, 640),
   podium: stageToUV(1330, 740),
+  oven: stageToUV(225, 640),
+  kitchenDoor: stageToUV(262, 545),
+  volcano: stageToUV(930, 545),
+  gondola: stageToUV(960, 560),
   exit: stageToUV(1353, 610),
   fromMall: stageToUV(1290, 690),
 };
@@ -63,4 +73,28 @@ export const SOLID: [number, number, number, number][] = [
   [0, 1.9, 0.36, 2.1],
   // the host podium
   [1.84, 0.3, 1.96, 0.42],
+];
+
+/** Things painted into the room that Tabby can look at: hotspot, tap area, stand point. */
+export const PAINTED: [string, Box, [number, number]][] = [
+  ['h:oven', OVEN, STAND.oven],
+  ['h:kitchen-door', KITCHEN_DOOR, STAND.kitchenDoor],
+  ['h:garlic', GARLIC, STAND.gondola],
+  ['h:volcano', VOLCANO, STAND.volcano],
+  ['h:gondola', GONDOLA, STAND.gondola],
+];
+
+/** Pictures hung over the small painted ones: corners clockwise from top left. */
+export const PICTURES: { key: string; art: string; corners: Pt[] }[] = [
+  { key: 'h:volcano', art: 'wall.volcano', corners: [[791, 203], [917, 212], [914, 308], [789, 296]] },
+  { key: 'h:gondola', art: 'wall.gondola', corners: [[959, 231], [1079, 252], [1074, 346], [956, 327]] },
+  { key: 'h:staff-photo', art: 'wall.ottavio', corners: [[1112, 256], [1212, 274], [1206, 392], [1107, 371]] },
+];
+
+/** Furniture with a story: front foot, height in px, and half its footprint in floor (u, v). */
+export const PROPS: { key: string; art: string; at: Pt; h: number; foot: [number, number]; stand?: Pt }[] = [
+  { key: 'h:wine-rack', art: 'prop.wine-rack', at: [945, 494], h: 104, foot: [0.05, 0.05] },
+  { key: 'h:dessert-trolley', art: 'prop.dessert-trolley', at: [628, 745], h: 118, foot: [0.07, 0.07] },
+  { key: 'h:coat-stand', art: 'prop.coat-stand', at: [1226, 598], h: 165, foot: [0.03, 0.03] },
+  { key: 'h:table-meal', art: 'prop.table-meal', at: [494, 971], h: TABLE.h, foot: [0.085, 0.085], stand: [604, 940] }, // beside it, not in front of the plate
 ];

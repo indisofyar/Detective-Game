@@ -881,7 +881,8 @@ export function makeKeypadTexture(): THREE.CanvasTexture {
   return toTexture(c);
 }
 
-export function makeLightPoolTexture(hex: string): THREE.CanvasTexture {
+/** A round glow. `grain` rubs crayon specks into it; leave it out for light seen on walls and tables. */
+export function makeLightPoolTexture(hex: string, grain = true): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(256, 256);
   const rand = seededRand(77);
   const grad = ctx.createRadialGradient(128, 128, 12, 128, 128, 124);
@@ -892,7 +893,7 @@ export function makeLightPoolTexture(hex: string): THREE.CanvasTexture {
   ctx.fillRect(0, 0, 256, 256);
 
   ctx.globalCompositeOperation = 'destination-out';
-  for (let i = 0; i < 1600; i++) {
+  for (let i = 0; grain && i < 1600; i++) {
     ctx.fillStyle = `rgba(0,0,0,${0.12 + rand() * 0.36})`;
     ctx.fillRect(rand() * 256, rand() * 256, 2 + rand() * 3, 2 + rand() * 3);
   }
@@ -913,12 +914,11 @@ export function makeShadowBlobTexture(): THREE.CanvasTexture {
 
 /**
  * The light that falls through an arched window: a soft arch with the window's
- * bars left dark, rubbed with crayon grain. Used for the glowing glass and,
- * skewed onto the floor, for the pane-shaped pool of light it throws.
+ * bars left dark and every edge blurred. Used for the glowing glass and,
+ * laid on the floor, for the pane-shaped pool of light it throws.
  */
 export function makeWindowLightTexture(hex: string): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(256, 400);
-  const rand = seededRand(57);
   const arch = (inset: number) => {
     ctx.beginPath();
     ctx.moveTo(8 + inset, 392 - inset);
@@ -952,61 +952,16 @@ export function makeWindowLightTexture(hex: string): THREE.CanvasTexture {
   ctx.lineTo(248, 260);
   ctx.stroke();
 
-  // Crayon tooth
-  ctx.shadowBlur = 0;
-  for (let i = 0; i < 1400; i++) {
-    ctx.fillStyle = `rgba(0,0,0,${0.08 + rand() * 0.3})`;
-    ctx.fillRect(rand() * 256, rand() * 400, 1.5 + rand() * 3, 1.5 + rand() * 2.5);
-  }
   ctx.globalCompositeOperation = 'source-over';
-  return toTexture(c);
-}
 
-/** A slanting beam of window light: rounded arch crown with soft top fade, fading smoothly to the floor. */
-export function makeWindowShaftTexture(hex: string): THREE.CanvasTexture {
-  const [c, ctx] = makeCanvas(256, 256);
-  const rand = seededRand(91);
-
-  const grad = ctx.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0.0, hex + '00');
-  grad.addColorStop(0.16, hex + 'a8');
-  grad.addColorStop(0.58, hex + '44');
-  grad.addColorStop(1.0, hex + '00');
-
-  // Rounded arch crown so no straight diagonal cutoff shows above or across the window arch
-  ctx.save();
-  ctx.shadowColor = hex;
-  ctx.shadowBlur = 16;
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.moveTo(14, 256);
-  ctx.lineTo(14, 70);
-  ctx.ellipse(128, 70, 114, 70, 0, Math.PI, 0, false);
-  ctx.lineTo(242, 256);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-
-  // Soft side edges so the beam has no hard border
-  ctx.globalCompositeOperation = 'destination-out';
-  for (const [x0, x1] of [[0, 38], [256, 218]] as const) {
-    const edge = ctx.createLinearGradient(x0, 0, x1, 0);
-    edge.addColorStop(0, 'rgba(0,0,0,1)');
-    edge.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = edge;
-    ctx.fillRect(Math.min(x0, x1), 0, 38, 256);
-  }
-  // Faint rays, and crayon grain
-  for (let i = 0; i < 9; i++) {
-    ctx.fillStyle = `rgba(0,0,0,${0.12 + rand() * 0.2})`;
-    ctx.fillRect(20 + rand() * 216, 0, 3 + rand() * 8, 256);
-  }
-  for (let i = 0; i < 1100; i++) {
-    ctx.fillStyle = `rgba(0,0,0,${0.08 + rand() * 0.28})`;
-    ctx.fillRect(rand() * 256, rand() * 256, 1.5 + rand() * 3, 1.5 + rand() * 2.5);
-  }
-  ctx.globalCompositeOperation = 'source-over';
-  return toTexture(c);
+  // Softened all over, so no edge looks cut out: shrunk and stretched back
+  // (canvas blur filters don't work in the iPhone app).
+  const [small, smallCtx] = makeCanvas(43, 67);
+  smallCtx.drawImage(c, 0, 0, 43, 67);
+  const [soft, softCtx] = makeCanvas(256, 400);
+  softCtx.imageSmoothingQuality = 'high';
+  softCtx.drawImage(small, 0, 0, 256, 400);
+  return toTexture(soft);
 }
 
 /**

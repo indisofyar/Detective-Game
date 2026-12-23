@@ -6,6 +6,7 @@ export const characters: Record<string, Character> = {
     name: 'Tabby',
     portraits: {
       neutral: 'portrait.tabby.neutral',
+      happy: 'portrait.tabby.happy',
       worried: 'portrait.tabby.worried',
       smug: 'portrait.tabby.smug',
     },

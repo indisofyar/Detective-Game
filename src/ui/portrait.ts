@@ -18,6 +18,7 @@ interface Face {
 
 const FACES: Record<string, Face> = {
   'portrait.tabby.neutral': { eyes: [135, 155], chin: 225 },
+  'portrait.tabby.happy': { eyes: [135, 155], chin: 225 },
   'portrait.tabby.worried': { eyes: [178, 126], chin: 215, scale: 0.9 },
   'portrait.tabby.smug': { eyes: [135, 155], chin: 225 },
   'portrait.bea.neutral': { eyes: [147, 89], chin: 150 },

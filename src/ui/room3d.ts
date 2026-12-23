@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { characters } from '../content/characters';
 import { getCachedImage } from '../engine/preloader';
-import type { DinnerTable, RoomMood, Scene, StoreEffect } from '../engine/types';
+import type { DinnerTable, Moment, RoomMood, Scene, StoreEffect } from '../engine/types';
 import {
   cameraOffset,
   clampToFloor,
@@ -24,7 +24,6 @@ import {
   makeShadowBlobTexture,
   makeSparkleTexture,
   makeWindowLightTexture,
-  makeWindowShaftTexture,
 } from './textures';
 import * as layout from './restaurant';
 
@@ -49,18 +48,6 @@ export interface RoomExit3D {
   anchor: THREE.Vector3;
 }
 
-/**
- * An arched window that throws light into the room in some moods. left and right
- * are the floor points under its sides, as seen on screen; sill and top are its
- * heights above the floor in stage pixels.
- */
-interface WindowLight {
-  left: [number, number];
-  right: [number, number];
-  sill: number;
-  top: number;
-}
-
 interface Mote {
   mesh: THREE.Mesh;
   /** Position inside the beam: a across, b down from window to floor. */
@@ -68,7 +55,6 @@ interface Mote {
   b: number;
   speed: number;
   phase: number;
-  beam: number;
 }
 
 interface ObstacleUV {
@@ -107,6 +93,16 @@ interface SpriteEntity {
   facing: 1 | -1;
 }
 
+/** How tall Tabby stands, in stage px. Smaller in the restaurant, to match her seated at dinner. */
+const TABBY_H = 170;
+const TABBY_IN_RESTAURANT = 136;
+
+/** Things below this are hidden by the dialogue card, in stage px. */
+const CAPTION_TOP = 470;
+
+/** How close the camera is during dinner. */
+const DINNER_ZOOM = 1.9;
+
 const SPIN_SECONDS = 1.3;
 
 /** Sparkle picture size in stage px (the star is 14 of it, the rest is glow), and how far it sits in front of its thing. */
@@ -137,14 +133,10 @@ const DARK_TINT = new THREE.Color(0x3a4269);
 // Night light through the trattoria windows: the mall's own after-hours lights,
 // a cool pale silver-blue. Characters standing in it are lit to LIT_TINT.
 const WINDOW_LIGHT = '#cfdcff';
-const DINNER_WINDOW_LIGHT = '#ffd685';
+const DINNER_LIGHT = '#ffd685';
 const LAMP_LIGHT = '#ffd67a';
 const DOOR_PINK_LIGHT = '#f092b4';
 const LIT_TINT = new THREE.Color(0xb4bfe6);
-// How far into the room the light reaches per pixel of window height, and how
-// much it slants toward the front as it goes (room units).
-const LIGHT_REACH = 0.0024;
-const LIGHT_SLANT = 0.3;
 
 /**
  * 2.5D Illustrated Three.js Diorama Renderer.
@@ -168,17 +160,15 @@ export class Room3D {
 
   private textures = new Map<string, THREE.Texture>();
   private shadowTex = makeShadowBlobTexture();
-  private pinkGlowTex = makeLightPoolTexture(DOOR_PINK_LIGHT);
+  private embers: THREE.Mesh | null = null;
+  private pinkGlowTex = makeLightPoolTexture(DOOR_PINK_LIGHT, false);
   private doorwaySpillTex = makeDoorwayLightTexture(DOOR_PINK_LIGHT);
   private lampConeTex = makeLampConeLightTexture(LAMP_LIGHT);
   private lampPoolTex = makeLightPoolTexture(LAMP_LIGHT);
-  private amberGlowTex = makeLightPoolTexture(DINNER_WINDOW_LIGHT);
+  private amberGlowTex = makeLightPoolTexture(DINNER_LIGHT, false);
   private dustTex = makeLightPoolTexture('#ffffff');
-  private coolPoolTex = makeLightPoolTexture(WINDOW_LIGHT);
+  private coolPoolTex = makeLightPoolTexture(WINDOW_LIGHT, false);
   private windowLightTex = makeWindowLightTexture(WINDOW_LIGHT);
-  private windowShaftTex = makeWindowShaftTexture(WINDOW_LIGHT);
-  private dinnerWindowLightTex = makeWindowLightTexture(DINNER_WINDOW_LIGHT);
-  private dinnerWindowShaftTex = makeWindowShaftTexture(DINNER_WINDOW_LIGHT);
 
   private tintableMats: THREE.MeshBasicMaterial[] = [];
   private boilObjects: { obj: THREE.Object3D; baseX: number; baseY: number }[] = [];
@@ -191,20 +181,20 @@ export class Room3D {
   private actors = new Map<string, SpriteEntity>();
   private dinnerActors: SpriteEntity[] = [];
   private dinnerOnlyObjs: THREE.Object3D[] = [];
-  /** The dinner table's picture, swapped by setDinnerTable. */
-  private dinnerMat: THREE.MeshBasicMaterial | null = null;
+  /** The dinner table, whose picture is swapped by setDinnerTable, and the table left there after closing. */
+  private dinner: SpriteEntity | null = null;
   private emptyTableObj: THREE.Object3D | null = null;
+  /** Running animations (see tween) and what they do to Tabby on top of her own. */
+  private tweens: { t: number; seconds: number; step: (k: number) => void; done: () => void }[] = [];
+  private pose = { sx: 1, sy: 1, tilt: 0, behind: false, crawling: false };
+  /** The dialogue card is up, covering the bottom of the screen. */
+  captioned = false;
+  /** Where the camera looks instead of following Tabby, in stage px. */
+  private focus: [number, number] | null = null;
   private warmGlows: { mesh: THREE.Mesh; baseOpacity: number }[] = [];
   private dinnerGlows: { mesh: THREE.Mesh; baseOpacity: number }[] = [];
-  /** Window light shown only when the room is dark: glass, beams, floor pools and dust. */
-  private nightLight: { objs: THREE.Mesh[]; pools: [number, number][][]; beams: [number, number][][]; motes: Mote[] } = {
-    objs: [],
-    pools: [],
-    beams: [],
-    motes: [],
-  };
-  /** Warm golden additive light shown only during the dinner cold open. */
-  private dinnerLightObjs: THREE.Mesh[] = [];
+  /** Window light shown only when the room is dark: the glass, and a soft pool on the floor below. */
+  private nightLight: { objs: THREE.Mesh[]; pools: [number, number][][] } = { objs: [], pools: [] };
   /** Corner floor lamp additive cone, shade glow, floor pool, and drifting motes in Mall Entrance. */
   private mallLamp: { objs: THREE.Mesh[]; beam: [number, number][] | null; motes: Mote[] } = {
     objs: [],
@@ -260,6 +250,7 @@ export class Room3D {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.setClearColor(PAPER_BG, 1);
+    this.renderer.localClippingEnabled = true; // Tabby slides down behind the table's edge
     this.domElement = this.renderer.domElement;
     this.domElement.className = 'room-canvas';
 
@@ -325,10 +316,11 @@ export class Room3D {
     const idleBlinkTex = tabbyDef.spriteIdle?.blink ? this.getArtTexture(tabbyDef.spriteIdle.blink) : null;
     const idleTailTex = tabbyDef.spriteIdle?.tail ? this.getArtTexture(tabbyDef.spriteIdle.tail) : null;
 
-    this.tabby = this.createSpriteEntity(idleTex, walkTex, 170, true, {
+    const size = (sc.id === 'trattoria' ? TABBY_IN_RESTAURANT : TABBY_H) / TABBY_H;
+    this.tabby = this.createSpriteEntity(idleTex, walkTex, sc.id === 'trattoria' ? TABBY_IN_RESTAURANT : TABBY_H, true, {
       footPivot: true,
-      shadowWidth: 86,
-      shadowHeight: 27,
+      shadowWidth: 86 * size,
+      shadowHeight: 27 * size,
       walkFrames,
       walkBlinkFrames,
       idleBlinkTex,
@@ -353,13 +345,14 @@ export class Room3D {
   }
 
   setRoomMood(mood: RoomMood): void {
+    const wasDinner = this.mood === 'dinner';
     this.mood = mood;
     const isDinner = mood === 'dinner';
     for (const obj of this.dinnerOnlyObjs) obj.visible = isDinner;
     if (this.emptyTableObj) this.emptyTableObj.visible = !isDinner;
     this.refreshPropVisibility();
     if (this.tabby) {
-      this.tabby.group.visible = !isDinner;
+      this.tabby.group.visible = !isDinner && !wasDinner; // after dinner she is still under the table: see crawlOut
       if (mood === 'dark') {
         this.pos.set(...layout.STAND.wake);
         this.camSnap = true;
@@ -372,15 +365,199 @@ export class Room3D {
     this.applyLightingState();
   }
 
-  /** Changes who is at the table during the cold open. */
+  /** Changes who is at the table during the cold open, with a quick fade between the pictures. */
   setDinnerTable(who: DinnerTable): void {
-    if (!this.dinnerMat) return;
-    this.dinnerMat.map = this.dinnerTexture(who);
-    this.dinnerMat.needsUpdate = true;
+    if (!this.dinner) return;
+    const { group, mesh, mat } = this.dinner;
+    const next = this.dinnerTexture(who);
+    if (mat.map === next) return;
+    const old = new THREE.Mesh(mesh.geometry, mat.clone());
+    old.position.set(mesh.position.x, mesh.position.y, 0.01);
+    mat.map = next;
+    mat.needsUpdate = true;
+    if (!group.visible) return;
+    group.add(old);
+    void this.tween(0.3, (k) => (old.material.opacity = 1 - k)).then(() => group.remove(old));
   }
 
   private dinnerTexture(who: DinnerTable): THREE.Texture {
     return this.getArtTexture(`prop.dinner-${who}`);
+  }
+
+  // ------------------------------------------------------------------ moments
+  // Small animations that show what happens, so no caption has to say it.
+
+  /** Calls step with 0..1 over some seconds. With reduced motion it goes straight to the end. */
+  private tween(seconds: number, step: (k: number) => void): Promise<void> {
+    step(0);
+    return new Promise((done) => this.tweens.push({ t: 0, seconds, step, done }));
+  }
+
+  private runTweens(dt: number, reducedMotion: boolean): void {
+    for (const t of [...this.tweens]) {
+      t.t += dt;
+      const k = reducedMotion ? 1 : Math.min(1, t.t / t.seconds);
+      t.step(k);
+      if (k < 1) continue;
+      this.tweens.splice(this.tweens.indexOf(t), 1);
+      t.done();
+    }
+  }
+
+  /** Close on the dinner table, or back out to the room (following Tabby). */
+  setView(view: 'table' | 'room'): void {
+    const [x, y] = layout.CLUE_TABLE;
+    this.focus = view === 'table' ? [x, y + 110] : null; // the camera looks 160 above this: at the faces, with the caption below
+    this.targetZoom = view === 'table' ? DINNER_ZOOM : 1;
+  }
+
+  async play(moment: Moment): Promise<void> {
+    if (moment === 'earring-drop') await this.dropEarring();
+    else if (moment === 'duck') await this.duckUnder();
+    else if (moment === 'cloth-twitch') await this.swayCloth(this.tableMesh(), 1.3, 7);
+    else if (moment === 'crawl-out') await this.crawlOut();
+    else if (moment === 'stretch') await this.stretch();
+    else if (moment === 'neon-buzz') {
+      this.setNeonFlicker(true);
+      await this.tween(2, () => {});
+      this.setNeonFlicker(false);
+    }
+  }
+
+  /** The thing Tabby is looking at gives a little shake; the oven's embers flare. */
+  nudge(key: string): void {
+    if (key === 'h:oven' && this.embers) {
+      const mat = this.embers.material as THREE.MeshBasicMaterial;
+      void this.tween(2.4, (k) => (mat.opacity = Math.sin(Math.PI * Math.sqrt(k)) * (0.75 + 0.15 * Math.sin(k * 40))));
+    }
+    for (const o of this.targetObjs.get(key) ?? []) {
+      void this.tween(1.1, (k) => (o.rotation.z = Math.sin(k * Math.PI * 6) * 0.05 * (1 - k)));
+    }
+  }
+
+  private tableMesh(): THREE.Mesh {
+    return this.emptyTableObj!.children[this.emptyTableObj!.children.length - 1] as THREE.Mesh;
+  }
+
+  /** Ripples a table's hanging cloth, leaving its top and the chairs still. */
+  private swayCloth(mesh: THREE.Mesh, seconds: number, px: number): Promise<void> {
+    const pos = mesh.geometry.attributes.position as THREE.BufferAttribute;
+    const rest = Float32Array.from(pos.array);
+    const { width, height } = (mesh.geometry as THREE.PlaneGeometry).parameters;
+    return this.tween(seconds, (k) => {
+      for (let i = 0; i < pos.count; i++) {
+        const x = rest[i * 3];
+        const y = rest[i * 3 + 1];
+        const hang = Math.max(0, 0.05 - y / height) / 0.55;
+        const middle = Math.max(0, 1 - Math.pow(Math.abs(x) / (width * 0.44), 4));
+        pos.setX(i, x + Math.sin(k * Math.PI * 5 + (x / width) * 4) * px * hang * middle * Math.sin(Math.PI * k));
+      }
+      pos.needsUpdate = true;
+    });
+  }
+
+  /** It slips off her ear, bounces on the table, drops to the floor and rolls under the cloth. */
+  private async dropEarring(): Promise<void> {
+    if (!this.dinner) return;
+    const { group, height } = this.dinner;
+    // Points in px of the 640 x 600 dinner picture, whose floor is its bottom edge.
+    const k = height / 600;
+    const earring = new THREE.Mesh(
+      new THREE.PlaneGeometry(13, 13),
+      new THREE.MeshBasicMaterial({ map: this.getArtTexture('prop.earring'), transparent: true, depthWrite: false }),
+    );
+    group.add(earring);
+    const hop = (seconds: number, [x0, y0]: layout.Pt, [x1, y1]: layout.Pt, up: number) =>
+      this.tween(seconds, (t) => {
+        const x = x0 + (x1 - x0) * t;
+        const y = y0 + (y1 - y0) * t * t - up * 4 * t * (1 - t);
+        earring.position.set((x - 320) * k, (600 - y) * k, 0.03);
+        earring.rotation.z -= 0.12;
+      });
+    await hop(0.4, [232, 82], [178, 222], 0);
+    await hop(0.55, [178, 222], [66, 520], 70);
+    await hop(0.25, [66, 520], [84, 526], 26);
+    await this.tween(0.7, (t) => {
+      earring.position.set((84 + 150 * t - 320) * k, (600 - 526 + 6 * t) * k, t < 0.25 ? 0.03 : -0.01); // behind the cloth
+      earring.rotation.z = -t * 12;
+    });
+    group.remove(earring);
+  }
+
+  /** Tabby slides down off her chair, behind the edge of the table, and the cloth sways. */
+  private async duckUnder(): Promise<void> {
+    if (!this.dinner) return;
+    const { group, mesh, mat, height } = this.dinner;
+    const k = height / 600;
+    const world = (x: number, y: number): layout.Pt => [group.position.x + (x - 320) * k, group.position.y + (600 - y) * k];
+    // Only what's above the table's back left edge shows.
+    const [ax, ay] = world(85, 215);
+    const [bx, by] = world(320, 130);
+    const up = new THREE.Vector3(ay - by, bx - ax, 0).normalize();
+    const edge = new THREE.Plane(up, -(up.x * ax + up.y * ay));
+    const seat = new THREE.Mesh(
+      mesh.geometry.clone(),
+      new THREE.MeshBasicMaterial({ map: this.getArtTexture('prop.dinner-seat'), color: mat.color, transparent: true, clippingPlanes: [edge] }),
+    );
+    group.add(seat);
+    mat.map = this.getArtTexture('prop.dinner-table');
+    await this.tween(0.75, (t) => seat.position.set(mesh.position.x, mesh.position.y - 190 * k * t * t, 0.02));
+    group.remove(seat);
+    mat.map = this.dinnerTexture('under');
+    await this.swayCloth(mesh, 1, 6);
+  }
+
+  /** Low to the floor, out from behind the cloth, then up on her feet. */
+  private async crawlOut(): Promise<void> {
+    const [x0, y0] = [layout.CLUE_TABLE[0] + 14, layout.CLUE_TABLE[1] - 4];
+    const [x1, y1] = uvToStage(...layout.STAND.wake);
+    this.tabby.facing = 1;
+    this.tabby.flipScale = 1;
+    this.tabby.group.visible = true;
+    this.pose.crawling = true;
+    void this.swayCloth(this.tableMesh(), 1.2, 6);
+    await this.tween(1.7, (k) => {
+      // Sideways out of the cloth first, then forward into the room.
+      this.pos.set(...stageToUV(x0 + (x1 - x0) * Math.min(1, k * 1.5), y0 + (y1 - y0) * k * k));
+      this.pose.sy = 0.5;
+      this.pose.sx = 1.12;
+      this.pose.behind = k < 0.5;
+    });
+    this.pose.crawling = false;
+    this.moving = false;
+    await this.tween(0.6, (k) => {
+      this.pose.sy = 0.5 + 0.5 * k * (2 - k);
+      this.pose.sx = 1.12 - 0.12 * k;
+    });
+    this.tabby.facing = -1;
+  }
+
+  /** A long cat stretch: down and forward, a wobble, then tall, then back to normal. */
+  private async stretch(): Promise<void> {
+    const ease = (k: number) => k * k * (3 - 2 * k);
+    const from = { ...this.pose };
+    const to = (sx: number, sy: number, tilt: number, seconds: number, wobble = 0) => {
+      const { sx: ax, sy: ay, tilt: at } = this.pose;
+      return this.tween(seconds, (k) => {
+        const e = ease(k);
+        this.pose.sx = ax + (sx - ax) * e;
+        this.pose.sy = ay + (sy - ay) * e;
+        this.pose.tilt = at + (tilt - at) * e + Math.sin(k * Math.PI * 6) * wobble * (1 - k);
+      });
+    };
+    await to(1.3, 0.62, 0.1, 0.8);
+    await to(1.36, 0.58, 0.1, 0.9, 0.05);
+    await to(0.9, 1.16, -0.04, 0.5);
+    await to(0.92, 1.13, 0.03, 0.6, 0.05);
+    await to(from.sx, from.sy, 0, 0.4);
+  }
+
+  private applyPose(): void {
+    const { sx, sy, tilt, behind } = this.pose;
+    this.tabby.mesh.scale.x *= sx;
+    this.tabby.mesh.scale.y *= sy;
+    this.tabby.mesh.rotation.z += tilt * Math.sign(this.tabby.flipScale);
+    if (behind) this.tabby.group.position.z = layout.CLUE_TABLE[1] * 0.05 - 0.1;
   }
 
   spawnForScene(sceneId: string, fromSide?: 'left' | 'right'): [number, number] {
@@ -398,6 +575,18 @@ export class Room3D {
     if (!rects.length) return undefined;
     const r = rects.reduce((a, b) => ((a.x1 - a.x0) * (a.y1 - a.y0) <= (b.x1 - b.x0) * (b.y1 - b.y0) ? a : b));
     return [(r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2];
+  }
+
+  /** Where to point a new player, on screen: at a thing's sparkle, or at open floor near Tabby. */
+  hintPoint(key?: string): [number, number] {
+    const [x, y] = (key && this.tapPoint(key)) || layout.HINT_FLOOR;
+    return this.projectToStage(new THREE.Vector3(x, y, 0));
+  }
+
+  /** Just above Tabby's head, in stage px. */
+  tabbyHead(): THREE.Vector3 {
+    const [x, y] = uvToStage(this.pos.x, this.pos.y);
+    return new THREE.Vector3(x, y - this.tabby.height - 40, 0);
   }
 
   /** Puts a sparkle on each of these things; the ones already looked at are smaller and fainter. */
@@ -548,13 +737,16 @@ export class Room3D {
 
   render(dt: number, reducedMotion: boolean): void {
     this.animTime += dt;
+    this.runTweens(dt, reducedMotion);
 
     // Environment & props stay completely still (no left-right backdrop shift or jitter).
 
     // 2. Tabby paper-standee position, depth sort, natural walk cycle, grounded idle, and 3D cardstock flip
     if (this.tabby) {
       this.walkToSpin(dt);
+      if (this.pose.crawling) this.moving = true;
       this.animateTabby(dt, reducedMotion);
+      this.applyPose();
       this.animateSpin(dt);
     }
 
@@ -607,7 +799,9 @@ export class Room3D {
     const k = reducedMotion ? 1 : Math.min(1, dt * 6);
     this.camZoom += (this.targetZoom - this.camZoom) * k;
     const [px, py] = uvToStage(this.pos.x, this.pos.y);
-    const [offX, offY] = cameraOffset(this.floor, px, py, this.camZoom);
+    let [offX, offY] = cameraOffset(this.floor, ...(this.focus ?? [px, py]), this.camZoom);
+    // At the front of a big room she'd be behind the dialogue card: look lower, past the edge of the floor.
+    if (this.captioned && !this.focus && this.floor !== SCREEN_FLOOR) offY += Math.max(0, py - offY - CAPTION_TOP);
     // A new room starts on Tabby instead of sliding over to her.
     const follow = this.camSnap || reducedMotion ? 1 : this.floor === SCREEN_FLOOR ? k : Math.min(1, dt * 4);
     this.camSnap = false;
@@ -672,7 +866,7 @@ export class Room3D {
       }
       this.walkBlend = Math.min(1, this.walkBlend + dt * 11);
       // Advance cycle proportionally to stage pixels traveled (~168 px per 2-step stride).
-      this.walkPhase = (this.walkPhase + Math.max(distPx, 110 * dt) / 168) % strideCount;
+      this.walkPhase = (this.walkPhase + Math.max(distPx, 110 * dt) / (168 * (t.height / TABBY_H))) % strideCount;
       this.tailRemaining = 0;
     } else {
       this.walkBlend = Math.max(0, this.walkBlend - dt * 9);
@@ -800,10 +994,6 @@ export class Room3D {
     if (this.screenGlow) (this.screenGlow.material as THREE.MeshBasicMaterial).opacity = this.lightsOut ? 0.9 : 0.3;
     const night = this.mood === 'dark' && !this.lightsOut;
     for (const o of this.nightLight.objs) o.visible = night;
-    for (const m of this.nightLight.motes) m.mesh.visible = night;
-
-    const dinner = this.mood === 'dinner' && !this.lightsOut;
-    for (const o of this.dinnerLightObjs) o.visible = dinner;
 
     const mallLampOn = !this.lightsOut && this.mood === 'normal';
     for (const o of this.mallLamp.objs) o.visible = mallLampOn;
@@ -831,9 +1021,25 @@ export class Room3D {
     targetList: THREE.Mesh[] = this.nightLight.objs,
   ): THREE.Mesh {
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flatMap(([x, y]) => [x, STAGE_H - y, z]), 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2));
-    g.setIndex([0, 3, 1, 1, 3, 2]);
+    // A grid, not two triangles, so straight lines in the picture stay straight when the quad tapers.
+    const N = 8;
+    const [tl, tr, br, bl] = pts;
+    const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+    const position: number[] = [];
+    const uv: number[] = [];
+    const index: number[] = [];
+    for (let j = 0; j <= N; j++) {
+      for (let i = 0; i <= N; i++) {
+        const [a, b] = [i / N, j / N];
+        position.push(mix(mix(tl[0], tr[0], a), mix(bl[0], br[0], a), b), STAGE_H - mix(mix(tl[1], tr[1], a), mix(bl[1], br[1], a), b), z);
+        uv.push(a, 1 - b);
+        const k = j * (N + 1) + i;
+        if (i < N && j < N) index.push(k, k + N + 1, k + 1, k + 1, k + N + 1, k + N + 2);
+      }
+    }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(index);
     const mat = new THREE.MeshBasicMaterial({
       map: tex,
       transparent: true,
@@ -850,90 +1056,41 @@ export class Room3D {
   }
 
   /**
-   * Light through windows: the glass glows, a beam slants into the room, and a
-   * pane-shaped pool lands on the floor. A point at height h on the window lands
-   * h * LIGHT_REACH into the room.
+   * Faint light through the windows after closing. It falls straight down: a soft
+   * pool on the floor below each one, in the shape of its panes.
    */
-  private addWindowLights(windows: WindowLight[]): void {
-    windows.forEach((w, i) => {
-      const wall = (p: [number, number], h: number): [number, number] => {
-        const [x, y] = uvToStage(...p);
-        return [x, y - h];
-      };
-      // Into the room, at right angles to the wall.
-      const [du, dv] = [w.right[0] - w.left[0], w.right[1] - w.left[1]];
-      const len = Math.hypot(du, dv);
-      const floor = (p: [number, number], h: number): [number, number] => {
-        const d = (h * LIGHT_REACH) / len;
-        return [p[0] + (-dv + du * LIGHT_SLANT) * d, p[1] + (du + dv * LIGHT_SLANT) * d];
-      };
-      const glass = [wall(w.left, w.top), wall(w.right, w.top), wall(w.right, w.sill), wall(w.left, w.sill)];
-      const pool: [number, number][] = [floor(w.left, w.top), floor(w.right, w.top), floor(w.right, w.sill), floor(w.left, w.sill)];
-      // The window's top lands furthest from the wall, so the arch points into the room.
-      const poolStage = pool.map(([u, v]) => uvToStage(u, v));
-      const beam = [glass[0], glass[1], poolStage[1], poolStage[0]];
-
-      // Cool silver-blue window light layer (dark mood)
-      this.addLightQuad(this.windowLightTex, glass, -1.2, 0.55, this.nightLight.objs);
-      this.addLightQuad(this.windowLightTex, [poolStage[0], poolStage[1], poolStage[2], poolStage[3]], -1.1, 0.5, this.nightLight.objs);
-      this.addLightQuad(this.windowShaftTex, beam, -1.0, 0.32, this.nightLight.objs);
-      this.nightLight.pools.push(pool);
-      this.nightLight.beams.push(beam);
-
-      // Warm golden window light layer (dinner cold open mood)
-      this.addLightQuad(this.dinnerWindowLightTex, glass, -1.2, 0.36, this.dinnerLightObjs);
-      this.addLightQuad(this.dinnerWindowLightTex, [poolStage[0], poolStage[1], poolStage[2], poolStage[3]], -1.1, 0.28, this.dinnerLightObjs);
-      this.addLightQuad(this.dinnerWindowShaftTex, beam, -1.0, 0.24, this.dinnerLightObjs);
-
-      // Dust drifting down through the night window beam
-      for (let k = 0; k < 9; k++) {
-        const mat = new THREE.MeshBasicMaterial({
-          map: this.dustTex,
-          transparent: true,
-          opacity: 0,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-        });
-        const size = 3 + ((k * 7) % 4);
-        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
-        this.roomGroup.add(mesh);
-        this.nightLight.motes.push({ mesh, a: ((k * 37) % 100) / 100, b: ((k * 61) % 100) / 100, speed: 0.025 + ((k * 13) % 10) / 400, phase: k * 1.3, beam: i });
-      }
-    });
+  private addWindowLights(windows: layout.Box[]): void {
+    for (const [x0, y0, x1, y1] of windows) {
+      const foot = layout.wallFoot((x0 + x1) / 2);
+      this.addLightQuad(this.windowLightTex, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], -1.2, 0.2);
+      // Upside down, so the arch points into the room, and a little wider as it comes forward.
+      const far: [number, number][] = [[x0 - 46, foot + 150], [x1 + 46, foot + 150]];
+      const near: [number, number][] = [[x1 + 8, foot + 12], [x0 - 8, foot + 12]];
+      this.addLightQuad(this.windowLightTex, [...far, ...near], -1.1, 0.2);
+      this.nightLight.pools.push([...far, ...near].map(([x, y]) => stageToUV(x, y)));
+    }
   }
 
   /** A soft patch of window light on a tabletop, drawn just in front of that table. */
   private addTabletopLight(x: number, y: number, width: number, z: number): void {
     const mesh = new THREE.Mesh(
       new THREE.PlaneGeometry(width, width * 0.36),
-      new THREE.MeshBasicMaterial({ map: this.coolPoolTex, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending }),
+      new THREE.MeshBasicMaterial({ map: this.coolPoolTex, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }),
     );
     mesh.position.set(x, STAGE_H - y, z);
     mesh.rotation.z = 0.32; // along the room's slant
-    mesh.userData.baseOpacity = 0.4;
+    mesh.userData.baseOpacity = 0.22;
     this.roomGroup.add(mesh);
     this.nightLight.objs.push(mesh);
   }
 
-  /** Moves the dust, breathes the light, and lights Tabby when she stands in a pool. */
+  /** Breathes the light, and lights Tabby when she stands in a pool. */
   private animateNightLight(dt: number, reducedMotion: boolean): void {
     const night = this.mood === 'dark' && !this.lightsOut;
     if (this.nightLight.objs.length) {
       if (night && !reducedMotion) {
         const breathe = 0.94 + Math.sin(this.animTime * 0.7) * 0.06;
         for (const o of this.nightLight.objs) (o.material as THREE.MeshBasicMaterial).opacity = o.userData.baseOpacity * breathe;
-        for (const m of this.nightLight.motes) {
-          m.b = (m.b + m.speed * dt) % 1;
-          const [tl, tr, br, bl] = this.nightLight.beams[m.beam];
-          const a = Math.min(1, Math.max(0, m.a + Math.sin(this.animTime * 0.6 + m.phase) * 0.05));
-          const top = [tl[0] + (tr[0] - tl[0]) * a, tl[1] + (tr[1] - tl[1]) * a];
-          const bot = [bl[0] + (br[0] - bl[0]) * a, bl[1] + (br[1] - bl[1]) * a];
-          const x = top[0] + (bot[0] - top[0]) * m.b;
-          const y = top[1] + (bot[1] - top[1]) * m.b;
-          m.mesh.position.set(x, STAGE_H - y, -0.9);
-          const fade = Math.sin(Math.PI * m.b);
-          (m.mesh.material as THREE.MeshBasicMaterial).opacity = 0.5 * fade * (0.6 + 0.4 * Math.sin(this.animTime * 2.3 + m.phase));
-        }
       }
 
       // Tabby brightens when her feet are in a pool of light
@@ -1112,6 +1269,10 @@ export class Room3D {
     while (this.roomGroup.children.length) {
       this.roomGroup.remove(this.roomGroup.children[0]);
     }
+    for (const t of this.tweens.splice(0)) t.done();
+    this.pose = { sx: 1, sy: 1, tilt: 0, behind: false, crawling: false };
+    this.focus = null;
+    this.dinner = null;
     this.tintableMats = [];
     this.boilObjects = [];
     this.clickRects = [];
@@ -1121,12 +1282,10 @@ export class Room3D {
     this.actors.clear();
     this.dinnerActors = [];
     this.dinnerOnlyObjs = [];
-    this.dinnerMat = null;
     this.emptyTableObj = null;
     this.warmGlows = [];
     this.dinnerGlows = [];
-    this.nightLight = { objs: [], pools: [], beams: [], motes: [] };
-    this.dinnerLightObjs = [];
+    this.nightLight = { objs: [], pools: [] };
     this.mallLamp = { objs: [], beam: null, motes: [] };
     this.neonGlowObjs = [];
     this.screenGlow = null;
@@ -1289,13 +1448,7 @@ export class Room3D {
     const isDinner = this.mood === 'dinner';
     this.addBackdrop('bg.trattoria-round');
 
-    // Window light: cool silver-blue in the 'dark' mood, warm gold in 'dinner'
-    this.addWindowLights(
-      layout.WINDOWS.map(([x0, y0, x1, y1]) => {
-        const foot = layout.wallFoot((x0 + x1) / 2);
-        return { left: stageToUV(x0, foot), right: stageToUV(x1, foot), sill: foot - y1, top: foot - y0 };
-      }),
-    );
+    this.addWindowLights(layout.WINDOWS);
 
     // --- The tables, one front foot each ---
     const table = (artKey: string, at: [number, number], targetKey?: string) => {
@@ -1311,6 +1464,7 @@ export class Room3D {
     this.clickRects[this.clickRects.length - 1].y0 = cTy - 90;
     this.emptyTableObj = this.roomGroup.children[this.roomGroup.children.length - 1];
     this.emptyTableObj.visible = !isDinner;
+    this.tableMesh().geometry = new THREE.PlaneGeometry(TABLE.w / this.emptyTableObj.scale.x, TABLE.h, 16, 16); // enough points for the cloth to sway
     // Things on it are placed in px of a 170 px tall table.
     const k = TABLE.h / 170;
     const on = (dx: number, dy: number): [number, number] => [cTx + dx * k, cTy + dy * k];
@@ -1326,8 +1480,9 @@ export class Room3D {
 
     // --- Tabby and Bea's dinner table (only during the 'dinner' cold open) ---
     const dinnerH = TABLE.h * 0.935; // its table is then the same size as the empty one
-    const dinnerEnt = this.createSpriteEntity(this.dinnerTexture('both'), null, dinnerH, true);
-    this.dinnerMat = dinnerEnt.mat;
+    const dinnerEnt = this.createSpriteEntity(this.dinnerTexture('happy'), null, dinnerH, true);
+    this.dinner = dinnerEnt;
+    dinnerEnt.mesh.geometry = new THREE.PlaneGeometry(dinnerH * (aspectOf(dinnerEnt.idleTex) ?? 1), dinnerH, 16, 16); // enough points for the cloth to sway
     dinnerEnt.group.position.set(cTx, STAGE_H - cTy, cTy * 0.05);
     dinnerEnt.group.visible = isDinner;
     this.roomGroup.add(dinnerEnt.group);
@@ -1374,6 +1529,36 @@ export class Room3D {
     const [wx0, wy0, wx1, wy1] = layout.WINDOWS[0];
     this.clickRects.push({ x0: wx0, y0: wy0, x1: wx1, y1: wy1, targetKey: 'h:windows' });
 
+    for (const [key, box, stand] of layout.PAINTED) wallThing(key, box, stand);
+
+    // Pictures on the wall, each hung from the middle of its top edge
+    for (const { key, art, corners } of layout.PICTURES) {
+      if (!aspectOf(this.getArtTexture(art))) continue;
+      this.ownedBy(key, this.addPicture(art, corners));
+    }
+
+    // Things standing on the floor
+    for (const { key, art, at, h: height, foot, stand } of layout.PROPS) {
+      const [u, v] = stageToUV(...at);
+      this.addForegroundProp({ artKey: art, u, v, height, obstacle: foot, targetKey: key, walkTo: !key });
+      this.ownedBy(key, this.roomGroup.children[this.roomGroup.children.length - 1]);
+      this.targets.set(key, {
+        key,
+        stand: stageToUV(...(stand ?? [at[0], at[1] + 34])),
+        anchor: new THREE.Vector3(at[0], at[1] - height - 8, 0),
+        depth: () => at[1] * 0.05,
+      });
+    }
+
+    // The neon sign out in the mall, seen through the doorway (dark until it buzzes)
+    const spill = this.addLightQuad(this.doorwaySpillTex, [[1290, 578], [1392, 612], [1290, 790], [1110, 730]], -1.1, 0, []);
+    this.neonGlowObjs.push({ mesh: spill, baseOpacity: 0, neonOpacity: 0.55 });
+    const glow = this.addLightQuad(this.pinkGlowTex, [[1200, 260], [1500, 260], [1500, 680], [1200, 680]], -1.2, 0, []);
+    this.neonGlowObjs.push({ mesh: glow, baseOpacity: 0, neonOpacity: 0.42 });
+    // A flare in the oven's mouth when Tabby leans in
+    const [ox, oy] = layout.OVEN_MOUTH;
+    this.embers = this.addLightQuad(this.amberGlowTex, [[ox - 70, oy - 45], [ox + 70, oy - 45], [ox + 70, oy + 55], [ox - 70, oy + 55]], -1.3, 0, []);
+
     // The way out into the mall
     const [ex0, ey0, ex1, ey1] = layout.EXIT;
     this.clickRects.push({ x0: ex0, y0: ey0, x1: ex1, y1: ey1, exitTo: 'mall-entrance' });
@@ -1384,6 +1569,18 @@ export class Room3D {
       radius: 0.12,
       anchor: new THREE.Vector3((ex0 + ex1) / 2, ey0 - 10, 0),
     });
+  }
+
+  /** A picture whose corners (clockwise from top left, in stage px) follow the slant of the wall. */
+  private addPicture(art: string, corners: layout.Pt[]): THREE.Mesh {
+    const mesh = this.addLightQuad(this.getArtTexture(art), corners, 0, 1, []);
+    const mat = mesh.material as THREE.MeshBasicMaterial;
+    mat.blending = THREE.NormalBlending;
+    this.tintableMats.push(mat);
+    const [x, y] = [(corners[0][0] + corners[1][0]) / 2, (corners[0][1] + corners[1][1]) / 2];
+    mesh.geometry.translate(-x, -(STAGE_H - y), 0);
+    mesh.position.set(x, STAGE_H - y, -2);
+    return mesh;
   }
 
   /** A soft warm glow, shown only during dinner. */
@@ -1463,7 +1660,6 @@ export class Room3D {
         b: ((k * 53) % 100) / 100,
         speed: 0.03 + ((k * 11) % 8) / 360,
         phase: k * 1.4,
-        beam: 0,
       });
     }
 

@@ -513,3 +513,68 @@ body.trattoria-dark, #stage.trattoria-dark { background: #4f5571; }
 .fade-black { box-shadow: 0 0 0 1000px #0d0f1a; }
 .flash { box-shadow: 0 0 0 1000px #fffaf0; }
 body:has(#stage.blackout), #stage.blackout { background: #000; transition: background .5s; }
+
+/* ------------------------------------------------------------- close-ups (src/ui/closeup.ts) */
+.close-up {
+  display: grid; place-items: center; padding-bottom: 180px; overflow: visible;
+  background: rgba(20, 18, 34, 0.72); box-shadow: 0 0 0 1000px rgba(20, 18, 34, 0.72);
+  animation: fade-in .25s ease-out; transition: opacity .25s;
+}
+.close-up.out { opacity: 0; }
+.close-up > * { animation: cu-in .35s cubic-bezier(.2, .9, .3, 1.2); }
+@keyframes cu-in { from { transform: translateY(40px) scale(.92); } }
+
+.cu-podium { position: relative; width: 760px; height: 480px; border-radius: 14px; border: 4px solid #3d2818;
+  background: repeating-linear-gradient(2deg, #7d5233 0 34px, #74492c 34px 37px, #82583a 37px 70px, #6d4529 70px 72px); box-shadow: inset 0 0 90px rgba(30, 14, 6, .6), 0 18px 40px rgba(0, 0, 0, .45); }
+.cu-clipboard { position: absolute; left: 215px; top: 26px; width: 330px; height: 428px; padding: 44px 20px 20px; border-radius: 12px; transform: rotate(-3deg);
+  background: #a9744a; border: 3px solid #5a3a22; box-shadow: 0 10px 18px rgba(20, 8, 2, .5); transition: transform .8s cubic-bezier(.5, 0, .2, 1); }
+.cu-clip { position: absolute; left: 50%; top: -14px; width: 120px; height: 40px; margin-left: -60px; border-radius: 12px 12px 4px 4px; background: linear-gradient(#c9ccd2, #888d98); border: 3px solid #4a4d57; }
+.cu-sheet { height: 100%; padding: 22px 24px; background: #fbf5e8; color: var(--ink); box-shadow: 0 2px 4px rgba(20, 8, 2, .4); }
+.cu-sheet h3 { margin: 0 0 14px; font-family: var(--font-display); font-size: 25px; border-bottom: 2px solid var(--ink); padding-bottom: 8px; }
+.cu-sheet ul { list-style: none; margin: 0; padding: 0; font-family: 'Caveat', var(--font-body); font-size: 31px; line-height: 1.75; }
+.cu-sheet li { display: flex; align-items: center; gap: 14px; }
+.cu-box { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 2.5px solid var(--ink); font: 700 24px/1 sans-serif; color: var(--terracotta); }
+.cu-envelope { position: absolute; left: 215px; top: 128px; width: 400px; height: 250px; border-radius: 6px; transform: rotate(4deg); background: #e9dcc0; border: 3px solid #8d7752; box-shadow: 0 8px 14px rgba(20, 8, 2, .45); overflow: hidden; }
+.cu-flap { position: absolute; left: 0; right: 0; top: 0; height: 130px; background: #dccba8; clip-path: polygon(0 0, 100% 0, 50% 100%); filter: drop-shadow(0 2px 0 #8d7752); }
+.cu-stamp { position: absolute; left: 50%; bottom: 26px; white-space: nowrap; padding: 4px 16px; border: 5px solid #b8322c; border-radius: 6px; color: #b8322c; font-family: var(--font-display); font-weight: 800; font-size: 38px; letter-spacing: .04em; transform: translateX(-50%) rotate(-7deg); }
+.close-up.final-notice .cu-clipboard { transform: translateX(-330px) rotate(-13deg); }
+
+.cu-portrait { position: relative; }
+.cu-portrait img { display: block; height: 490px; }
+.cu-plaque { position: absolute; left: 50%; bottom: -14px; transform: translateX(-50%); padding: 3px 26px; background: linear-gradient(#e7bd5a, #b98a2f); border: 3px solid #5a3f12; border-radius: 6px; font-family: var(--font-display); font-weight: 700; font-size: 26px; color: #33230a; }
+.cu-portrait { filter: drop-shadow(0 16px 24px rgba(0, 0, 0, .5)); }
+
+.cu-window { position: relative; width: 420px; height: 510px; overflow: hidden; border: 16px solid #7a4d2f; border-radius: 210px 210px 8px 8px; background: linear-gradient(160deg, #23315c, #131a38 70%); box-shadow: 0 0 0 4px #3d2818, 0 18px 40px rgba(0, 0, 0, .45); }
+.cu-self { position: absolute; left: 50%; bottom: -14px; width: 340px; margin-left: -170px; opacity: .72; filter: saturate(.55) brightness(.85); transform: scaleX(-1); transition: opacity .3s; }
+.cu-self.smug { animation: cu-straighten 1.3s ease-in-out .3s; }
+.cu-self.worried { opacity: 0; }
+.close-up.bump .cu-self.smug { opacity: 0; }
+.close-up.bump .cu-self.worried { opacity: .72; transform: scaleX(-1) scale(1.12); transition: opacity .3s, transform 1.2s; }
+@keyframes cu-straighten {
+  0%, 100% { transform: scaleX(-1); } 20% { transform: scaleX(-1) rotate(2.5deg) translateY(6px); }
+  40% { transform: scaleX(-1) rotate(-2.5deg) translateY(2px); } 65% { transform: scaleX(-1) scale(1.03) translateY(-8px); }
+}
+.cu-bars { position: absolute; inset: 0; background: linear-gradient(#7a4d2f, #7a4d2f) 50% 0 / 12px 100% no-repeat, linear-gradient(115deg, transparent 30%, rgba(200, 220, 255, .14) 31% 40%, transparent 41% 46%, rgba(200, 220, 255, .1) 47% 50%, transparent 51%); }
+
+/* The restaurant's name over the room as the story opens */
+.place-name { display: grid; place-content: center; text-align: center; padding-bottom: 120px; pointer-events: none; animation: fade-in .8s ease-out; transition: opacity .6s; }
+.place-name.out { opacity: 0; }
+.place-name b { font-family: var(--font-display); font-weight: 700; font-size: 92px; line-height: 1.1; color: var(--paper-bright); text-shadow: 0 4px 0 var(--ink), 0 0 34px rgba(36, 31, 51, .75), 0 0 8px var(--ink); }
+.place-name span { font-family: var(--font-body); font-size: 30px; color: var(--paper-bright); text-shadow: 0 0 10px var(--ink), 0 2px 4px var(--ink); }
+
+/* A paw that shows where to tap, until the player has done it once */
+.paw { position: absolute; z-index: 14; width: 74px; height: 74px; margin: -8px 0 0 -37px; pointer-events: none; animation: paw 1.5s ease-in-out infinite; }
+.paw svg { width: 100%; height: 100%; overflow: visible; }
+@keyframes paw { 0%, 100% { transform: translateY(26px) rotate(-10deg); } 45%, 58% { transform: translateY(0) rotate(-10deg) scale(.9); } }
+.paw-ring { position: absolute; z-index: 13; width: 60px; height: 60px; margin: -30px 0 0 -30px; border: 4px solid #fff3c4; border-radius: 50%; pointer-events: none; animation: paw-ring 1.5s ease-out infinite; }
+@keyframes paw-ring { 0%, 45% { transform: scale(.2); opacity: 0; } 55% { opacity: .95; } 100% { transform: scale(1.35); opacity: 0; } }
+
+/* Tabby pulls the camera out of her pocket and it lands on its button */
+.found-camera { position: absolute; inset: auto; z-index: 24; width: 150px; height: 150px; margin: -75px 0 0 -75px; display: grid; place-items: center; border-radius: 50%; color: var(--ink); background: var(--ochre); border: 5px solid var(--paper-bright); box-shadow: 0 0 0 4px var(--ink), 0 12px 24px rgba(20, 18, 34, .5); animation: found .45s cubic-bezier(.2, .9, .3, 1.5); transition: left .55s ease-in, top .55s ease-in, transform .55s ease-in; }
+.found-camera .icon { width: 92px; height: 92px; }
+.found-camera.stow { transform: scale(.25); }
+@keyframes found { from { transform: translateY(60px) scale(.1) rotate(-30deg); } }
+.camera-btn.unseen { border-color: var(--terracotta); box-shadow: 0 0 0 3px rgba(234, 180, 69, 0.45), var(--sticker-shadow); animation: pulse 1.1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .paw, .paw-ring, .camera-btn.unseen, .cu-self.smug, .close-up > *, .found-camera { animation: none; }
+}

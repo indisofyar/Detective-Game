@@ -23,12 +23,9 @@ export interface StoreKit {
   root: THREE.Group;
   toStage(u: number, v: number): XY;
   texture(artKey: string): THREE.Texture;
-  glowTexture(hex: string): THREE.Texture;
   backdrop(artKey: string): void;
   /** An upright picture, bottom centre at stage (x, y). */
   sprite(tex: THREE.Texture, x: number, y: number, w: number, h: number, z: number): THREE.Mesh;
-  /** A brightening quad through four stage points. */
-  light(tex: THREE.Texture, pts: XY[], z: number, opacity: number): THREE.Mesh;
   /** A character standee, feet at stage (x, y); it sways gently by itself. */
   actor(id: string, x: number, y: number, height: number, z: number): THREE.Group;
   obstacle(f: Footprint): void;
@@ -44,6 +41,8 @@ export interface StoreRoom {
   doorSide?: 'left' | 'right';
   /** Where Tabby uses the doorway. */
   door?: UV;
+  /** 0 to 1: how far its floor is flashing (see room-lights.ts). */
+  flash?(): number;
   /** Runs every frame. `tabby` is where she stands. */
   update(dt: number, time: number, reducedMotion: boolean, tabby: { x: number; y: number }): void;
   /** Plays one of the store's own effects and resolves when it is over. */
@@ -108,6 +107,7 @@ class Props {
     const h = (w * img.height) / img.width;
     const z = depth(kit.toStage((f.u[0] + f.u[1]) / 2, (f.v[0] + f.v[1]) / 2)[1]);
     const mesh = kit.sprite(tex, (x0 + x1) / 2, y1, w, h, z);
+    mesh.userData.foot = z / 0.05; // sort() moves it in depth, but it stands where it stands
     if (opts.mirror) {
       mesh.scale.x = -1;
       (mesh.material as THREE.MeshBasicMaterial).side = THREE.DoubleSide;
@@ -133,6 +133,7 @@ class Props {
     const f: Footprint = { u: [u1 - (corner * w) / HALF_W, u1], v: [v1 - ((1 - corner) * w) / HALF_W, v1] };
     const z = depth(kit.toStage((f.u[0] + f.u[1]) / 2, (f.v[0] + f.v[1]) / 2)[1]);
     const mesh = kit.sprite(tex, x, y, w, h, z);
+    mesh.userData.foot = z / 0.05;
     kit.obstacle(f);
     const entry = { mesh, f, z };
     this.list.push(entry);
@@ -149,6 +150,11 @@ class Props {
   /** The current depth of the nth prop added. */
   zOf(i: number): number {
     return this.list[i].mesh.position.z;
+  }
+
+  /** Where the nth prop added stands: the stage y of the middle of its footprint. */
+  footOf(i: number): number {
+    return this.list[i].z / 0.05;
   }
 
   sort(tabby: { x: number; y: number }, tabbyZ: number): void {
@@ -179,43 +185,18 @@ const builders: Record<string, (kit: StoreKit) => StoreRoom> = {
 // Dead Cute: Zoe behind her decks, a lit dance floor, racks of black clothes
 // =========================================================================
 
-/** The corners of the painted floor tiles under the dance floor, in stage px, row by row. */
-const DANCE_TILES: XY[][] = [
-  [[438, 388], [515, 391], [588, 392], [661, 395], [735, 398]],
-  [[427, 425], [511, 428], [592, 431], [671, 434], [756, 435]],
-  [[411, 467], [506, 470], [596, 473], [685, 476], [777, 477]],
-  [[394, 521], [498, 525], [600, 527], [704, 530], [808, 530]],
-];
-
 function buildDeadCute(kit: StoreKit): StoreRoom {
   kit.backdrop('bg.dead-cute');
   const props = new Props(kit);
   const S = kit.toStage;
 
   // The dance floor lies flat, so Tabby walks over it. Its panels cover four by three of
-  // the painted tiles, corner to corner, and each has its own light.
+  // the painted tiles, corner to corner. What lights them is in room-lights.ts.
   const [fx0, fy0, fx1, fy1] = [386, 380, 816, 540];
   kit.sprite(kit.texture('prop.dance-floor'), (fx0 + fx1) / 2, fy1, fx1 - fx0, fy1 - fy0, -20);
-  const violet = kit.glowTexture('#b06bff');
-  const pink = kit.glowTexture('#ff7fb0');
-  const squares: { mat: THREE.MeshBasicMaterial; phase: number }[] = [];
-  for (let r = 0; r + 1 < DANCE_TILES.length; r++) {
-    for (let c = 0; c + 1 < DANCE_TILES[r].length; c++) {
-      const tile = [DANCE_TILES[r][c], DANCE_TILES[r][c + 1], DANCE_TILES[r + 1][c + 1], DANCE_TILES[r + 1][c]];
-      const mx = tile.reduce((sum, p) => sum + p[0], 0) / 4;
-      const my = tile.reduce((sum, p) => sum + p[1], 0) / 4;
-      const quad = tile.map(([x, y]): XY => [mx + (x - mx) * 1.6, my + (y - my) * 1.6]); // the glow fades out toward its edge, so let it spill over
-      const mesh = kit.light((r + c) % 2 ? pink : violet, quad, -19, 0.3);
-      squares.push({ mat: mesh.material as THREE.MeshBasicMaterial, phase: (r * 5 + c * 3) % 7 });
-    }
-  }
   const [cx, cy] = [600, 460];
   kit.tap([cx - 150, cy - 55, cx + 150, cy + 55], 'h:dance-floor');
   kit.target('h:dance-floor', stageToUV(cx, cy + 8), [cx, cy - 178], [cx, cy]);
-
-  // Purple light: off the neon heart, and washing up from the dance floor
-  const neon = kit.light(pink, [[540, 110], [665, 110], [665, 250], [540, 250]], -18, 0.5);
-  const wash = kit.light(violet, [[fx0 - 60, fy0 - 170], [fx1 + 60, fy0 - 170], [fx1 + 60, fy1 + 30], [fx0 - 60, fy1 + 30]], -17, 0.1);
 
   // Zoe behind the deck
   const [zx, zy] = S(-0.17, 0.5);
@@ -248,14 +229,9 @@ function buildDeadCute(kit: StoreKit): StoreRoom {
     doorSide: 'right',
     door: stageToUV(1015, 515),
     spawn: stageToUV(975, 565),
-    update(dt, time, reduced, tabby) {
+    flash: () => flash,
+    update(dt, _time, _reduced, tabby) {
       flashClip.update(dt);
-      for (const s of squares) {
-        const beat = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(time * 1.9 + s.phase * 0.9);
-        s.mat.opacity = 0.12 + beat * 0.42 + flash * 0.5;
-      }
-      (neon.material as THREE.MeshBasicMaterial).opacity = reduced ? 0.42 : 0.4 + Math.sin(time * 2.2) * 0.05;
-      (wash.material as THREE.MeshBasicMaterial).opacity = 0.1 + flash * 0.45;
       props.sort(tabby, depth(S(tabby.x, tabby.y)[1]));
     },
     async play(effect, reduced) {
@@ -289,6 +265,7 @@ function buildSportsStore(kit: StoreKit): StoreRoom {
   const boxH = (boxW * boxImg.height) / boxImg.width;
   const boxY = byFloor - 84;
   const topBox = kit.sprite(boxTex, bx, boxY, boxW, boxH, 0);
+  topBox.userData.foot = props.footOf(0);
   const home = topBox.position.clone();
   let nudged = 0;
 
@@ -486,6 +463,7 @@ function buildJuce(kit: StoreKit): StoreRoom {
   const [tx, ty] = [822, 450];
   const tabletH = 70;
   const tablet = kit.actor('juce-robot', tx, ty, tabletH, depth(545));
+  tablet.userData.foot = r.props.footOf(0); // on the bar
   kit.tap([tx - 42, ty - tabletH, tx + 42, ty + 4], 'c:juce-robot');
   kit.target('c:juce-robot', stageToUV(700, 600), [tx, ty - tabletH - 8]);
 

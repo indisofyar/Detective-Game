@@ -434,8 +434,8 @@ button.chip:hover:not(:disabled) { transform: translateY(-2px); }
 .hud { transition: opacity .45s ease; }
 
 body.dinner-warm, #stage.dinner-warm { background: #f3dfb8; }
-body.trattoria-dark, #stage.trattoria-dark { background: #4f5571; }
-#stage.trattoria-dark .place { background: rgba(36, 31, 51, 0.88); color: var(--paper-bright); border-color: var(--paper-bright); }
+body.night, #stage.night { background: #323346; }
+#stage.night .place { background: rgba(36, 31, 51, 0.88); color: var(--paper-bright); border-color: var(--paper-bright); }
 
 #stage.blackout .viewport { animation: blackout 1.1s forwards; }
 @keyframes blackout { 0% { filter: brightness(1); } 15% { filter: brightness(.25); } 25% { filter: brightness(.85); } 45%, 100% { filter: brightness(0); } }

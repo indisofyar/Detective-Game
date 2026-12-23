@@ -74,6 +74,8 @@ each thing you can use has a tap area and a spot Tabby walks to. The UI
 (captions, talk cards, notebook) is plain HTML and CSS on top. Phones always
 play in landscape: the game turns itself sideways if the phone is upright. The
 room is drawn past the 1280 x 720 stage to the edges of the screen (`src/ui/view.ts`).
+What lights each room is in `src/ui/room-lights.ts`, and `src/ui/lighting.ts` turns it
+into light and shadows.
 
 ```
 src/

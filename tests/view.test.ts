@@ -20,7 +20,7 @@ describe('filling the screen', () => {
   });
   it('keeps the plain stage on a computer', () => {
     fitView(2000, 720, false);
-    expect(view).toEqual({ w: STAGE_W, h: STAGE_H, bleedX: 0, bleedY: 0 });
+    expect(view).toEqual({ w: STAGE_W, h: STAGE_H, bleedX: 0, bleedY: 0, scale: 1 });
   });
   it('shows all of a painting smaller than the screen, never past a bigger one, and keeps Tabby in view', () => {
     for (const [long, short] of screens) {

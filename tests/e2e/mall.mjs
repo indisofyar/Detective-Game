@@ -10,6 +10,7 @@
 
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { drawLightsLessOften } from './lights.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 
@@ -20,6 +21,7 @@ mkdirSync(out, { recursive: true });
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+await drawLightsLessOften(page);
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));

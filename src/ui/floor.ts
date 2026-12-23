@@ -75,6 +75,30 @@ export function clampToFloor(f: FloorPlan, u: number, v: number): [number, numbe
   return [clamp(u, EDGE, f.uMax - FAR_EDGE), clamp(v, EDGE, f.vMax - FAR_EDGE)];
 }
 
+/** The floor's outline in stage px, going round the edge. */
+export function floorOutline(f: FloorPlan): [number, number][] {
+  if (f.shape === 'poly') return f.points!.map(([u, v]) => uvToStage(u, v));
+  const { uMin = 0, vMin = 0, uMax, vMax } = f;
+  if (f.shape === 'rect') return [uvToStage(uMin, vMin), uvToStage(uMax, vMin), uvToStage(uMax, vMax), uvToStage(uMin, vMax)];
+  return Array.from({ length: 72 }, (_, i) => {
+    const a = (i / 72) * Math.PI * 2;
+    return uvToStage((uMax / 2) * (1 + Math.cos(a)), (vMax / 2) * (1 + Math.sin(a)));
+  });
+}
+
+/** Where the back wall meets the floor at stage x: the top of the outline there. Past either end, the height of that end. */
+export function wallFootAt(outline: [number, number][], x: number): number {
+  const xs = outline.map((p) => p[0]);
+  const at = clamp(x, Math.min(...xs), Math.max(...xs));
+  let top = Infinity;
+  outline.forEach(([ax, ay], i) => {
+    const [bx, by] = outline[(i + 1) % outline.length];
+    if (at < Math.min(ax, bx) || at > Math.max(ax, bx)) return;
+    top = Math.min(top, ax === bx ? Math.min(ay, by) : ay + ((by - ay) * (at - ax)) / (bx - ax));
+  });
+  return top;
+}
+
 function inPoly(pts: [number, number][], u: number, v: number): boolean {
   let inside = false;
   for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {

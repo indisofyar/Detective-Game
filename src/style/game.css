@@ -409,7 +409,8 @@ body.trattoria-dark, #stage.trattoria-dark { background: #4f5571; }
 .kitty-sub { font-family: var(--font-body); font-style: italic; font-size: 22px; }
 .clock-card { display: grid; place-items: center; background: #0d0b14; z-index: 26; }
 .clock-face { position: relative; width: 560px; height: 560px; }
-.clock-face canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.clock-face { animation: fade-in .4s ease-out; }
+.clock-face canvas { position: absolute; inset: 0; width: 100%; height: 100%; will-change: transform; }
 .choice-layer { display: grid; place-items: end center; padding-bottom: 210px; z-index: 32; }
 .choice-box { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .choice-prompt { margin: 0; padding: 6px 18px; font-family: var(--font-display); font-weight: 700; font-size: 24px; color: var(--paper-bright); background: rgba(36, 31, 51, .8); border-radius: 999px; }

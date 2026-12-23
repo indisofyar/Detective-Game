@@ -159,8 +159,8 @@ function pin(): HTMLCanvasElement {
 
 export interface PaintedClock {
   el: HTMLElement;
-  /** Turns the hands to a time, in minutes past twelve. */
-  setTime(minutes: number): void;
+  /** Winds the hands between two times, in minutes past twelve. The returned animation's progress is how far they've turned. */
+  wind(from: number, to: number, ms: number): Animation;
 }
 
 export async function paintedClock(): Promise<PaintedClock> {
@@ -172,9 +172,15 @@ export async function paintedClock(): Promise<PaintedClock> {
   el.append(face(), hour, minute, pin());
   return {
     el,
-    setTime(minutes) {
-      hour.style.transform = `rotate(${(minutes / 720) * 360}deg)`;
-      minute.style.transform = `rotate(${(minutes / 60) * 360}deg)`;
+    wind(from, to, ms) {
+      // The browser turns the hands itself, so they stay smooth while the game is busy. They gather speed, then settle.
+      const turn = (canvas: HTMLElement, lap: number) =>
+        canvas.animate(
+          [from, to].map((m) => ({ transform: `rotate(${(m / lap) * 360}deg)` })),
+          { duration: ms, delay: ms > 1000 ? 450 : 0, easing: 'cubic-bezier(.42, 0, .3, 1)', fill: 'both' },
+        );
+      turn(hour, 720);
+      return turn(minute, 60);
     },
   };
 }

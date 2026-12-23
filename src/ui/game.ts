@@ -836,29 +836,20 @@ export class Game {
     const start = mins(from);
     let end = mins(to);
     while (end <= start) end += 720;
-    const { el, setTime } = await paintedClock();
-    setTime(start);
+    const { el, wind } = await paintedClock();
     const card = h('div', { class: 'clock-card' }, el);
     this.overlayEl.append(card);
-    const dur = reducedMotion() ? 300 : 4200;
-    const t0 = performance.now();
-    let lastTick = 0;
-    await new Promise<void>((resolve) => {
-      const step = (now: number) => {
-        const k = Math.min(1, (now - t0) / dur);
-        const eased = 1 - Math.pow(1 - k, 3);
-        setTime(start + (end - start) * eased);
-        // Fast ticks while the hands race, slowing to a heartbeat as they land.
-        const gap = 90 + 520 * eased;
-        if (now - lastTick > gap) {
-          sound.play('clock.tick', 0.9);
-          lastTick = now;
-        }
-        if (k < 1) requestAnimationFrame(step);
-        else resolve();
-      };
-      requestAnimationFrame(step);
-    });
+    const turning = wind(start, end, reducedMotion() ? 300 : 5200);
+    // One tick for every few minutes the hands pass, so the sound speeds up and slows down with them.
+    let ticks = 0;
+    const listen = () => {
+      const passed = Math.floor(((turning.effect?.getComputedTiming().progress ?? 0) * (end - start)) / 7.5);
+      if (passed > ticks) sound.play('clock.tick', 0.9);
+      ticks = passed;
+      if (turning.playState !== 'finished') requestAnimationFrame(listen);
+    };
+    listen();
+    await turning.finished;
     for (let i = 0; i < 2 && !reducedMotion(); i++) {
       await wait(620);
       sound.play('clock.tick');

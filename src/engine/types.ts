@@ -44,7 +44,7 @@ export type Effect = 'blackout' | 'flash' | 'neon' | 'fade-to-black' | 'fade-fro
 export type StoreEffect = 'dance-flash' | 'dance-spin' | 'nudge-box' | 'straighten-box';
 
 /** Things that happen in the restaurant without a caption (Room3D.play). */
-export type Moment = 'earring-drop' | 'duck' | 'cloth-twitch' | 'crawl-out' | 'stretch' | 'neon-buzz';
+export type Moment = 'earring-drop' | 'duck' | 'cloth-twitch' | 'crawl-out' | 'stretch' | 'glass-tip' | 'glass-smash' | 'neon-buzz';
 
 /** Something Tabby holds up close: it fills the screen behind the dialogue (src/ui/closeup.ts). */
 export type CloseUp = 'checklist' | 'final-notice' | 'ottavio' | 'reflection' | 'bump';
@@ -64,7 +64,7 @@ export type Action =
   /** The hotspot with this id gives a little shake (the oven flares) while the next action runs. */
   | { nudge: string }
   /** The camera moves in on the dinner table, or back out to follow Tabby. */
-  | { view: 'table' | 'room' }
+  | { view: 'table' | 'glass' | 'room' }
   /** The name of the place, over the room, for a moment. */
   | { placeName: string; sub?: string }
   | { closeUp: CloseUp | null }

@@ -304,6 +304,7 @@ export class Game {
     }
     // Tabby pockets the earring when she looks under the table.
     this.room.setTargetVisible('x:earring', !this.state.flags.includes('has-earring'));
+    this.room.setTargetVisible('x:puddle', this.state.flags.includes('glass-pushed'));
     for (const c of s.characters) {
       if (!check(this.state, c.when)) continue;
       this.targets.push(this.actorTarget(c));

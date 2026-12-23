@@ -108,9 +108,14 @@ const trattoria: Scene = {
         { choice: { options: [
           { label: 'Leave it', then: [{ say: { who: 'tabby', text: 'No. I am a grown woman and a detective.' } }] },
           { label: 'Push it', then: [
+            { view: 'glass' },
+            { wait: 900 },
+            { moment: 'glass-tip' },
+            { sfx: 'glass.smash' },
+            { moment: 'glass-smash' },
             { flag: 'glass-pushed' },
-            { sfx: 'glass.smash', wait: 700 },
             { say: { who: 'tabby', mood: 'smug', text: 'That was a test of gravity. Gravity passed.' } },
+            { view: 'room' },
           ] },
         ] } },
       ],

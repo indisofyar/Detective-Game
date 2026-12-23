@@ -51,7 +51,7 @@ export const PODIUM: Box = [1345, 556, 1449, 721];
 export const STAND = {
   wake: stageToUV(645, 560),
   tablecloth: stageToUV(759, 595),
-  glass: stageToUV(650, 560),
+  glass: stageToUV(636, 556),
   phone: stageToUV(889, 565),
   windows: stageToUV(645, 500),
   ottavio: stageToUV(1200, 640),

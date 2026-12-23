@@ -109,6 +109,8 @@ const DINNER_PX = 624;
 const DINNER_ZOOM = 1.9;
 /** How long the camera takes to move in on the table or back out. */
 const VIEW_SECONDS = 3.2;
+/** The quicker move in to the water glass, and back. */
+const GLASS_VIEW_SECONDS = 1;
 
 const SPIN_SECONDS = 1.3;
 
@@ -194,11 +196,14 @@ export class Room3D {
   /** Running animations (see tween) and what they do to Tabby on top of her own. */
   private tweens: { t: number; seconds: number; step: (k: number) => void; done: () => void }[] = [];
   /** Tabby in one drawn pose instead of standing or walking; `squash` softens the change to it. */
-  private pose: { art: string | null; squash: number; behind: boolean } = { art: null, squash: 1, behind: false };
+  private pose: { art: string | null; squash: number; lean: number; behind: boolean } = { art: null, squash: 1, lean: 0, behind: false };
   /** The dialogue card is up, covering the bottom of the screen. */
   captioned = false;
   /** Where the camera looks instead of following Tabby, in stage px. */
   private focus: [number, number] | null = null;
+  private lookingAtGlass = false;
+  /** The water glass while it falls. */
+  private glass: { mesh: THREE.Mesh; lands: layout.Pt; puddle: THREE.Mesh } | null = null;
   private warmGlows: { mesh: THREE.Mesh; baseOpacity: number }[] = [];
   private dinnerGlows: { mesh: THREE.Mesh; baseOpacity: number }[] = [];
   /** Window light shown only when the room is dark: the glass, and a soft pool on the floor below. */
@@ -414,15 +419,18 @@ export class Room3D {
     }
   }
 
-  /** Close on the dinner table, or back out to the room (following Tabby), in one slow camera move. */
-  setView(view: 'table' | 'room'): void {
+  /** Close on the dinner table or its water glass, or back out to the room (following Tabby), in one slow camera move. */
+  setView(view: 'table' | 'glass' | 'room'): void {
     const [x, y] = layout.CLUE_TABLE;
-    this.focus = view === 'table' ? [x, y + 110] : null; // the camera looks 160 above this: at the faces, with the caption below
-    this.targetZoom = view === 'table' ? DINNER_ZOOM : 1;
+    // The camera looks 160 above this: at the faces, or from the glass down to the floor, with the caption below.
+    const seconds = view === 'glass' || this.lookingAtGlass ? GLASS_VIEW_SECONDS : VIEW_SECONDS;
+    this.lookingAtGlass = view === 'glass';
+    this.focus = view === 'room' ? null : view === 'table' ? [x, y + 110] : [x - 70, y + 140];
+    this.targetZoom = view === 'room' ? 1 : DINNER_ZOOM;
     if (Math.abs(this.camZoom - this.targetZoom) < 0.01) return;
     const move = { zoom: this.camZoom, x: this.camOffsetX, y: this.camOffsetY, k: 0 };
     this.camMove = move;
-    void this.tween(VIEW_SECONDS, (k) => (move.k = k * k * (3 - 2 * k))).then(() => {
+    void this.tween(seconds, (k) => (move.k = k * k * (3 - 2 * k))).then(() => {
       if (this.camMove === move) this.camMove = null;
     });
   }
@@ -433,6 +441,8 @@ export class Room3D {
     else if (moment === 'cloth-twitch') await this.swayCloth(this.tableMesh(), 1.3, 7);
     else if (moment === 'crawl-out') await this.crawlOut();
     else if (moment === 'stretch') await this.stretch();
+    else if (moment === 'glass-tip') await this.tipGlass();
+    else if (moment === 'glass-smash') await this.smashGlass();
     else if (moment === 'neon-buzz') {
       this.setNeonFlicker(true);
       await this.tween(2, () => {});
@@ -523,6 +533,109 @@ export class Room3D {
     await this.swayCloth(mesh, 1, 6);
   }
 
+  /** Rocks on the edge of the table, goes over and falls, spilling as it goes. Ends as it hits the floor. */
+  private async tipGlass(): Promise<void> {
+    if (!this.glass) return;
+    const { mesh, lands } = this.glass;
+    const { width: w, height: h } = (mesh.geometry as THREE.PlaneGeometry).parameters;
+    // Turning about its bottom left corner, which is on the edge.
+    const [px, py] = [mesh.position.x - w * 0.36, mesh.position.y - h / 2];
+    const turnTo = (angle: number, dx = 0, dy = 0) => {
+      const [ox, oy] = [w * 0.36, h / 2];
+      mesh.rotation.z = angle;
+      mesh.position.x = px + dx + ox * Math.cos(angle) - oy * Math.sin(angle);
+      mesh.position.y = py + dy + ox * Math.sin(angle) + oy * Math.cos(angle);
+    };
+    void this.leanIn();
+    await this.tween(0.16, () => {});
+    // Two rocks, each further out, with a breath at the end where it could still go either way.
+    await this.tween(1.05, (k) => turnTo(0.42 * k * Math.abs(Math.sin(k * Math.PI * 2.5))));
+    await this.tween(0.32, (k) => turnTo(0.42 + 0.95 * k * k));
+    const mat = mesh.material as THREE.MeshBasicMaterial;
+    mat.map = this.getArtTexture('prop.glass-empty');
+    const floor = STAGE_H - lands[1];
+    const [mx, my] = [mesh.position.x - h * 0.4, mesh.position.y];
+    this.spray(
+      Array.from({ length: 26 }, (_, i) => ({ x: mx, y: my, vx: -34 + 40 * Math.random(), vy: 26 - 46 * Math.random(), wait: (i / 26) * 0.2, size: 2 + Math.random() * 3.4 })),
+      floor,
+    );
+    const drop = py - floor;
+    await this.tween(0.46, (k) => turnTo(1.37 + 1.5 * k, (lands[0] - px + w * 0.2) * k, -(drop - w * 0.5) * k * k));
+    mesh.visible = false;
+  }
+
+  /** The splash and flying bits, then a puddle that spreads and stays. */
+  private async smashGlass(): Promise<void> {
+    if (!this.glass) return;
+    const { mesh, lands: [x, y], puddle } = this.glass;
+    mesh.visible = false;
+    const splash = this.addFlatSprite(this.getArtTexture('prop.glass-splash'), x, y + 3, 66, 40, mesh.position.z + 0.6);
+    const mat = splash.material as THREE.MeshBasicMaterial;
+    mat.color.copy(this.baseTint()).lerp(LIT_TINT, 0.7);
+    this.spray(
+      Array.from({ length: 22 }, () => {
+        const a = Math.PI * (0.12 + 0.76 * Math.random());
+        const v = 60 + 90 * Math.random();
+        return { x, y: STAGE_H - y + 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, wait: 0, size: 1.6 + Math.random() * 2.6 };
+      }),
+      STAGE_H - y - 4,
+    );
+    void this.swayCloth(this.tableMesh(), 0.7, 3);
+    puddle.visible = true;
+    const settle = this.tween(0.9, (k) => {
+      const e = 1 - Math.pow(1 - k, 3);
+      puddle.scale.set(0.25 + 0.75 * e, 0.25 + 0.75 * e, 1);
+      (puddle.material as THREE.MeshBasicMaterial).opacity = Math.min(1, k * 5);
+    });
+    await this.tween(0.42, (k) => {
+      const grow = 0.35 + 0.75 * Math.sin((Math.min(1, k * 1.5) * Math.PI) / 2);
+      splash.scale.set(grow, grow, 1);
+      splash.position.y = STAGE_H - y - 3 + 20 * grow;
+      mat.opacity = k < 0.5 ? 1 : 2 - 2 * k;
+    });
+    this.roomGroup.remove(splash);
+    await settle;
+    await this.tween(0.35, () => {});
+  }
+
+  /** Droplets thrown up and pulled down to the floor (stage px, y up). */
+  private spray(drops: { x: number; y: number; vx: number; vy: number; wait: number; size: number }[], floor: number): void {
+    const GRAVITY = 780;
+    const mat = new THREE.MeshBasicMaterial({ color: this.baseTint().clone().lerp(LIT_TINT, 0.7).multiply(new THREE.Color(0xd3e6ea)), transparent: true, opacity: 0.9, depthWrite: false });
+    const geom = new THREE.CircleGeometry(0.5, 10);
+    const meshes = drops.map((d) => {
+      const m = new THREE.Mesh(geom, mat);
+      m.position.set(d.x, d.y, layout.CLUE_TABLE[1] * 0.05 + 0.7);
+      m.visible = false;
+      this.roomGroup.add(m);
+      return m;
+    });
+    const seconds = 0.95;
+    void this.tween(seconds, (k) => {
+      drops.forEach((d, i) => {
+        const t = k * seconds - d.wait;
+        const m = meshes[i];
+        const vy = d.vy - GRAVITY * t;
+        m.position.x = d.x + d.vx * t;
+        m.position.y = d.y + d.vy * t - (GRAVITY * t * t) / 2;
+        m.visible = t > 0 && m.position.y > floor;
+        // Long and thin along the way it's going.
+        const stretch = 1 + Math.min(1.4, Math.hypot(d.vx, vy) / 220);
+        m.scale.set(d.size / Math.sqrt(stretch), d.size * stretch, 1);
+        m.rotation.z = Math.atan2(vy, d.vx) - Math.PI / 2;
+      });
+    }).then(() => {
+      this.roomGroup.remove(...meshes);
+      geom.dispose();
+      mat.dispose();
+    });
+  }
+
+  /** Tabby leans over for a quick bat at something. */
+  private leanIn(): Promise<void> {
+    return this.tween(0.5, (k) => (this.pose.lean = 0.2 * Math.sin(Math.PI * Math.sqrt(k))));
+  }
+
   /** Changes Tabby's drawn pose (null: back on her feet) with a small settle. */
   private strike(art: string | null, seconds = 0.2): Promise<void> {
     this.pose.art = art;
@@ -568,11 +681,13 @@ export class Room3D {
 
   /** Shows the drawn pose at the same scale as standing Tabby, feet on the same spot. */
   private applyPose(): void {
-    const { art, squash, behind } = this.pose;
+    const { art, squash, lean, behind } = this.pose;
     const { mesh, mat, idleTex, flipScale, group, shadow } = this.tabby;
+    mesh.position.x = lean * 60 * Math.sign(flipScale);
     if (behind) group.position.z = layout.CLUE_TABLE[1] * 0.05 - 0.1;
     if (!art) {
       mesh.scale.y *= squash;
+      mesh.rotation.z -= lean * Math.sign(flipScale);
       return;
     }
     const tex = this.getArtTexture(art);
@@ -1288,8 +1403,10 @@ export class Room3D {
       this.roomGroup.remove(this.roomGroup.children[0]);
     }
     for (const t of this.tweens.splice(0)) t.done();
-    this.pose = { art: null, squash: 1, behind: false };
+    this.pose = { art: null, squash: 1, lean: 0, behind: false };
     this.focus = null;
+    this.lookingAtGlass = false;
+    this.glass = null;
     this.camMove = null;
     this.dinner = null;
     this.tintableMats = [];
@@ -1517,10 +1634,16 @@ export class Room3D {
     // A full glass of water right on the edge of the table, and Tabby's earring
     // glinting on the floor by the hem of the cloth until she picks it up.
     const topZ = cTy * 0.05 + 0.04;
-    const glass = this.addFlatSprite(this.getArtTexture('prop.water-glass'), ...on(-40, -96), 15, 23, topZ);
+    const glass = this.addFlatSprite(this.getArtTexture('prop.water-glass'), ...on(-40, -94), 17, 24, topZ);
     const earring = this.addFlatSprite(this.getArtTexture('prop.earring'), ...on(-82, -8), 8, 8, topZ);
     this.tableDressing.push(glass, earring);
     this.ownedBy('h:glass', glass);
+    const lands = on(-66, 6);
+    const puddle = this.addFlatSprite(this.getArtTexture('prop.glass-puddle'), lands[0], lands[1] + 11, 62, 27, topZ - 0.02);
+    this.tableDressing.push(puddle);
+    this.ownedBy('x:puddle', puddle);
+    this.hiddenTargets.add('x:puddle');
+    this.glass = { mesh: glass, lands, puddle };
     this.ownedBy('x:earring', earring);
     for (const o of this.tableDressing) o.visible = !isDinner;
 

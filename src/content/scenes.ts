@@ -3,7 +3,7 @@ import { storeScenes } from './stores';
 
 // The opening of the game, following the Script tab of "Locked in at Closing":
 //   Cold open: dinner with Bea, a dropped earring, a bump on the head.
-//   1. La Dolce Notte after dark: look around, read the closing checklist,
+//   1. La Dolce Notte after dark: look around (Tabby photographs the clues),
 //      and fill in the case page (why did everyone leave without me?).
 //   2. The main entrance: Gerald, his Wordwheel, and doors that won't open.
 //      Leaving the entrance ends this part of the game for now.
@@ -94,8 +94,9 @@ const trattoria: Scene = {
       rect: [660, 360, 430, 105],
       look: [
         { say: { who: 'tabby', text: 'There’s my earring. And there’s the bit of table that hit my head.' } },
+        { photo: 'earring' },
         { flag: 'has-earring' },
-        { give: ['under-table'] },
+        { give: ['under-table', 'my-earring', 'head-bump'] },
       ],
     },
     {
@@ -146,12 +147,14 @@ const trattoria: Scene = {
           { who: 'tabby', text: 'The closing checklist. Lights, ovens, till.' },
           { who: 'tabby', mood: 'smug', text: 'All guests out. Signed O. Except one guest was unconscious.' },
         ] },
+        { photo: 'checklist' },
         { sfx: 'paper' },
         { closeUp: 'final-notice' },
         { wait: 900 },
         { say: { who: 'tabby', mood: 'worried', text: '“Rent overdue. Premises to be vacated by 9:00 am.” La Dolce Notte is being thrown out?' } },
+        { photo: 'rent-notice', line: { who: 'tabby', text: 'I better document this too.' } },
         { closeUp: null },
-        { give: ['all-guests-out', 'rent-notice'] },
+        { give: ['all-guests-out', 'rent-notice', 'la-dolce-notte', 'nine-am'] },
       ],
     },
     {
@@ -164,8 +167,9 @@ const trattoria: Scene = {
           { who: 'tabby', text: '“Ottavio, our maître d’. Pictured with his late nonna’s recipe book.”' },
           { who: 'tabby', mood: 'smug', text: 'Ottavio. O.' },
         ] },
+        { photo: 'ottavio' },
         { closeUp: null },
-        { give: ['ottavio'] },
+        { give: ['ottavio', 'recipe-book'] },
       ],
     },
     {
@@ -283,7 +287,8 @@ const mallEntrance: Scene = {
         { say: [
           { who: 'tabby', sfx: 'keypad.denied', text: '“LOCKDOWN ACTIVE. Doors sealed until 9:00 am.”' },
         ] },
-        { give: ['lockdown'] },
+        { photo: 'door-panel' },
+        { give: ['lockdown', 'nine-am'] },
       ],
     },
     {

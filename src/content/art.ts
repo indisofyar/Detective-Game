@@ -101,6 +101,12 @@ export const art = {
   'photo.tablecloth': 'art/photos/tablecloth.jpg',
   'photo.gerald-cheek': 'art/photos/gerald-cheek.jpg',
   'photo.paintings': 'art/photos/paintings.jpg',
+  // Tabby's photo collection (src/content/photos.ts), 900 x 750
+  'photo.clue-earring': 'art/photos/clue-earring.jpg',
+  'photo.clue-checklist': 'art/photos/clue-checklist.jpg',
+  'photo.clue-rent-notice': 'art/photos/clue-rent-notice.jpg',
+  'photo.clue-ottavio': 'art/photos/clue-ottavio.jpg',
+  'photo.clue-door-panel': 'art/photos/clue-door-panel.jpg',
   'photo.dinner-1': 'art/photos/dinner-1.jpg',
   'photo.dinner-2': 'art/photos/dinner-2.jpg',
   'photo.dinner-3': 'art/photos/dinner-3.jpg',

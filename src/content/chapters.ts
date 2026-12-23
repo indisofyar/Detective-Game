@@ -1,7 +1,7 @@
 import { newGame, type GameState } from '../engine/state';
 
 // Chapter select (title screen and pause menu): jump to any point of the slice
-// with the words and flags a player would have by then. Handy for
+// with the words, photos and flags a player would have by then. Handy for
 // testing a scene without replaying everything before it.
 
 export interface Chapter {
@@ -13,7 +13,8 @@ export interface Chapter {
   state: () => GameState;
 }
 
-const TRATTORIA_WORDS = ['under-table', 'bea-text', 'rent-notice', 'all-guests-out', 'ottavio'];
+const TRATTORIA_WORDS = ['under-table', 'my-earring', 'head-bump', 'bea-text', 'all-guests-out', 'rent-notice', 'la-dolce-notte', 'nine-am', 'ottavio', 'recipe-book'];
+const TRATTORIA_PHOTOS = ['earring', 'checklist', 'rent-notice', 'ottavio'];
 
 function at(scene: string, patch: Partial<GameState>): GameState {
   return { ...newGame(scene), ...patch };
@@ -41,6 +42,7 @@ export const chapters: Chapter[] = [
       at('trattoria', {
         flags: ['entered:trattoria', 'has-earring'],
         words: [...TRATTORIA_WORDS],
+        photos: [...TRATTORIA_PHOTOS],
       }),
   },
   {
@@ -51,6 +53,7 @@ export const chapters: Chapter[] = [
       at('mall-entrance', {
         flags: ['entered:trattoria', 'has-earring'],
         words: [...TRATTORIA_WORDS],
+        photos: [...TRATTORIA_PHOTOS],
         solved: ['left-behind'],
       }),
   },
@@ -62,6 +65,7 @@ export const chapters: Chapter[] = [
       at('mall-entrance', {
         flags: ['entered:trattoria', 'entered:mall-entrance', 'has-earring', 'met:gerald'],
         words: [...TRATTORIA_WORDS],
+        photos: [...TRATTORIA_PHOTOS],
         solved: ['left-behind'],
       }),
   },

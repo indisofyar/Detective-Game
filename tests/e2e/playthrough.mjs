@@ -167,6 +167,29 @@ async function solve(title, chips, { expectWrong } = {}) {
   await page.waitForTimeout(1800);
   await advance();
 }
+/** Builds the sentence for a photo in the collection, wrong first if `wrongFirst` is given. */
+async function explain(id, chips, wrongFirst) {
+  if (!(await visible('.notebook'))) await page.locator('.notebook-btn').click();
+  await page.getByRole('tab', { name: 'Photos' }).click();
+  await page.locator(`[data-photo="${id}"]`).click({ timeout: 5000 }).catch(() => fail(`no "${id}" photo in the collection`));
+  const place = async (words) => {
+    for (const c of words) await page.locator('.chips.pick .chip', { hasText: new RegExp(`^${c}$`) }).first().click();
+    await page.getByRole('button', { name: 'Check it' }).click();
+    await page.waitForTimeout(500);
+  };
+  if (wrongFirst) {
+    await place(wrongFirst);
+    if (await visible('.print.explained')) fail(`"${id}" accepted a wrong sentence`);
+    await shot(`photo-${id}-wrong`);
+    for (const b of await page.locator('.blank').all()) { await b.click(); if (await b.evaluate((e) => e.classList.contains('filled'))) await b.click(); }
+    await page.locator('.blank').first().click();
+  }
+  await place(chips);
+  await page.waitForTimeout(1200);
+  if (!(await visible('.print.explained'))) fail(`"${id}" did not accept the right sentence`);
+  await shot(`photo-${id}`);
+}
+const closeNotebook = () => page.locator('.nb-close').click();
 async function talkCard(label) {
   const card = page.locator('.card.topic', { hasText: label });
   await card.waitFor({ timeout: 5000 }).catch(() => fail(`no "${label}" card`));
@@ -219,7 +242,16 @@ if (part !== 'mall') {
   await page.keyboard.up('ArrowLeft');
 
   // La Dolce Notte
-  await use('h:tablecloth');
+  await tap('h:tablecloth');
+  await until('I better document this');
+  await page.locator('.say:visible').click();
+  await page.waitForTimeout(100);
+  if (!(await visible('.photo-layer'))) await page.locator('.say:visible').click().catch(() => {});
+  await page.waitForTimeout(2600);
+  await shot('04-photo-taken');
+  await advance();
+  await use('h:tablecloth'); // again: she already has the photo
+  if ((await page.evaluate(() => window.__game.state.photos.length)) !== 1) fail('looking twice should not take a second photo');
   await use('h:glass');
   await pick('Push it');
   await use('exit:mall-entrance'); // locked until the case page is solved
@@ -228,6 +260,12 @@ if (part !== 'mall') {
   await use('h:staff-photo');
   await use('h:windows');
   for (const key of ['oven', 'garlic', 'kitchen-door', 'volcano', 'gondola', 'wine-rack', 'dessert-trolley', 'coat-stand', 'table-meal']) await use(`h:${key}`);
+  await explain('checklist', ['Ottavio', 'all guests out', 'under the table'], ['Ottavio', 'rent notice', 'under the table']);
+  await explain('earring', ['my earring', 'under the table', 'a bump on the head']);
+  await explain('rent-notice', ['rent notice', 'La Dolce Notte', '9:00 am']);
+  await page.getByRole('button', { name: '← All photos' }).click();
+  await shot('05-photos');
+  await closeNotebook();
   await solve('Why did everyone leave without me?', ['Bea’s text', 'under the table', 'Ottavio'], { expectWrong: 'what did he tick' });
   await solve('Why did everyone leave without me?', ['Bea’s text', 'under the table', 'all guests out']);
 }
@@ -244,6 +282,8 @@ if (part !== 'restaurant') {
   await shot('07-mall-entrance');
   await use('h:computer');
   await use('h:panel');
+  await explain('door-panel', ['lockdown', '9:00 am', 'rent notice']);
+  await closeNotebook();
   await use('h:shutters');
   await use('h:palm');
   await tap('c:gerald');

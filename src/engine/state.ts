@@ -1,5 +1,5 @@
 import { getItem, removeItem, setItem } from './storage';
-import type { Condition, Deduction } from './types';
+import type { Condition, Photo, Sentence } from './types';
 
 export interface GameState {
   version: 2;
@@ -7,8 +7,11 @@ export interface GameState {
   flags: string[];
   /** Word ids in the order they were found. */
   words: string[];
+  /** Photo ids in the order they were taken. */
+  photos: string[];
+  /** Case pages and photo sentences (photoSentenceId) that are right. */
   solved: string[];
-  /** Wrong tries per deduction id. */
+  /** Wrong tries per case page or photo sentence id. */
   tries: Record<string, number>;
   /** Talk cards already played, as "conversationId:cardId". */
   played: string[];
@@ -25,6 +28,7 @@ export function newGame(startScene: string): GameState {
     scene: startScene,
     flags: [],
     words: [],
+    photos: [],
     solved: [],
     tries: {},
     played: [],
@@ -60,18 +64,32 @@ export interface DeductionResult {
   showHint: boolean;
 }
 
-/** Blank ids of a deduction, in order. */
-export function blanksOf(d: Deduction): { blank: string; answer: string }[] {
+export const photoSentenceId = (photoId: string) => `photo:${photoId}`;
+
+/** The sentence that goes with a photo. */
+export function photoSentence(p: Photo): Sentence {
+  return { id: photoSentenceId(p.id), parts: p.parts, hintAfter: 2, hint: p.hint, wrong: p.wrong };
+}
+
+/** Adds a photo to the collection. False if she already has it. */
+export function takePhoto(state: GameState, id: string): boolean {
+  if (state.photos.includes(id)) return false;
+  state.photos.push(id);
+  return true;
+}
+
+/** The blanks of a sentence, in order. */
+export function blanksOf(d: Pick<Sentence, 'parts'>): { blank: string; answer: string }[] {
   return d.parts.filter((p): p is { blank: string; answer: string } => typeof p !== 'string');
 }
 
 /**
- * Checks a filled-in deduction. Like Golden Idol, it tells you how many
+ * Checks a filled-in sentence. Like Golden Idol, it tells you how many
  * blanks are right but not which ones. Records the try in state.
  */
-export function submitDeduction(
+export function submitSentence(
   state: GameState,
-  d: Deduction,
+  d: Sentence,
   filled: Record<string, string | undefined>,
 ): DeductionResult {
   const blanks = blanksOf(d);
@@ -94,7 +112,8 @@ export function load(): GameState | null {
     const raw = getItem(SAVE_KEY);
     if (!raw) return null;
     const s = JSON.parse(raw) as GameState;
-    return s.version === 2 ? s : null;
+    // Saves from before the photo collection don't have the list.
+    return s.version === 2 ? { ...s, photos: s.photos ?? [] } : null;
   } catch {
     return null;
   }

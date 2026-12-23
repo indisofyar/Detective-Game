@@ -12,7 +12,7 @@ the spirit of Duck Detective, rather than pointing and clicking.
 | Room | What it tests |
 | --- | --- |
 | Cold open | Dinner with Bea, a dropped earring, a bump on the head |
-| La Dolce Notte (the trattoria) | Walking, looking, choices (push the glass?), flash photos, the case page "The Clue of the Missing Earring" |
+| La Dolce Notte (the trattoria) | Walking, looking, choices (push the glass?), photos of the clues, the case page "The Clue of the Missing Earring" |
 | Starlight Mall main entrance | Meeting Gerald, the night guard who only cares about his Wordwheel, and leaving to explore the mall |
 
 The story follows the Script tab of the "Locked in at Closing" doc, scenes 1 and
@@ -28,7 +28,7 @@ replace a picture, `python3 tools/fit-art.py new.png public/art/<file>` fits the
 new one to the old one's size.
 
 Controls: arrow keys or WASD to walk, Space/Enter/E to interact with the
-nearest thing, C for the camera, N for the notebook, M to mute sound. On a phone, tap the floor
+nearest thing, N for the notebook, M to mute sound. On a phone, tap the floor
 to walk and tap a thing to walk up to it and use it.
 
 ## Play it
@@ -80,12 +80,13 @@ src/
     scenes.ts         rooms (floor band, spawn, hotspots, characters, exits), cold open
     conversations.ts  card conversations, one block per character
     deductions.ts     case pages with blanks
+    photos.ts         photos Tabby takes of clues, each with a sentence to build
     words.ts          every notebook word chip
     sounds.ts         sound effect manifest: key -> file in public/sfx
     characters.ts     names, colours, portraits per mood
     art.ts            the art manifest: key -> file
   engine/         game state, conditions, deduction checking (no DOM)
-  ui/             the scene, caption box, camera, talk view, notebook
+  ui/             the scene, caption box, photos, talk view, notebook
   style/          theme.css (Night film tokens) and game.css
 public/art/       generated art in the rough-grain style (see ART.md to swap it)
 ios/              the iOS app project (Capacitor), landscape and full screen
@@ -108,6 +109,11 @@ Story changes rarely need code. A conversation card looks like this:
   then: [{ give: ['lockdown'] }],
 }
 ```
+
+When Tabby looks at something worth keeping, she says “I better document this”
+and a photo goes into her notebook. To add one, put `{ photo: 'my-photo' }` in a
+hotspot's `look` and describe it in `photos.ts`: the picture, and a sentence with
+gaps for the player to fill with word chips. She only takes each photo once.
 
 `npm test` checks that every word, art key, scene and speaker referenced in the
 content exists, and that every case page can be solved.

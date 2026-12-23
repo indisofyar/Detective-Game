@@ -1,9 +1,12 @@
+import { artUrl } from '../content/art';
 import { deductions } from '../content/deductions';
+import { photoById } from '../content/photos';
 import { wordById } from '../content/words';
-import { blanksOf, check, submitDeduction } from '../engine/state';
-import type { Deduction, WordKind } from '../engine/types';
+import { check, photoSentence, photoSentenceId, type GameState } from '../engine/state';
+import type { Deduction, Photo, WordKind } from '../engine/types';
 import { h, reducedMotion, wait } from './dom';
 import type { Game } from './game';
+import { sentenceBuilder, type Filled } from './sentence';
 import { sound } from './sound';
 
 const KIND_LABEL: Record<WordKind, string> = {
@@ -14,15 +17,21 @@ const KIND_LABEL: Record<WordKind, string> = {
   time: 'Times',
 };
 
-type Tab = 'cases' | 'words';
+type Tab = 'cases' | 'photos' | 'words';
+const TAB_LABEL: Record<Tab, string> = { cases: 'Cases', photos: 'Photos', words: 'Words' };
 
-/** Tabby's notebook: word chips and case pages to fill in. */
+/** Tabby's notebook: case pages to fill in, her photo collection, and word chips. */
 export class Notebook {
   /** Chips placed in blanks, kept while the game is open. */
-  private filled: Record<string, Record<string, string | undefined>> = {};
+  private filled: Record<string, Filled> = {};
   private tab: Tab = 'cases';
 
   constructor(private game: Game) {}
+
+  /** Which tab shows the next time it's opened. */
+  openAt(tab: Tab): void {
+    this.tab = tab;
+  }
 
   open(): Promise<void> {
     return new Promise((resolve) => {
@@ -46,11 +55,13 @@ export class Notebook {
       const show = (tab: Tab) => {
         this.tab = tab;
         tabs.replaceChildren(
-          ...(['cases', 'words'] as Tab[]).map((t) =>
-            h('button', { role: 'tab', class: 'nb-tab', 'aria-selected': String(t === tab), onclick: () => show(t) }, t === 'cases' ? 'Cases' : 'Words'),
+          ...(Object.keys(TAB_LABEL) as Tab[]).map((t) =>
+            h('button', { role: 'tab', class: 'nb-tab', 'aria-selected': String(t === tab), onclick: () => show(t) }, TAB_LABEL[t]),
           ),
         );
-        body.replaceChildren(tab === 'cases' ? this.cases((d) => this.page(body, d, close)) : this.words());
+        body.replaceChildren(
+          tab === 'cases' ? this.cases((d) => this.page(body, d, close)) : tab === 'photos' ? this.photos((p) => this.photo(body, p)) : this.words(),
+        );
       };
       show(this.tab);
       this.game.overlayEl.append(view);
@@ -82,84 +93,71 @@ export class Notebook {
   }
 
   private page(body: HTMLElement, d: Deduction, close: (after?: () => Promise<void>) => Promise<void>): void {
-    const state = this.game.state;
-    const solved = state.solved.includes(d.id);
-    const filled = (this.filled[d.id] ??= {});
-    if (solved) for (const b of blanksOf(d)) filled[b.blank] = b.answer;
-    let selected: string | undefined = blanksOf(d).find((b) => !filled[b.blank])?.blank;
-    const result = h('p', { class: 'nb-result', 'aria-live': 'polite' });
-
-    const draw = () => {
-      const sentence = h('p', { class: 'deduction' },
-        ...d.parts.map((part) => {
-          if (typeof part === 'string') return part;
-          const w = filled[part.blank] ? wordById.get(filled[part.blank]!) : undefined;
-          return h('button', {
-            class: `blank${selected === part.blank ? ' selected' : ''}${w ? ` filled kind-${w.kind}` : ''}`,
-            disabled: solved,
-            'aria-label': w ? `Blank filled with ${w.text}. Tap to change.` : 'Empty blank',
-            onclick: () => {
-              sound.play('word.pickup', 0.8);
-              if (filled[part.blank] && selected === part.blank) filled[part.blank] = undefined;
-              selected = part.blank;
-              draw();
-            },
-          }, w ? w.text : '\u00a0');
-        }),
-      );
-      const chips = state.words.map((id) => wordById.get(id)).filter((w) => !!w).map((w) =>
-        h('button', {
-          class: `chip kind-${w.kind}`,
-          disabled: solved,
-          onclick: () => {
-            const target = selected ?? blanksOf(d).find((b) => !filled[b.blank])?.blank;
-            if (!target) return;
-            sound.play('word.place');
-            filled[target] = w.id;
-            selected = blanksOf(d).find((b) => !filled[b.blank])?.blank;
-            result.textContent = '';
-            draw();
-          },
-        }, w.text),
-      );
-      const allFilled = blanksOf(d).every((b) => filled[b.blank]);
-      body.replaceChildren(
-        h('div', { class: 'case-page' },
-          h('button', { class: 'nb-back', onclick: () => body.replaceChildren(this.cases((dd) => this.page(body, dd, close))) }, '← All cases'),
-          d.case ? h('div', { class: 'case-spine' }, h('span', {}, 'Nancy Mew'), h('b', {}, d.case)) : '',
-          h('h2', {}, d.title),
-          sentence,
-          solved ? h('div', { class: 'stamp' }, 'Solved') : '',
-          !solved ? h('div', { class: 'case-actions' },
-            h('button', { class: 'big-btn', disabled: !allFilled, onclick: () => submit() }, 'Check it'),
-            result,
-          ) : '',
-          !solved ? h('div', { class: 'chips pick' }, ...chips) : '',
-          !solved && (state.tries[d.id] ?? 0) >= d.hintAfter ? h('p', { class: 'hint' }, `Hint: ${d.hint}`) : '',
-        ),
-      );
-    };
-
-    const submit = async () => {
-      const r = submitDeduction(state, d, filled);
-      this.game.persist();
-      if (r.solved) {
+    const solved = this.game.state.solved.includes(d.id);
+    const page = h('div', { class: 'case-page' },
+      h('button', { class: 'nb-back', onclick: () => body.replaceChildren(this.cases((dd) => this.page(body, dd, close))) }, '← All cases'),
+      d.case ? h('div', { class: 'case-spine' }, h('span', {}, 'Nancy Mew'), h('b', {}, d.case)) : '',
+      h('h2', {}, d.title),
+      sentenceBuilder(this.game, d, (this.filled[d.id] ??= {}), async () => {
         sound.play('case.solved');
-        draw();
-        body.querySelector('.case-page')?.append(h('div', { class: 'stamp fresh' }, 'Solved'));
+        this.page(body, d, close);
+        body.querySelector('.stamp')?.classList.add('fresh');
         await wait(reducedMotion() ? 200 : 1300);
         await close(() => this.game.run(d.onSolve));
-      } else {
-        sound.play(r.correct === 0 ? 'case.wrong' : 'case.partial');
-        draw();
-        const quip = d.wrong?.find((w) => filled[w.blank] === w.word && blanksOf(d).find((b) => b.blank === w.blank)?.answer !== w.word);
-        const count = r.correct === 0 ? 'None of that is right yet.' : `${r.correct} of ${r.total} right. Something doesn't fit.`;
-        const msg = quip ? `${quip.say} (${count})` : count;
-        body.querySelector('.nb-result')!.textContent = msg;
-        body.querySelector('.deduction')?.classList.add('shake');
-      }
-    };
-
-    draw();
+      }),
+      solved ? h('div', { class: 'stamp' }, 'Solved') : '',
+    );
+    body.replaceChildren(page);
   }
+
+  private photos(openPhoto: (p: Photo) => void): HTMLElement {
+    const state = this.game.state;
+    const taken = state.photos.map((id) => photoById.get(id)).filter((p) => !!p);
+    if (!taken.length) return h('p', { class: 'muted' }, 'No photos yet. When something looks important, I’ll take one.');
+    return h('div', { class: 'nb-photos' },
+      ...taken.map((p) => {
+        const solved = state.solved.includes(photoSentenceId(p.id));
+        return h('button', { class: 'photo-link', 'data-photo': p.id, 'aria-label': `${p.alt}. ${solved ? plainSentence(p) : 'Explain this photo'}`, onclick: () => openPhoto(p) }, photoPrint(p, state));
+      }),
+    );
+  }
+
+  /** One photo, large, with its sentence to build beside it. */
+  private photo(body: HTMLElement, p: Photo): void {
+    const state = this.game.state;
+    const s = photoSentence(p);
+    const solved = state.solved.includes(s.id);
+    const print = photoPrint(p, state);
+    body.replaceChildren(
+      h('div', { class: 'case-page photo-page' },
+        h('button', { class: 'nb-back', onclick: () => body.replaceChildren(this.photos((pp) => this.photo(body, pp))) }, '← All photos'),
+        h('div', { class: 'photo-cols' },
+          print,
+          h('div', { class: 'photo-about' },
+            h('h2', {}, 'What is this photo about?'),
+            sentenceBuilder(this.game, s, (this.filled[s.id] ??= {}), () => {
+              sound.play('case.solved');
+              this.photo(body, p);
+              body.querySelector('.polaroid')?.classList.add('fresh');
+            }),
+            solved ? h('p', { class: 'photo-thought' }, p.solvedSay) : '',
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/** A photo's finished sentence as plain text. */
+function plainSentence(p: Photo): string {
+  return p.parts.map((x) => (typeof x === 'string' ? x : wordById.get(x.answer)?.text ?? '')).join('');
+}
+
+/** An instant print. Once its sentence is right, it's written along the bottom in Tabby's handwriting. */
+export function photoPrint(p: Photo, state: GameState): HTMLElement {
+  const solved = state.solved.includes(photoSentenceId(p.id));
+  return h('figure', { class: `polaroid print${solved ? ' explained' : ''}` },
+    h('div', { class: 'polaroid-img' }, h('img', { src: artUrl(p.art), alt: p.alt, 'data-art': p.art })),
+    h('figcaption', {}, solved ? plainSentence(p) : '?'),
+  );
 }

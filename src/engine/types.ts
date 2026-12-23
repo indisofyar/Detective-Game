@@ -68,6 +68,8 @@ export type Action =
   /** The name of the place, over the room, for a moment. */
   | { placeName: string; sub?: string }
   | { closeUp: CloseUp | null }
+  /** Tabby photographs this for her collection (src/content/photos.ts). Does nothing if she already has. `line` replaces her usual one. */
+  | { photo: string; line?: Line }
   /** Makes the notebook button pulse until it's used. */
   | { pulse: 'notebook' }
   | { wait: number }
@@ -210,18 +212,35 @@ export interface WordReply {
 
 export type DeductionPart = string | { blank: string; answer: string };
 
-export interface Deduction {
+/** A sentence with gaps the player fills with word chips. */
+export interface Sentence {
   id: string;
-  /** The case name, shown like the title on a Nancy Mew book spine. */
-  case?: string;
-  title: string;
-  /** Shown in the notebook once this holds. */
-  when: Condition;
   parts: DeductionPart[];
   /** After this many wrong tries, the hint shows. */
   hintAfter: number;
   hint: string;
   /** Lines Tabby says when a particular word is in a particular blank on a wrong try. */
   wrong?: { blank: string; word: string; say: string }[];
+}
+
+/** A photo in Tabby's collection, and the sentence that explains it. */
+export interface Photo {
+  id: string;
+  art: ArtKey;
+  /** What the picture shows, for screen readers. */
+  alt: string;
+  parts: DeductionPart[];
+  hint: string;
+  wrong?: Sentence['wrong'];
+  /** What Tabby thinks once the sentence is right. */
+  solvedSay: string;
+}
+
+export interface Deduction extends Sentence {
+  /** The case name, shown like the title on a Nancy Mew book spine. */
+  case?: string;
+  title: string;
+  /** Shown in the notebook once this holds. */
+  when: Condition;
   onSolve: Action[];
 }

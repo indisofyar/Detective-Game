@@ -1,18 +1,19 @@
 import { artUrl } from '../content/art';
 import { characters } from '../content/characters';
 import { deductions } from '../content/deductions';
+import { photoById, photos } from '../content/photos';
 import { coldOpen, scenes } from '../content/scenes';
 import { voices } from '../content/sounds';
 import { wordById } from '../content/words';
-import { check, clearSave, giveWords, save, setFlag, type GameState } from '../engine/state';
+import { check, clearSave, giveWords, photoSentenceId, save, setFlag, takePhoto, type GameState } from '../engine/state';
 import type { Action, CharacterPlacement, Effect, Exit, Hotspot, Line, RoomMood, Scene } from '../engine/types';
 import { chapterColumns } from './chapters';
 import { h, nextTap, reducedMotion, toStagePoint, wait } from './dom';
-import { clampToFloor, STAGE_W, walkStep } from './floor';
+import { clampToFloor, STAGE_H, STAGE_W, walkStep } from './floor';
 import { paintedClock } from './clock';
 import { roundPortrait } from './portrait';
 import { CloseUpLayer } from './closeup';
-import { Notebook } from './notebook';
+import { Notebook, photoPrint } from './notebook';
 import { Room3D } from './room3d';
 import { sound } from './sound';
 import { Talk } from './talk';
@@ -123,6 +124,7 @@ export class Game {
       else if ('view' in a) this.room.setView(a.view);
       else if ('placeName' in a) await this.placeName(a.placeName, a.sub);
       else if ('closeUp' in a) this.closeUp.show(a.closeUp);
+      else if ('photo' in a) await this.document(a.photo, a.line);
       else if ('pulse' in a) this.pulseNotebook();
       else if ('photoReel' in a) await this.photoReel(a.photoReel);
       else if ('title' in a) await this.titleCard(a.title, a.sub);
@@ -154,6 +156,7 @@ export class Game {
         if (!fresh.length) sound.play('word.new');
         this.toast('New case page', [d.title]);
         this.notebookUnseen = true;
+        this.notebook.openAt('cases');
       }
     }
     this.renderHud();
@@ -792,7 +795,42 @@ export class Game {
     setTimeout(() => el.remove(), 600);
   }
 
+  /** Tabby photographs a clue: the flash, the print developing, and into her collection. */
+  private async document(id: string, line?: Line): Promise<void> {
+    const photo = photoById.get(id);
+    if (!photo) throw new Error(`No photo "${id}"`);
+    if (this.state.photos.includes(id)) return;
+    await this.say([line ?? { who: 'tabby', text: 'I better document this.' }]);
+    takePhoto(this.state, id);
+    this.persist();
+    const motion = !reducedMotion();
+    const print = photoPrint(photo, this.state);
+    if (motion) print.classList.add('developing');
+    const layer = h('div', { class: 'photo-layer' }, print, h('div', { class: 'tap-hint' }, 'tap to continue'));
+    sound.play('camera.shutter');
+    // Under the flash, so the print is there as it fades.
+    this.overlayEl.append(layer);
+    await this.effect('flash');
+    if (motion) await wait(700);
+    await nextTap(this.stage);
+    const btn = this.hudEl.querySelector('.notebook-btn');
+    if (btn && motion) {
+      const b = btn.getBoundingClientRect();
+      const [x, y] = toStagePoint(this.stage, b.left + b.width / 2, b.top + b.height / 2);
+      print.style.transform = `translate(${x - STAGE_W / 2}px, ${y - STAGE_H / 2}px) rotate(14deg) scale(.08)`;
+      layer.classList.add('stow');
+      await wait(550);
+    }
+    layer.remove();
+    sound.play('word.place');
+    this.toast('Added to my photos. What is it about?', []);
+    this.notebook.openAt('photos');
+    this.notebookUnseen = true;
+    this.renderHud();
+  }
+
   private pulseNotebook(): void {
+    this.notebook.openAt('cases');
     this.notebookUnseen = true;
     this.renderHud();
   }
@@ -895,7 +933,7 @@ export class Game {
       { class: 'end-screen' },
       h('div', { class: 'title-big neon-text' }, 'To be continued…'),
       h('p', {}, 'Thanks for playing.'),
-      h('p', { class: 'muted' }, `Words found: ${this.state.words.length}.`),
+      h('p', { class: 'muted' }, `Words found: ${this.state.words.length}. Photos explained: ${photos.filter((p) => this.state.solved.includes(photoSentenceId(p.id))).length} of ${photos.length}.`),
       h(
         'button',
         {

@@ -4,10 +4,11 @@ import { chapters, rooms } from '../src/content/chapters';
 import { characters } from '../src/content/characters';
 import { conversations } from '../src/content/conversations';
 import { deductions } from '../src/content/deductions';
+import { photoById, photos } from '../src/content/photos';
 import { START_SCENE, coldOpen, scenes } from '../src/content/scenes';
 import { sounds } from '../src/content/sounds';
 import { words } from '../src/content/words';
-import { blanksOf, check, newGame, submitDeduction } from '../src/engine/state';
+import { blanksOf, check, newGame, photoSentence, submitSentence, takePhoto } from '../src/engine/state';
 import type { Action, Condition, Line } from '../src/engine/types';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,12 +16,13 @@ import { join } from 'node:path';
 const wordIds = new Set(words.map((w) => w.id));
 
 // Collect every reference in the content so typos fail the build.
-function walkActions(actions: Action[] | undefined, out: { words: string[]; art: string[]; scenes: string[]; talks: string[]; lines: Line[] }) {
+function walkActions(actions: Action[] | undefined, out: { words: string[]; art: string[]; scenes: string[]; talks: string[]; photos: string[]; lines: Line[] }) {
   for (const a of actions ?? []) {
     if ('say' in a) out.lines.push(...(Array.isArray(a.say) ? a.say : [a.say]));
     if ('give' in a) out.words.push(...a.give);
     if ('goto' in a) out.scenes.push(a.goto);
     if ('talk' in a) out.talks.push(a.talk);
+    if ('photo' in a) { out.photos.push(a.photo); if (a.line) out.lines.push(a.line); }
     if ('photoReel' in a) out.art.push(...a.photoReel);
     if ('choice' in a) for (const o of a.choice.options) walkActions(o.then, out);
   }
@@ -29,7 +31,7 @@ function condWords(c?: Condition) {
   return c?.words ?? [];
 }
 
-const refs = { words: [] as string[], art: [] as string[], scenes: [] as string[], talks: [] as string[], lines: [] as Line[] };
+const refs = { words: [] as string[], art: [] as string[], scenes: [] as string[], talks: [] as string[], photos: [] as string[], lines: [] as Line[] };
 walkActions(coldOpen, refs);
 for (const s of Object.values(scenes)) {
   refs.art.push(s.background, ...(s.backgroundWhen ?? []).map((b) => b.art));
@@ -61,6 +63,7 @@ for (const d of deductions) {
   refs.words.push(...blanksOf(d).map((b) => b.answer), ...condWords(d.when));
   walkActions(d.onSolve, refs);
 }
+refs.art.push(...photos.map((p) => p.art));
 for (const ch of Object.values(characters)) {
   refs.art.push(
     ch.sprite,
@@ -98,7 +101,7 @@ describe('content references', () => {
     expect(bad).toEqual([]);
   });
   it('the restaurant shows what happens instead of narrating it', () => {
-    const out = { words: [], art: [], scenes: [], talks: [], lines: [] as Line[] };
+    const out = { words: [], art: [], scenes: [], talks: [], photos: [], lines: [] as Line[] };
     walkActions(coldOpen, out);
     for (const hs of scenes.trattoria.hotspots) {
       walkActions(hs.look, out);
@@ -124,6 +127,7 @@ describe('content references', () => {
       const st = c.state();
       expect(scenes[st.scene], c.id).toBeTruthy();
       expect(st.words.filter((w) => !wordIds.has(w)), c.id).toEqual([]);
+      expect(st.photos.filter((p) => !photoById.has(p)), c.id).toEqual([]);
     }
   });
   it('every character has a neutral portrait', () => {
@@ -153,13 +157,39 @@ describe('deductions', () => {
   it('reports how many blanks are right, and offers the hint after enough tries', () => {
     const d = deductions.find((x) => x.id === 'left-behind')!;
     const s = newGame('trattoria');
-    const r1 = submitDeduction(s, d, { b1: 'bea-text', b2: 'ottavio' });
+    const r1 = submitSentence(s, d, { b1: 'bea-text', b2: 'ottavio' });
     expect(r1).toMatchObject({ correct: 1, total: 3, solved: false, showHint: false });
-    const r2 = submitDeduction(s, d, { b1: 'bea-text' });
+    const r2 = submitSentence(s, d, { b1: 'bea-text' });
     expect(r2.showHint).toBe(true);
     const full = Object.fromEntries(blanksOf(d).map((b) => [b.blank, b.answer]));
-    expect(submitDeduction(s, d, full).solved).toBe(true);
+    expect(submitSentence(s, d, full).solved).toBe(true);
     expect(s.solved).toContain('left-behind');
+  });
+});
+
+describe('photos', () => {
+  it('are each taken exactly once in the content', () => {
+    expect([...refs.photos].sort()).toEqual(photos.map((p) => p.id).sort());
+  });
+  it('have a sentence whose words can all be found, and quips that name real blanks and words', () => {
+    const given = new Set<string>();
+    for (const s of Object.values(scenes)) for (const hs of s.hotspots) for (const a of hs.look) if ('give' in a) a.give.forEach((w) => given.add(w));
+    for (const p of photos) {
+      const blanks = blanksOf(p);
+      expect(blanks.length, p.id).toBeGreaterThan(0);
+      expect(blanks.filter((b) => !given.has(b.answer)), p.id).toEqual([]);
+      for (const w of p.wrong ?? []) expect(blanks.some((b) => b.blank === w.blank && b.answer !== w.word) && wordIds.has(w.word), p.id).toBe(true);
+    }
+  });
+  it('go into the collection once, and their sentence can be solved', () => {
+    const s = newGame('trattoria');
+    expect(takePhoto(s, 'checklist')).toBe(true);
+    expect(takePhoto(s, 'checklist')).toBe(false);
+    expect(s.photos).toEqual(['checklist']);
+    const sentence = photoSentence(photoById.get('checklist')!);
+    expect(submitSentence(s, sentence, { a: 'ottavio' }).solved).toBe(false);
+    expect(submitSentence(s, sentence, { a: 'ottavio', b: 'all-guests-out', c: 'under-table' }).solved).toBe(true);
+    expect(s.solved).toEqual(['photo:checklist']);
   });
 });
 

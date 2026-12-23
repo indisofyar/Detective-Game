@@ -24,6 +24,7 @@ export const sounds = {
   'ui.use': 'sfx/ui-use.mp3', // using the nearest thing
   'phone.buzz': 'sfx/phone-buzz.mp3',
   'phone.message': 'sfx/phone-message.mp3',
+  'camera.shutter': 'sfx/camera-shutter.mp3', // Tabby documents a clue: the click, then the print winding out
   'paper': 'sfx/paper-bill.mp3', // the bill, the podium checklist
   // Notebook and case page
   'notebook.open': 'sfx/notebook-open.mp3',

@@ -1,12 +1,11 @@
 import type { Action, Scene } from '../engine/types';
 
-// The first playable slice, about five minutes, following the slice script
-// ("Slice script: La Dolce Notte and the mall entrance"):
-//   Cold open: a text card, Dinner Club's toast, a clock racing to 2 am.
-//   1. Wake up under the table in La Dolce Notte: walk around, look, take flash photos.
-//   2. Case page: The Clue of the Cancelled Taxi (where do my friends think I am?).
-//   3. The mall entrance: Gerald, the night guard who lost his Wordwheel streak.
-//   4. The cliffhanger: the hall goes dark, someone crosses it, the trattoria lights up.
+// The opening of the game, following the Script tab of "Locked in at Closing":
+//   Cold open: dinner with Bea, a dropped earring, a bump on the head.
+//   1. La Dolce Notte after dark: look around, photograph the checklist,
+//      and fill in the case page (why did everyone leave without me?).
+//   2. The main entrance: Gerald, his Wordwheel, and doors that won't open.
+//      Leaving the entrance ends this part of the game for now.
 //
 // Tap areas and stand points live in src/ui/room3d.ts, keyed by hotspot id
 // (h:<id>) and character id (c:<id>). The rects here are legacy world px.
@@ -14,40 +13,52 @@ import type { Action, Scene } from '../engine/types';
 export const START_SCENE = 'trattoria';
 
 export const coldOpen: Action[] = [
-  { textCard: 'After a long week, four friends catch up at La Dolce Notte, an Italian restaurant in Starlight Mall.' },
   { roomMood: 'dinner' },
-  { wait: 500 },
+  { dinnerTable: 'both' },
+  { wait: 700 },
   {
     say: [
-      { who: 'bea', text: 'So good, to see you all, it’s been too long' },
-      { who: 'roz', text: 'To dinner club, same questionable restaurant, same questionable friends' },
-      { who: 'tabby', text: 'Always so good to see you guys ♡' },
-      { who: 'narrator', text: 'Cheers' }, // narrator lines show in italics
+      { who: 'narrator', text: 'La Dolce Notte, an Italian restaurant inside Starlight Mall.' },
+      { who: 'bea', text: 'So good to see you. It’s been too long.' },
+      { who: 'tabby', text: 'I’m so happy to see you! It’s been a nightmare trying to find the time with work and all, but I’m glad you’re here.' },
+      { who: 'bea', text: 'Still that bad?' },
+      { who: 'tabby', mood: 'worried', text: 'I spent all of Tuesday colour-coding a spreadsheet of other spreadsheets. Nothing happens. Nothing has ever happened. Nothing will ever happen.' },
+      { who: 'bea', text: 'Oh my god, how are you staying sane?' },
+      { who: 'tabby', text: 'Reading obsessively. I’m on my third go through Purrlock Holmes, and I’ve started the Nancy Mew books again. At least in those, someone finds a clue.' },
+      { who: 'bea', text: 'Sigh... Purrlock Holmes is dreamy. I’ll get the bill, my treat.' },
     ],
   },
-  { sfx: 'glass.clink' },
-  { textCard: 'CLINK', style: 'sound', hold: 1100 },
+  { dinnerTable: 'tabby' },
+  { sfx: 'earring.drop' },
+  {
+    say: [
+      { who: 'narrator', text: 'Bea heads to the counter. Tabby reaches for her drink, and an earring drops from her ear and rolls under the table.' },
+      { who: 'tabby', mood: 'worried', text: 'Oh, not my good earring.' },
+    ],
+  },
+  { sfx: 'cloth.rustle' },
+  { dinnerTable: 'under' },
+  { say: { who: 'narrator', text: 'She ducks under the long tablecloth.' } },
+  { sfx: 'head.bonk' },
+  { textCard: 'BONK', style: 'sound', hold: 1100 },
+  { say: { who: 'tabby', mood: 'worried', text: '(muffled) Ow.' } },
   { effect: 'fade-to-black' },
   { roomMood: 'dark' },
-  { clock: { from: '22:05', to: '2:00' } },
-  { wait: 400 },
-  { say: { who: 'tabby', mood: 'worried', text: 'Huh, what where am I?' } },
+  { wait: 500 },
+  { say: { who: 'bea', text: '(muffled) Tabby? ...Tabby? Oh, guess she left.' } },
+  { sfx: 'footsteps', wait: 1800 },
+  { sfx: 'door.close', wait: 1500 },
   { sfx: 'cloth.rustle' },
   { effect: 'fade-from-black' },
   {
     say: [
-      { who: 'narrator', text: 'The trattoria, dark. Chairs still out, candles burned to stubs. A tablecloth twitches, and Tabby crawls out from under it.' },
-    ],
-  },
-  { sfx: 'chair.crash' },
-  { effect: 'shake' },
-  {
-    say: [
-      { who: 'narrator', text: 'A long, luxurious cat stretch. Her coat catches on a chair, and the chair topples over with a crash.' },
-      { who: 'tabby', mood: 'worried', text: 'Okay. Mostly alert.' },
-      { who: 'tabby', mood: 'worried', text: 'Everyone’s gone. The staff, the music... Bea? Roz? Dot?' },
+      { who: 'narrator', text: 'The restaurant, dark. Chairs still out, candles burned to stubs. The tablecloth twitches, and Tabby crawls out from under it.' },
+      { who: 'tabby', mood: 'worried', text: 'Ugh, my head.' },
+      { who: 'tabby', mood: 'worried', text: 'Huh. What... where am I?' },
+      { who: 'narrator', text: 'She does a long, slightly wobbly cat stretch.' },
+      { who: 'tabby', text: 'Okay. Mostly alert.' },
+      { who: 'tabby', mood: 'worried', text: 'Everyone’s gone. The staff, the music... Bea?' },
       { who: 'narrator', text: 'Silence. The neon sign outside buzzes.' },
-      { who: 'tabby', text: 'Right. Long week. Warm restaurant. I curled up for five minutes. Very normal. Very dignified.' },
       { who: 'narrator', text: 'Tap the floor to walk there. Tap anything that sparkles to look at it.' },
     ],
   },
@@ -63,28 +74,18 @@ const trattoria: Scene = {
   hotspots: [
     {
       id: 'tablecloth',
-      label: 'Tablecloth',
+      label: 'Under the table',
       rect: [660, 360, 430, 105],
       look: [
-        { say: { who: 'tabby', text: 'There’s a cat-shaped dent in the tablecloth under here. I really committed to that nap.' } },
+        { say: { who: 'tabby', text: 'There’s my earring. And there’s the bit of table that hit my head.' } },
+        { flag: 'has-earring' },
+        { give: ['under-table'] },
         { flag: 'has-camera' },
         { say: [
           { who: 'narrator', text: 'Tabby finds her camera in her coat pocket.' },
           { who: 'narrator', text: 'Tap the camera icon, then tap something to photograph it. 12 shots on the roll.' },
         ] },
       ],
-      photo: {
-        id: 'tablecloth',
-        art: 'photo.tablecloth',
-        caption: 'Under the table',
-        then: [
-          { say: [
-            { who: 'narrator', text: 'A curled-up nest of cat hair under the table.' },
-            { who: 'tabby', mood: 'smug', text: 'Evidence that I was here the whole time. Nobody checked under the table.' },
-          ] },
-          { give: ['under-table'] },
-        ],
-      },
     },
     {
       id: 'glass',
@@ -104,21 +105,6 @@ const trattoria: Scene = {
       ],
     },
     {
-      id: 'seats',
-      label: 'Friends’ seats',
-      rect: [720, 318, 160, 60],
-      look: [
-        { choice: { prompt: 'Whose seat?', options: [
-          { label: 'Bea’s seat', then: [{ say: { who: 'tabby', text: 'Bea’s napkin, folded into a perfect square. She organised tonight. She organises everything.' } }] },
-          { label: 'Roz’s seat', then: [{ say: [
-            { who: 'tabby', text: 'Roz’s napkin, covered in doodles of all of us. There’s one of me with my head on my paws, labelled “Tabby, 9pm, already asleep”.' },
-            { who: 'tabby', mood: 'smug', text: 'Rude. Accurate.' },
-          ] }] },
-          { label: 'Dot’s seat', then: [{ say: { who: 'tabby', text: 'Dot’s tiramisu, untouched, and her chair pushed neatly in. Dot always leaves early.' } }] },
-        ] } },
-      ],
-    },
-    {
       id: 'phone',
       label: 'My phone',
       rect: [940, 322, 70, 40],
@@ -126,37 +112,11 @@ const trattoria: Scene = {
       look: [
         { sfx: 'phone.buzz' },
         { say: [
-          { who: 'tabby', mood: 'worried', text: '2:41 am. Three percent battery. Messages...' },
-          { who: 'narrator', text: 'The group chat, “Dinner Club”:' },
-          { who: 'bea', sfx: 'phone.message', text: '(23:55) glad u got home safe!! 🚕 xx' },
-          { who: 'roz', sfx: 'phone.message', text: '(23:56) classic tabby, vanishing without a goodbye' },
-          { who: 'dot', sfx: 'phone.message', text: '(2:14) just got home. ur light’s off and ur shoes aren’t on ur mat?? u ok??' },
-          { who: 'tabby', mood: 'worried', text: 'Home safe? In a taxi? I’ve been under a table.' },
-          { who: 'tabby', text: 'And Dot lives across the hall. I always leave my shoes on the mat. If they’re not there, I never got home.' },
+          { who: 'tabby', text: '10:30 pm. Low battery. One message.' },
+          { who: 'bea', sfx: 'phone.message', text: 'didn’t see you leave but it was nice to see you x text me when you get home safe ♡' },
+          { who: 'tabby', mood: 'worried', text: 'Didn’t see me leave? I never left.' },
         ] },
-        { give: ['bea', 'roz', 'taxi', 'home', 'dot'] },
-      ],
-      photo: {
-        id: 'phone',
-        art: 'photo.phone',
-        caption: '3%, Dinner Club',
-        then: [
-          { say: { who: 'tabby', text: 'A photo of my own phone. Very useful. Roz would be proud.' } },
-          { give: ['bea', 'roz', 'taxi', 'home', 'dot'] },
-        ],
-      },
-    },
-    {
-      id: 'clock',
-      label: 'Wall clock',
-      rect: [532, 110, 96, 96],
-      look: [
-        { say: [
-          { who: 'tabby', text: 'The clock says 2:00. My phone says 2:41.' },
-          { who: 'tabby', mood: 'smug', text: '(narrating) When the clock and the phone disagree, a good detective asks why.' },
-          { who: 'tabby', text: 'It’s an old electric clock, plugged into the wall. It stopped at exactly 2:00, like the power blinked.' },
-        ] },
-        { give: ['t-200'] },
+        { give: ['bea-text'] },
       ],
     },
     {
@@ -168,8 +128,7 @@ const trattoria: Scene = {
         { say: [
           { who: 'tabby', text: 'The closing checklist. Lights, ovens, till.' },
           { who: 'narrator', text: 'Under the checklist, an envelope stamped FINAL NOTICE.' },
-          { who: 'tabby', text: '“From the management office, Starlight Mall. Rent overdue. Premises to be vacated by 9:00 am.”' },
-          { who: 'tabby', mood: 'worried', text: 'Nine this morning? La Dolce Notte is being thrown out?' },
+          { who: 'tabby', mood: 'worried', text: '“Rent overdue. Premises to be vacated by 9:00 am.” La Dolce Notte is being thrown out?' },
         ] },
         { give: ['rent-notice'] },
       ],
@@ -179,23 +138,11 @@ const trattoria: Scene = {
         caption: 'Closing checklist',
         then: [
           { say: [
-            { who: 'narrator', text: '“All guests out” is ticked, and signed with the same looping “O”.' },
-            { who: 'tabby', mood: 'smug', text: 'All guests out. Signed O. Except one guest wasn’t out. She was napping.' },
+            { who: 'narrator', text: '“All guests out” is ticked, and signed with a looping “O”.' },
+            { who: 'tabby', mood: 'smug', text: 'All guests out. Signed O. Except one guest was unconscious.' },
           ] },
-          { give: ['all-guests-out', 'sig-o'] },
+          { give: ['all-guests-out'] },
         ],
-      },
-    },
-    {
-      id: 'paintings',
-      label: 'Paintings',
-      rect: [1404, 145, 150, 120],
-      look: [{ say: { who: 'tabby', text: 'A painting of a gondola. A painting of a slightly different gondola. Someone here really likes gondolas.' } }],
-      photo: {
-        id: 'paintings',
-        art: 'photo.paintings',
-        caption: 'Art',
-        then: [{ say: { who: 'tabby', mood: 'worried', text: 'Lovely. Not a clue. That’s one shot I’m not getting back.' } }],
       },
     },
     {
@@ -205,10 +152,10 @@ const trattoria: Scene = {
       look: [
         { say: [
           { who: 'narrator', text: 'A framed photo by the podium: a tall, elegant heron in a waistcoat, holding a battered old cookbook.' },
-          { who: 'tabby', text: '“Ottavio, our maître d’. Twenty-five years at La Dolce Notte. Pictured with his nonna’s recipe book.”' },
+          { who: 'tabby', text: '“Ottavio, our maître d’. Pictured with his late nonna’s recipe book.”' },
           { who: 'tabby', mood: 'smug', text: 'Ottavio. O.' },
         ] },
-        { give: ['ottavio', 'recipe-book'] },
+        { give: ['ottavio'] },
       ],
     },
     {
@@ -218,20 +165,8 @@ const trattoria: Scene = {
       look: [{ say: [
         { who: 'narrator', text: 'Tabby checks her reflection and straightens her coat.' },
         { who: 'tabby', mood: 'smug', text: 'Still got it.' },
-        { who: 'tabby', mood: 'worried', text: '...Is that tiramisu in my ear?' },
+        { who: 'tabby', mood: 'worried', text: '...Is that a bump on my head? That’s a bump on my head.' },
       ] }],
-    },
-    {
-      id: 'kitchen-door',
-      label: 'Kitchen door',
-      rect: [120, 300, 80, 200],
-      look: [
-        { say: [
-          { who: 'tabby', text: 'Locked. Even the tiramisu went home.' },
-          { who: 'tabby', mood: 'worried', text: '(sniffing) But that’s fresh coffee. Not from dinner. Someone made coffee in there recently.' },
-        ] },
-        { give: ['fresh-coffee'] },
-      ],
     },
   ],
   characters: [],
@@ -242,10 +177,10 @@ const trattoria: Scene = {
       side: 'right',
       spawn: [200, 640],
       locked: {
-        when: { solved: ['where-friends'] },
+        when: { solved: ['left-behind'] },
         say: [
-          { who: 'tabby', mood: 'worried', text: 'Before I go wandering around a dark mall, I should work out where everyone thinks I am.' },
-          { who: 'narrator', text: 'Open the notebook using the icon in the top right.' },
+          { who: 'tabby', mood: 'worried', text: 'Before I go wandering around a dark mall, I should work out how I got left behind.' },
+          { who: 'narrator', text: 'Look around for clues, then open the notebook using the icon in the top right.' },
         ],
       },
     },
@@ -256,12 +191,11 @@ const mallEntrance: Scene = {
   id: 'mall-entrance',
   name: 'Main entrance',
   background: 'bg.mall-entrance',
-  backgroundWhen: [{ when: { flags: ['lights-out'] }, art: 'bg.mall-entrance-dark' }],
   width: 1697,
   floor: { top: 545, bottom: 700 },
   spawn: [200, 640],
   onFirstEnter: [
-    { say: { who: 'narrator', text: 'The mall’s main entrance. Metal shutters pulled down over the glass doors. By the doors, a security desk glows blue, and a basset hound in a rumpled guard’s uniform is hunched over the computer, muttering.' } },
+    { say: { who: 'narrator', text: 'The mall’s main entrance. Tall metal shutters are pulled down over the glass doors. By the doors, a security desk glows blue. A basset hound in a rumpled guard’s uniform is hunched over the computer, muttering.' } },
     { talk: 'gerald' },
   ],
   hotspots: [
@@ -278,24 +212,9 @@ const mallEntrance: Scene = {
       look: [
         { sfx: 'keypad.press', wait: 550 },
         { say: [
-          { who: 'tabby', sfx: 'keypad.denied', text: '“LOCKDOWN ACTIVE. Headcount at closing: one short. Doors sealed until 9:00 am.”' },
-          { who: 'tabby', mood: 'worried', text: 'One short. One person nobody counted. ...Oh. That’s me.' },
-          { who: 'tabby', text: '“Last door opened: loading dock, 23:59.” A minute before the doors sealed. Who uses a loading dock at midnight?' },
+          { who: 'tabby', sfx: 'keypad.denied', text: '“LOCKDOWN ACTIVE. Doors sealed until 9:00 am.”' },
         ] },
-        { give: ['one-short', 'loading-dock'] },
-      ],
-    },
-    {
-      id: 'sign-out',
-      label: 'Sign-out sheet',
-      rect: [900, 330, 60, 40],
-      look: [
-        { sfx: 'paper' },
-        { say: [
-          { who: 'narrator', text: 'Staff sign out here at closing. Kitchen, 22:15. Waiter, 23:10. O, 23:58.' },
-          { who: 'tabby', mood: 'worried', text: 'That loopy O again. Ottavio signed out at 23:58. And at 23:59 someone opened the loading dock.' },
-        ] },
-        { give: ['o-signed-out'] },
+        { give: ['lockdown'] },
       ],
     },
     {
@@ -304,14 +223,10 @@ const mallEntrance: Scene = {
       rect: [840, 300, 60, 50],
       look: [
         { say: [
-          { who: 'narrator', text: 'The Wordwheel screen. Wally, the puzzle’s cartoon wheel mascot, is weeping big pixel tears. “STREAK: 0. Wally’s not angry. Wally’s just disappointed.”' },
-          { who: 'narrator', text: 'Below it, the last guess, typed at 23:58: TIRAM, followed by about four thousand letter Js.' },
-          { who: 'tabby', mood: 'smug', text: '“Tiram”, then four thousand Js. That’s not a guess. That’s a face landing on a keyboard.' },
+          { who: 'narrator', text: 'The Wordwheel screen. Wally, the puzzle’s cartoon wheel mascot, taps his foot. “Stuck? Wally believes in you.”' },
           { who: 'narrator', text: 'Taped to the monitor: a hand-drawn calendar with 1,203 days crossed off in red, and a sticky note that says “DO NOT BREAK THE CHAIN” three times, each one bigger.' },
           { who: 'tabby', mood: 'worried', text: '...Oh, Gerald.' },
         ] },
-        { give: ['last-guess'] },
-        { flag: 'gerald-suspect' },
       ],
     },
     {
@@ -328,52 +243,30 @@ const mallEntrance: Scene = {
       height: 290,
       facing: 'left',
       conversation: 'gerald',
-      photo: {
-        id: 'gerald',
-        art: 'photo.gerald-cheek',
-        caption: 'Gerald, up close',
-        then: [
-          { sfx: 'gerald.cheek' },
-          { say: [
-            { who: 'narrator', text: 'The flash shows a perfect grid of square marks pressed into Gerald’s cheek.' },
-            { who: 'tabby', mood: 'smug', text: 'Gerald. Is that a keyboard printed on your face?' },
-            { who: 'gerald', mood: 'nervous', text: 'It’s a rash. A word rash. Very common in puzzlers.' },
-            { who: 'tabby', mood: 'smug', text: '(thinking) It definitely says QWERTY.' },
-          ] },
-          { give: ['keyboard-mark'] },
-          { flag: 'gerald-suspect' },
-        ],
-      },
     },
   ],
-  exits: [{ to: 'trattoria', label: 'Back to La Dolce Notte', side: 'left', spawn: [1560, 600] }],
+  exits: [
+    { to: 'trattoria', label: 'Back to La Dolce Notte', side: 'left', spawn: [1560, 600] },
+    {
+      // The rest of the mall isn't joined on yet, so this ends the game for now.
+      to: 'mall',
+      label: 'Explore the mall',
+      side: 'left',
+      spawn: [200, 640],
+      then: [
+        { say: [
+          { who: 'gerald', text: 'Don’t wander off too far. Actually, wander wherever you like. Just let me concentrate.' },
+          { who: 'tabby', mood: 'worried', text: '(thinking) Nine hours. A locked mall. Absolutely nothing to do.' },
+          { who: 'tabby', text: '(thinking) Maybe I can talk to some others about getting out of here.' },
+        ] },
+        { effect: 'fade-to-black' },
+        { end: true },
+      ],
+    },
+  ],
 };
 
 export const scenes: Record<string, Scene> = {
   [trattoria.id]: trattoria,
   [mallEntrance.id]: mallEntrance,
 };
-
-/** Runs after the conversation that sets the 'cliffhanger' flag. */
-export const cliffhanger: Action[] = [
-  { sfx: 'breaker.clunk', wait: 500 },
-  { effect: 'blackout' },
-  { flag: 'lights-out' },
-  { say: [
-    { who: 'narrator', text: 'A clunk, somewhere far off. Every light in the entrance hall dies at once. Total darkness, except the blue glow of Gerald’s screen.' },
-    { who: 'gerald', mood: 'nervous', text: '(whispering) That’s the breaker panel. Someone’s in the manager’s office.' },
-    { who: 'tabby', mood: 'worried', text: 'You said everyone had gone home.' },
-    { who: 'gerald', mood: 'sleepy', text: 'I also said I was awake.' },
-  ] },
-  { sfx: 'footsteps', wait: 2200 },
-  { effect: 'neon' },
-  { sfx: 'pan.clatter', wait: 600 },
-  { say: [
-    { who: 'narrator', text: 'Quick, light footsteps cross the dark hall, heading towards the trattoria. Across the hall, the pink neon of La Dolce Notte flickers... and switches back on. Inside, something clatters, like a pan.' },
-    { who: 'tabby', mood: 'worried', text: '(narrating, quietly) The young detective realised this was no longer a simple case of a missed taxi.' },
-    { who: 'tabby', mood: 'worried', text: '...Somebody else is in here with us.' },
-  ] },
-  { effect: 'fade-to-black' },
-  { textCard: 'To be continued...', style: 'kitty', sub: 'Locked in at Closing' },
-  { end: true },
-];

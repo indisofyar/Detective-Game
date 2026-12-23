@@ -145,7 +145,7 @@ export class Notebook {
       body.replaceChildren(
         h('div', { class: 'case-page' },
           h('button', { class: 'nb-back', onclick: () => body.replaceChildren(this.cases((dd) => this.page(body, dd, close))) }, '← All cases'),
-          d.case ? h('div', { class: 'case-spine' }, h('span', {}, 'Kitty Keene'), h('b', {}, d.case)) : '',
+          d.case ? h('div', { class: 'case-spine' }, h('span', {}, 'Nancy Mew'), h('b', {}, d.case)) : '',
           h('h2', {}, d.title),
           sentence,
           solved ? h('div', { class: 'stamp' }, 'Solved') : '',

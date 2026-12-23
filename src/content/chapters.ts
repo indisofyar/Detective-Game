@@ -13,14 +13,7 @@ export interface Chapter {
   state: () => GameState;
 }
 
-const TRATTORIA_WORDS = [
-  'under-table', 'bea', 'roz', 'taxi', 'home', 'dot', 't-200', 'rent-notice',
-  'all-guests-out', 'sig-o', 'ottavio', 'recipe-book', 'fresh-coffee',
-];
-const MALL_WORDS = [
-  'gerald', 'inside-doors', 'heron-taxi', 'breaker-panel', 'one-short', 'loading-dock',
-  'o-signed-out', 'last-guess', 'keyboard-mark', 'gerald-asleep',
-];
+const TRATTORIA_WORDS = ['under-table', 'bea-text', 'rent-notice', 'all-guests-out', 'ottavio'];
 
 function at(scene: string, patch: Partial<GameState>): GameState {
   return { ...newGame(scene), ...patch };
@@ -30,7 +23,7 @@ export const chapters: Chapter[] = [
   {
     id: 'cold-open',
     title: 'Cold open',
-    sub: 'Dinner Club, the toast, the clock',
+    sub: 'Dinner with Bea, a lost earring',
     coldOpen: true,
     state: () => newGame('trattoria'),
   },
@@ -42,14 +35,14 @@ export const chapters: Chapter[] = [
   },
   {
     id: 'case-page',
-    title: 'The Cancelled Taxi',
+    title: 'The Missing Earring',
     sub: 'Every clue found, case page to solve',
     state: () =>
       at('trattoria', {
-        flags: ['entered:trattoria', 'has-camera'],
+        flags: ['entered:trattoria', 'has-camera', 'has-earring'],
         words: [...TRATTORIA_WORDS],
-        photos: ['tablecloth', 'checklist'],
-        film: 10,
+        photos: ['checklist'],
+        film: 11,
       }),
   },
   {
@@ -58,27 +51,24 @@ export const chapters: Chapter[] = [
     sub: 'The main entrance',
     state: () =>
       at('mall-entrance', {
-        flags: ['entered:trattoria', 'has-camera'],
+        flags: ['entered:trattoria', 'has-camera', 'has-earring'],
         words: [...TRATTORIA_WORDS],
-        photos: ['tablecloth', 'checklist'],
-        solved: ['where-friends'],
-        film: 10,
+        photos: ['checklist'],
+        solved: ['left-behind'],
+        film: 11,
       }),
   },
   {
-    id: 'cliffhanger',
-    title: 'The cliffhanger',
-    sub: 'Ask Gerald “So we’re stuck here?”',
+    id: 'entrance',
+    title: 'Locked in',
+    sub: 'The main entrance, after Gerald',
     state: () =>
       at('mall-entrance', {
-        flags: [
-          'entered:trattoria', 'entered:mall-entrance', 'has-camera', 'met:gerald',
-          'heard-doors', 'heard-friends', 'gerald-suspect', 'gerald-napped',
-        ],
-        words: [...TRATTORIA_WORDS, ...MALL_WORDS],
-        photos: ['tablecloth', 'checklist', 'gerald'],
-        solved: ['where-friends'],
-        film: 9,
+        flags: ['entered:trattoria', 'entered:mall-entrance', 'has-camera', 'has-earring', 'met:gerald'],
+        words: [...TRATTORIA_WORDS],
+        photos: ['checklist'],
+        solved: ['left-behind'],
+        film: 11,
       }),
   },
 ];

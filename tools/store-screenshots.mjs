@@ -58,7 +58,7 @@ const shots = [
       }
     },
   },
-  { name: '5-mall', go: '?chapter=cliffhanger', ready: settle },
+  { name: '5-mall', go: '?chapter=entrance', ready: settle },
 ];
 
 const browser = await chromium.launch();

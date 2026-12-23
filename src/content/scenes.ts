@@ -270,5 +270,5 @@ const mallEntrance: Scene = {
 export const scenes: Record<string, Scene> = {
   [trattoria.id]: trattoria,
   [mallEntrance.id]: mallEntrance,
-  ...storeScenes, // contained: only ?scene= opens them
+  ...storeScenes, // contained: opened from the chapter screen, not from another room
 };

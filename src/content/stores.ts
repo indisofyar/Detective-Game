@@ -2,8 +2,9 @@ import type { Conversation, Scene } from '../engine/types';
 
 // Two rooms from later in the script (the doc's Script tab, scenes 3 and 4):
 // Dead Cute, Zoe's emo store, and Freya's sports store. They are contained for
-// now: nothing in the main game leads here, and nothing here leads out. Open one
-// with ?scene=dead-cute or ?scene=sports-store.
+// now: no other room leads here, and nothing here leads out. The chapter screen
+// opens them (`rooms` in chapters.ts), and so do ?scene=dead-cute and
+// ?scene=sports-store.
 //
 // To join one up later: give it an exit (and one in the room next door), add the
 // doorway in src/ui/stores3d.ts, and drop `contained`.

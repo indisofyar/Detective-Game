@@ -17,6 +17,7 @@ import { words } from './content/words';
 import { preloadAllArt } from './engine/preloader';
 import { SAVE_KEY, clearSave, load, newGame, save } from './engine/state';
 import { restore } from './engine/storage';
+import { chapterColumns } from './ui/chapters';
 import { h } from './ui/dom';
 import { Game } from './ui/game';
 import { MUTED_KEY, sound } from './ui/sound';
@@ -84,11 +85,14 @@ function titleScreen() {
   function showChapters() {
     const list = h('div', { class: 'chapter-list' },
       h('h2', { class: 'chapter-head' }, 'Chapters'),
-      ...chapters.map((c, i) =>
-        h('button', { class: 'chapter-btn', onclick: () => { screen.remove(); startChapter(c.id); } },
-          h('span', { class: 'chapter-num' }, String(i + 1)),
-          h('span', { class: 'chapter-text' }, h('b', {}, c.title), h('small', {}, c.sub)),
-        ),
+      chapterColumns(
+        (c) => { screen.remove(); startChapter(c.id); },
+        (r) => {
+          // The address names the room, so "Start again" and a refresh come back to it.
+          history.replaceState(null, '', `${location.pathname}?scene=${r.scene}`);
+          screen.remove();
+          startScene(r.scene);
+        },
       ),
       h('button', { class: 'big-btn secondary', onclick: () => list.remove() }, 'Back'),
     );
@@ -116,6 +120,15 @@ function startChapter(id: string) {
   void game.start(!!ch.coldOpen);
 }
 
+/** Starts straight in a scene with a clean slate (skips the cold open). */
+function startScene(id: string) {
+  const state = newGame(id);
+  if (params.get('words') === 'all') state.words = words.map((w) => w.id);
+  const game = new Game(stage, state, debug);
+  expose(game);
+  void game.start(false);
+}
+
 async function boot() {
   await restore([SAVE_KEY, MUTED_KEY]);
   sound.loadMuted();
@@ -132,7 +145,8 @@ async function boot() {
   loader.remove();
 
   // ?scene=mall-entrance jumps straight to a scene (skips the cold open).
-  // ?words=all hands you every word. Both are for testing.
+  // ?words=all hands you every word. Both are for testing, and the pause
+  // menu's chapter list opens the contained rooms with ?scene=.
   const jump = params.get('scene');
   const chapter = params.get('chapter');
   if (chapter) {
@@ -140,11 +154,7 @@ async function boot() {
     history.replaceState(null, '', location.pathname);
     startChapter(chapter);
   } else if (jump && scenes[jump]) {
-    const state = newGame(jump);
-    if (params.get('words') === 'all') state.words = words.map((w) => w.id);
-    const game = new Game(stage, state, debug);
-    expose(game);
-    void game.start(false);
+    startScene(jump);
   } else {
     titleScreen();
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { art } from '../src/content/art';
-import { chapters } from '../src/content/chapters';
+import { chapters, rooms } from '../src/content/chapters';
 import { characters } from '../src/content/characters';
 import { conversations } from '../src/content/conversations';
 import { deductions } from '../src/content/deductions';
@@ -128,7 +128,10 @@ describe('contained scenes', () => {
   it('are Dead Cute and the sports store', () => {
     expect(contained.map((s) => s.id)).toEqual(['dead-cute', 'sports-store']);
   });
-  it('have no way in from the main game, and no way out', () => {
+  it('are all on the chapter screen', () => {
+    expect(rooms.map((r) => r.scene)).toEqual(contained.map((s) => s.id));
+  });
+  it('have no way in from the story, and no way out', () => {
     const ids = new Set(contained.map((s) => s.id));
     // refs.scenes holds every exit and every goto in the content
     expect(refs.scenes.filter((s) => ids.has(s))).toEqual([]);

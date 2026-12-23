@@ -78,19 +78,18 @@ function check(what, lines, expected) {
   if (!lines.some((l) => l.includes(expected))) fail(`${what}: expected "${expected}", got ${JSON.stringify(lines)}`);
 }
 
-async function open(scene) {
-  await page.goto(`${url}?scene=${scene}`);
-  await page.waitForFunction(() => window.__game, null, { timeout: 15000 });
-  await page.waitForTimeout(600);
-}
-
 // A real save, which playing the stores must not touch
 await page.goto(url);
 const save = JSON.stringify({ version: 2, scene: 'trattoria', flags: ['entered:trattoria'], words: ['bea'], photos: [], solved: [], tries: {}, played: [], film: 12 });
 await page.evaluate(([k, v]) => localStorage.setItem(k, v), [SAVE, save]);
 
-// ---- Dead Cute
-await open('dead-cute');
+// ---- Dead Cute, from the title screen's chapter list
+await page.goto(url);
+await page.getByRole('button', { name: 'Chapters' }).click({ timeout: 15000 });
+await shot('stores-0-chapters');
+await page.locator('.room-btn', { hasText: 'Dead Cute' }).click();
+await page.waitForFunction(() => window.__game?.scene.id === 'dead-cute', null, { timeout: 15000 });
+await page.waitForTimeout(600);
 check('arrival', await advance(), 'Sad Sunday Morning');
 await shot('stores-1-zoe-talk');
 await page.locator('.card.topic', { hasText: 'Have you seen anything?' }).click();
@@ -113,8 +112,13 @@ await advance();
 await page.locator('.tray-leave').click();
 await advance();
 
-// ---- The sports store
-await open('sports-store');
+// ---- The sports store, from the pause menu's chapter list
+await page.locator('.pause-btn').click();
+await page.getByRole('button', { name: 'Chapters' }).click();
+await shot('stores-3-pause-chapters');
+await page.locator('.room-btn', { hasText: 'Sports store' }).click();
+await page.waitForFunction(() => window.__game?.scene.id === 'sports-store', null, { timeout: 15000 });
+await page.waitForTimeout(600);
 await advance();
 await shot('stores-4-freya-talk');
 await page.locator('.card.topic', { hasText: 'What are you hiding?' }).click();
@@ -138,13 +142,19 @@ await advance();
 await page.locator('.tray-leave').click();
 await advance();
 
-// The pause menu offers nothing that leads into the main game
+// Start again stays in the store, and the title screen still has the player's save
 await page.locator('.pause-btn').click();
-if (await visible('.pause-menu button:has-text("Chapters")')) fail('a contained store offers the chapter list');
 await page.getByRole('button', { name: 'Start again' }).click();
 await page.waitForFunction(() => window.__game, null, { timeout: 15000 });
 if ((await page.evaluate(() => window.__game.scene.id)) !== 'sports-store') fail('Start again left the store');
 if ((await page.evaluate((k) => localStorage.getItem(k), SAVE)) !== save) fail('playing a store changed the player’s save');
+await advance();
+await page.locator('.tray-leave').click();
+await advance();
+await page.locator('.pause-btn').click();
+await page.getByRole('button', { name: 'Title screen' }).click();
+await page.locator('.title-screen').waitFor({ timeout: 15000 });
+if ((await page.evaluate((k) => localStorage.getItem(k), SAVE)) !== save) fail('going back to the title screen changed the player’s save');
 
 console.log(JSON.stringify({ ok: !errors.length, errors }, null, 2));
 await browser.close();

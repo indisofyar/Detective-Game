@@ -124,8 +124,8 @@ export interface Scene {
   id: string;
   name: string;
   /**
-   * Not joined to the rest of the game yet: only ?scene=<id> opens it, it has no
-   * exits, and playing it never touches the player's save.
+   * Not joined to the story yet: only the chapter screen and ?scene=<id> open it,
+   * it has no exits, and playing it never touches the player's save.
    */
   contained?: boolean;
   background: ArtKey;

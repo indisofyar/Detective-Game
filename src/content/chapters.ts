@@ -72,3 +72,15 @@ export const chapters: Chapter[] = [
       }),
   },
 ];
+
+/** A contained room: opened from the chapter screen, but not joined to the story yet. */
+export interface Room {
+  scene: string;
+  title: string;
+  sub: string;
+}
+
+export const rooms: Room[] = [
+  { scene: 'dead-cute', title: 'Dead Cute', sub: 'Zoe’s emo store' },
+  { scene: 'sports-store', title: 'Sports store', sub: 'Freya and her shoes' },
+];

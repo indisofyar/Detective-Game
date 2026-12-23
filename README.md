@@ -19,8 +19,9 @@ The story follows the Script tab of the "Locked in at Closing" doc, scenes 1 and
 2. The restaurant's painting is `bg.trattoria-round`; where its windows, doors
 and furniture are is in `src/ui/restaurant.ts`.
 
-Two later rooms are built but **contained**: nothing in the game leads to them,
-and playing them never touches the save. Open them by address:
+Two later rooms are built but **contained**: no other room leads to them,
+and playing them never touches the save. Open them from the Chapters screen
+(under "Other rooms"), or by address:
 `?scene=dead-cute` (Zoe's emo store) and `?scene=sports-store` (Freya). Their
 text is in `src/content/stores.ts` and their rooms in `src/ui/stores3d.ts`. To
 replace a picture, `python3 tools/fit-art.py new.png public/art/<file>` fits the

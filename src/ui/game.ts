@@ -1,6 +1,5 @@
 import type * as THREE from 'three';
 import { artUrl } from '../content/art';
-import { chapters } from '../content/chapters';
 import { characters } from '../content/characters';
 import { deductions } from '../content/deductions';
 import { coldOpen, scenes } from '../content/scenes';
@@ -8,6 +7,7 @@ import { voices } from '../content/sounds';
 import { wordById } from '../content/words';
 import { check, clearSave, giveWords, save, setFlag, type GameState } from '../engine/state';
 import type { Action, CharacterPlacement, Effect, Exit, Hotspot, Line, PhotoShot, RoomMood, Scene } from '../engine/types';
+import { chapterColumns } from './chapters';
 import { h, nextTap, reducedMotion, toStagePoint, wait } from './dom';
 import { clampToFloor, STAGE_W } from './floor';
 import { Notebook } from './notebook';
@@ -430,18 +430,17 @@ export class Game {
           h('h2', { class: 'pause-title' }, 'Paused'),
           h('button', { class: 'big-btn', onclick: () => { layer.remove(); resolve(); } }, 'Resume'),
           soundBtn,
-          // A contained scene keeps to itself: no way into the main game, and its save is left alone.
-          this.scene.contained ? '' : h('button', { class: 'big-btn secondary', onclick: () => chaptersView() }, 'Chapters'),
+          h('button', { class: 'big-btn secondary', onclick: () => chaptersView() }, 'Chapters'),
+          // A contained scene never touches the save, so the title screen's Continue still picks up the story.
           h('button', { class: 'big-btn secondary', onclick: () => { if (!this.scene.contained) clearSave(); location.reload(); } }, 'Start again'),
+          this.scene.contained ? h('button', { class: 'big-btn secondary', onclick: () => { location.href = location.pathname; } }, 'Title screen') : '',
         );
       const chaptersView = () =>
         menu.replaceChildren(
           h('h2', { class: 'pause-title' }, 'Chapters'),
-          ...chapters.map((c, i) =>
-            h('button', { class: 'chapter-btn', onclick: () => { location.href = `${location.pathname}?chapter=${c.id}`; } },
-              h('span', { class: 'chapter-num' }, String(i + 1)),
-              h('span', { class: 'chapter-text' }, h('b', {}, c.title), h('small', {}, c.sub)),
-            ),
+          chapterColumns(
+            (c) => { location.href = `${location.pathname}?chapter=${c.id}`; },
+            (r) => { location.href = `${location.pathname}?scene=${r.scene}`; },
           ),
           h('button', { class: 'big-btn secondary', onclick: () => main() }, 'Back'),
         );

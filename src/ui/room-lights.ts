@@ -19,8 +19,8 @@ void room(inout vec3 E,inout vec3 A,inout vec3 amb,inout vec3 around){
   vec3 fire=vec3(1.,.55,.2);
   vec3 candles[3]=vec3[3](vec3(482,502,166),vec3(133,867,166),vec3(1170,859,166));
   for(int i=0;i<3;i++){
-    float f=flame(float(i)+1.); vec3 L=candles[i]; vec2 c=vec2(L.x,L.y-L.z-6.);
-    E+=lamp(L,400.,fire*1.7*f)*sh(P,L); A+=fire*f*(.55*halo(c,34.)+.09*halo(c,130.)); }
+    float f=flameLight(float(i)+1.); vec3 L=candles[i]; vec2 c=vec2(L.x,L.y-L.z-6.);
+    E+=lamp(L,400.,fire*1.7*f)*sh(P,L); A+=fire*(.55*flame(float(i)+1.)*halo(c,34.)+.09*f*halo(c,130.)); }
   // Embers in the oven, swelling and fading
   float em=.55+.45*sin(uTime*.9)+.25*noise(vec2(uTime*2.,3.)); vec3 O=vec3(15,632,150);
   E+=lamp(O,470.,vec3(1.,.3,.09)*1.35*em)*sh(P,O)*step(390.,P.y);
@@ -100,9 +100,9 @@ void room(inout vec3 E,inout vec3 A,inout vec3 amb,inout vec3 around){
   // The two wall lamps
   vec3 warm=vec3(1.,.66,.3);
   for(int i=0;i<2;i++){
-    vec2 c=i==0?vec2(1281,281):vec2(1566,364); vec3 L=i==0?vec3(1277,518,232):vec3(1552,610,240); float f=flame(float(i)+4.);
-    E+=lamp(L,430.,warm*2.1*f)*shTabby(P,L); if(!isSprite)E+=vec3(1.,.75,.4)*f*(1.-smoothstep(14.,24.,length(S-c)));
-    A+=warm*f*(.25*halo(c,34.)+.05*halo(c,130.)); }
+    vec2 c=i==0?vec2(1281,281):vec2(1566,364); vec3 L=i==0?vec3(1277,518,232):vec3(1552,610,240); float f=flameLight(float(i)+4.);
+    E+=lamp(L,430.,warm*2.1*f)*shTabby(P,L); if(!isSprite)E+=vec3(1.,.75,.4)*flame(float(i)+4.)*(1.-smoothstep(14.,24.,length(S-c)));
+    A+=warm*(.25*flame(float(i)+4.)*halo(c,34.)+.05*f*halo(c,130.)); }
   // The portrait's eyes, when Tabby is near
   float n=1.-smoothstep(110.,330.,abs(uTabby.x-1113.)); vec2 look=vec2(clamp((uTabby.x-1113.)/300.,-1.,1.)*2.,0.);
   if(!isSprite)A+=vec3(1.,.75,.2)*n*(.9*halo(vec2(1104,241)+look,6.)+.9*halo(vec2(1128,241)+look,6.)+.12*halo(vec2(1116,241),36.));

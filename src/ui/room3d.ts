@@ -1300,7 +1300,7 @@ export class Room3D {
     const night = this.mood === 'dark' && !this.lightsOut;
     if (this.nightLight.objs.length) {
       if (night && !reducedMotion) {
-        const breathe = 0.94 + Math.sin(this.animTime * 0.7) * 0.06;
+        const breathe = 0.96 + Math.sin(this.animTime * 0.2) * 0.04;
         for (const o of this.nightLight.objs) (o.material as THREE.MeshBasicMaterial).opacity = o.userData.baseOpacity * breathe;
       }
 

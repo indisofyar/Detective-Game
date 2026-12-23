@@ -16,6 +16,7 @@ export const art = {
   'bg.mall-left': 'art/backgrounds/mall-left.jpg',
   'bg.mall-right': 'art/backgrounds/mall-right.jpg',
   'prop.mall-hall-fountain': 'art/mall/fountain.png',
+  'prop.mall-hall-painting': 'art/mall/painting-covered.png',
   'prop.mall-hall-palm': 'art/mall/palm.png',
   'prop.mall-hall-bench': 'art/mall/bench.png',
   'prop.mall-hall-directory': 'art/mall/directory.png',

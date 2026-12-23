@@ -1,5 +1,5 @@
 import { mall } from '../src/content/mall';
-import { footprint, FOUNTAIN, MALL_DOORS, MALL_FLOOR, MALL_PROPS } from '../src/ui/mall';
+import { besideFountain, footprint, MALL_DOORS, MALL_FLOOR, MALL_PROPS, mallBlocks, mallHeight } from '../src/ui/mall';
 import { describe, expect, it } from 'vitest';
 import { cameraOffset, clampToFloor, onFloor, SCREEN_FLOOR, STAGE_H, STAGE_W, stageToUV, uvToStage, WALK_SPEED, walkStep, type FloorPlan } from '../src/ui/floor';
 import { CLUE_TABLE, EXIT, FLOOR_ELLIPSE, GONDOLA, KITCHEN_DOOR, OTTAVIO, OVEN, PODIUM, RESTAURANT_FLOOR, STAND, TABLES, VOLCANO, WINDOWS } from '../src/ui/restaurant';
@@ -36,12 +36,29 @@ describe('the mall', () => {
     for (const d of MALL_DOORS) {
       for (const [u, v] of [d.pos, d.spawn]) {
         expect(onFloor(MALL_FLOOR, u, v), d.to).toBe(true);
-        for (const o of [{ u: FOUNTAIN.at[0], v: FOUNTAIN.at[1], r: FOUNTAIN.r }, ...MALL_PROPS.flatMap(footprint)]) {
+        expect(mallBlocks(u, v, 0.1), d.to).toBe(false);
+        for (const o of MALL_PROPS.flatMap(footprint)) {
           expect(Math.hypot(u - o.u, v - o.v), d.to).toBeGreaterThan(o.r + 0.05);
         }
       }
       expect(Math.hypot(d.pos[0] - d.spawn[0], d.pos[1] - d.spawn[1]), d.to).toBeGreaterThan(0.15);
     }
+  });
+  it('lets Tabby climb to the painting from all four sides, but not through the water', () => {
+    for (const [x, y] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+      let high = 0;
+      for (let d = 1.2; d > 0.3; d -= 0.02) {
+        const at = besideFountain(x * d, y * d);
+        expect(mallBlocks(...at, 0.045), `${x},${y} at ${d}`).toBe(false);
+        expect(mallHeight(...at)).toBeGreaterThanOrEqual(high);
+        high = mallHeight(...at);
+      }
+      expect(high).toBe(42);
+    }
+    for (const [x, y] of [[-0.6, -0.5], [0.6, -0.5], [-0.6, 0.5], [0.6, 0.5], [0, 0]]) expect(mallBlocks(...besideFountain(x, y), 0.045)).toBe(true);
+  });
+  it('keeps benches, palms and the rest out of the fountain', () => {
+    for (const { u, v, r } of MALL_PROPS.flatMap(footprint)) expect(mallBlocks(u, v, r)).toBe(false);
   });
   it('has a door in the hall for each of its exits', () => {
     expect(MALL_DOORS.map((d) => [d.to, d.side])).toEqual(mall.exits.map((e) => [e.to, e.side]));

@@ -4,6 +4,9 @@
 //
 //   npm run build && npx vite preview --port 4173 &
 //   node tests/e2e/mall.mjs http://localhost:4173/
+//
+// A third argument runs one part, so that the parts can run side by side:
+// 'things', 'doors-left' or 'doors-right'.
 
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -11,6 +14,7 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const url = process.argv[2] ?? 'http://localhost:4173/';
+const part = process.argv[3];
 const out = 'test-results';
 mkdirSync(out, { recursive: true });
 
@@ -64,7 +68,29 @@ await page.waitForFunction(() => window.__game);
 await page.waitForTimeout(500);
 await advance();
 
-for (const key of ['h:fountain', 'h:painting', 'h:directory', 'h:bench', 'h:bin', 'h:palm']) {
+// Up the steps from every side and down again, by tapping where they are drawn.
+const climbs = part && part !== 'things' ? [] : [[0, 1], [1, 0], [0, -1], [-1, 0]];
+for (const [x, y] of climbs) {
+  for (const [far, high] of [[1.15, 0], [0.36, 42]]) {
+    await page.evaluate(([x, y, high]) => {
+      const g = window.__game;
+      const [sx, sy] = [640 + x * 697, 1039 + y * 233.4 - high];
+      const [u, v] = g.room.floorUnder(sx, sy);
+      g.walkTo([u, v], () => {});
+      window.__goal = [sx, sy + high];
+    }, [x * far, y * far, high]);
+    await page
+      .waitForFunction((high) => {
+        const { x: u, y: v } = window.__game.room.pos;
+        const off = Math.hypot(640 + (u - v) * 493 - window.__goal[0], 325 + (u + v) * 165 - window.__goal[1]);
+        return off < 20 && Math.abs(window.__game.room.climb - high) < 2;
+      }, high, { timeout: 30000 })
+      .catch(() => fail(`did not get to ${x},${y} at height ${high}`));
+  }
+}
+
+const things = part && part !== 'things' ? [] : ['h:fountain', 'h:painting', 'h:directory', 'h:bench', 'h:bin', 'h:palm'];
+for (const key of things) {
   await page.evaluate((key) => {
     const g = window.__game;
     window.__looked = false;
@@ -77,7 +103,8 @@ for (const key of ['h:fountain', 'h:painting', 'h:directory', 'h:bench', 'h:bin'
   if (!(await advance()).length) fail(`${key} said nothing`);
 }
 
-const doors = await page.evaluate(() => window.__game.scene.exits.map((e) => ({ to: e.to, side: e.side, shut: !!e.shut })));
+let doors = await page.evaluate(() => window.__game.scene.exits.map((e) => ({ to: e.to, side: e.side, shut: !!e.shut })));
+if (part) doors = doors.filter((d) => part === `doors-${d.side}`);
 for (const { to, side, shut } of doors) {
   await useDoor(to);
   const lines = await advance();
@@ -103,6 +130,6 @@ for (const { to, side, shut } of doors) {
   await page.screenshot({ path: `${out}/mall-${to}.png` });
 }
 
-console.log(JSON.stringify({ doors: doors.length, open: doors.filter((d) => !d.shut).map((d) => d.to), errors }, null, 2));
+console.log(JSON.stringify({ part, doors: doors.length, open: doors.filter((d) => !d.shut).map((d) => d.to), errors }, null, 2));
 await browser.close();
 if (errors.length) process.exit(1);

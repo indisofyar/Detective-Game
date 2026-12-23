@@ -2,7 +2,7 @@
 // It is an eight-sided room. The stores line its three back walls, the painting
 // and its fountain are in the middle, and the main entrance is at the front.
 //
-// The hall and the shopfronts on its walls are one painting, spliced from pieces
+// The hall is one painting, spliced from a floor and three long walls of shopfronts,
 // and cut into a left and a right half so that neither is too big for a phone.
 
 import { type FloorPlan, HALF_H, HALF_W, stageToUV, uvToStage } from './floor';
@@ -20,7 +20,7 @@ export const MALL_FLOOR: FloorPlan = {
   uMax: N,
   vMax: N,
   points: [[0, CUT], [CUT, 0], [N - SIDE, 0], [N, SIDE], [N, N - CUT], [N - CUT, N], [SIDE, N], [0, N - SIDE]],
-  bounds: { x0: -1452, y0: 205, x1: 2732, y1: 1455 },
+  bounds: { x0: -1452, y0: 170, x1: 2732, y1: 1455 },
 };
 export const MALL_MIDDLE = 640; // where the painting's two halves meet
 
@@ -63,15 +63,15 @@ const front = N - CUT / 2;
  * right, and the other way round, so Tabby always walks in the way she was going.
  */
 export const MALL_DOORS: MallDoor[] = [
-  door('trattoria', 'left', 0.17, 0.59, 370, 'left'),
-  door('dead-cute', 'left', 0.5, 0.59, 370, 'left'),
-  door('sports-store', 'left', 0.83, 0.59, 370, 'left'),
-  door('security-room', 'back', 0.075, 0.2, 230, 'left'),
-  door('brush', 'back', 0.335, 0.59, 380, 'right'),
-  door('janitor-closet', 'back', 0.56, 0.2, 230, 'right'),
-  door('juce', 'back', 0.8, 0.59, 380, 'right'),
-  door('techcrazee', 'right', 0.36, 0.59, 370, 'right'),
-  door('luxe', 'right', 0.86, 0.19, 220, 'right'),
+  door('trattoria', 'left', 0.177, 0.55, 330, 'left'),
+  door('dead-cute', 'left', 0.499, 0.55, 330, 'left'),
+  door('sports-store', 'left', 0.822, 0.55, 330, 'left'),
+  door('security-room', 'back', 0.083, 0.2, 240, 'left'),
+  door('brush', 'back', 0.297, 0.68, 320, 'right'),
+  door('janitor-closet', 'back', 0.511, 0.2, 240, 'right'),
+  door('juce', 'back', 0.726, 0.68, 320, 'right'),
+  door('techcrazee', 'right', 0.177, 0.55, 330, 'right'),
+  door('luxe', 'right', 0.822, 0.19, 240, 'right'),
   {
     to: 'mall-entrance',
     side: 'right',
@@ -82,8 +82,53 @@ export const MALL_DOORS: MallDoor[] = [
   },
 ];
 
-/** The fountain with the painting on it: its middle on the floor, and its radius in floor units. */
-export const FOUNTAIN = { at: [N / 2, N / 2] as UV, r: 0.67, wide: 950 };
+/**
+ * The fountain: a round pool with a platform in the middle for the painting, and
+ * steps up to it from the back, front, left and right that cross the water.
+ * Sizes are in floor units from its middle, measured straight across and straight
+ * up the screen. `wide` and `front` place its drawing, in stage px.
+ */
+export const FOUNTAIN = {
+  at: [N / 2, N / 2] as UV,
+  r: 0.99,
+  arm: 0.2,
+  platform: 0.42,
+  /** Each step's outer edge, and how high it is in stage px. The last one is level with the platform. */
+  steps: [[1, 14], [0.82, 28], [0.64, 42]] as XY[],
+  wide: 1394,
+  front: 233,
+};
+/** The painting on the platform: its size in stage px, and half its plinth across and front to back in floor units. */
+export const PAINTING = { wide: 330, foot: [0.24, 0.08] as XY };
+
+/** (u, v) as floor units right of and in front of the fountain's middle, as seen on the screen. */
+function fromFountain(u: number, v: number): XY {
+  const [du, dv] = [u - FOUNTAIN.at[0], v - FOUNTAIN.at[1]];
+  return [(du - dv) / Math.SQRT2, (du + dv) / Math.SQRT2];
+}
+
+/** The floor spot this far right of and in front of the fountain's middle, as seen on the screen. */
+export function besideFountain(right: number, front: number): UV {
+  return [FOUNTAIN.at[0] + (front + right) / Math.SQRT2, FOUNTAIN.at[1] + (front - right) / Math.SQRT2];
+}
+
+/** How far the floor is raised at (u, v), in stage px: up the fountain's steps. */
+export function mallHeight(u: number, v: number): number {
+  const [x, y] = fromFountain(u, v).map(Math.abs);
+  const { arm, platform, steps } = FOUNTAIN;
+  if (x <= platform && y <= platform) return steps[steps.length - 1][1];
+  if (Math.min(x, y) > arm) return 0;
+  return steps.reduce((h, [edge, high]) => (Math.max(x, y) <= edge ? high : h), 0);
+}
+
+/** True if the water or the painting stops somebody with a footprint this wide from standing at (u, v). */
+export function mallBlocks(u: number, v: number, r: number): boolean {
+  const [x, y] = fromFountain(u, v).map(Math.abs);
+  if (x < PAINTING.foot[0] + r && y < PAINTING.foot[1] + r) return true;
+  if (Math.hypot(x, y) >= FOUNTAIN.r + r) return false;
+  const edge = FOUNTAIN.platform - r;
+  return Math.min(x, y) > FOUNTAIN.arm - r && !(x < edge && y < edge);
+}
 
 export interface MallProp {
   art: string;
@@ -97,14 +142,13 @@ export interface MallProp {
 }
 
 export const MALL_PROPS: MallProp[] = [
-  { art: 'prop.mall-hall-palm', at: [45, 694], wide: 230, foot: [58, 19], key: 'h:palm' },
-  { art: 'prop.mall-hall-palm', at: [1545, 706], wide: 230, foot: [58, 19] },
+  { art: 'prop.mall-hall-palm', at: [-64, 694], wide: 215, foot: [54, 18], key: 'h:palm' },
   { art: 'prop.mall-hall-palm', at: [-760, 1142], wide: 250, foot: [62, 20] },
   { art: 'prop.mall-hall-palm', at: [2040, 1142], wide: 250, foot: [62, 20] },
-  { art: 'prop.mall-hall-bin', at: [905, 690], wide: 80, foot: [34, 11], key: 'h:bin' },
-  { art: 'prop.mall-hall-bench', at: [-150, 1118], wide: 300, foot: [140, 16], key: 'h:bench' },
-  { art: 'prop.mall-hall-bench', at: [1430, 1118], wide: 300, foot: [140, 16] },
-  { art: 'prop.mall-hall-directory', at: [230, 1316], wide: 125, foot: [58, 16], key: 'h:directory' },
+  { art: 'prop.mall-hall-bin', at: [785, 690], wide: 80, foot: [34, 11], key: 'h:bin' },
+  { art: 'prop.mall-hall-bench', at: [-430, 1118], wide: 300, foot: [140, 16], key: 'h:bench' },
+  { art: 'prop.mall-hall-bench', at: [1710, 1118], wide: 300, foot: [140, 16] },
+  { art: 'prop.mall-hall-directory', at: [120, 1322], wide: 125, foot: [58, 16], key: 'h:directory' },
 ];
 
 /** Round obstacles that cover a prop's foot, which may be long and lie across both floor directions. */

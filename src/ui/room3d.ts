@@ -195,6 +195,11 @@ export class Room3D {
   private clickRects: ClickRect[] = [];
   private obstacles: ObstacleUV[] = [];
   private rounds: RoundUV[] = [];
+  /** Where a floor has raised parts, how high it is there in stage px, and where Tabby can't stand on or beside them. */
+  private heightAt: ((u: number, v: number) => number) | null = null;
+  private blocked: ((u: number, v: number, r: number) => boolean) | null = null;
+  /** How high Tabby is now: she takes a moment to climb a step. */
+  private climb: number | null = null;
   /** Big things that turn see-through while Tabby is behind them, with the stage box that hides her. */
   private screens: { mesh: THREE.Mesh; y: number; box: [number, number, number, number] }[] = [];
   private targets = new Map<string, RoomTarget3D>();
@@ -831,7 +836,12 @@ export class Room3D {
   }
 
   moveByWorldDelta(du: number, dv: number): void {
-    // One axis at a time, so she slides along walls and furniture.
+    const to = clampToFloor(this.floor, this.pos.x + du, this.pos.y + dv);
+    if (!this.collides(...to)) {
+      this.pos.set(...to);
+      return;
+    }
+    // Something is in the way: one axis at a time, so she slides along walls and furniture.
     const [u, u2] = clampToFloor(this.floor, this.pos.x + du, this.pos.y);
     if (!this.collides(u, u2)) this.pos.set(u, u2);
     const [v2, v] = clampToFloor(this.floor, this.pos.x, this.pos.y + dv);
@@ -891,11 +901,22 @@ export class Room3D {
     if (hit?.targetKey) return { targetKey: hit.targetKey };
     if (hit?.walk) return { floor: hit.walk };
 
-    const [u, v] = stageToUV(wx, wy);
+    const [u, v] = this.floorUnder(wx, wy);
     const floor = clampToFloor(this.floor, u, v);
     // A tap just past the edge still counts as the floor.
     if (Math.max(Math.abs(u - floor[0]), Math.abs(v - floor[1])) <= 0.16) return { floor };
     return {};
+  }
+
+  /** The floor spot drawn at a stage point. A raised part is drawn above where it stands, and hides the floor behind it. */
+  private floorUnder(x: number, y: number): [number, number] {
+    const flat = stageToUV(x, y);
+    if (!this.heightAt) return flat;
+    for (let h = 60; h > 0; h--) {
+      const p = stageToUV(x, y + h);
+      if (this.heightAt(...p) >= h) return p; // its top, or the front of the step below it
+    }
+    return flat;
   }
 
   /** Projects a stage-space anchor (stored in Vector3 x, y) through current camera zoom/pan. */
@@ -1011,6 +1032,11 @@ export class Room3D {
   private animateTabby(dt: number, reducedMotion: boolean): void {
     const t = this.tabby;
     const [sx, sy] = this.syncEntityTransform(t, this.pos.x, this.pos.y);
+    if (this.heightAt) {
+      const high = this.heightAt(this.pos.x, this.pos.y);
+      this.climb = this.climb === null || reducedMotion ? high : this.climb + (high - this.climb) * Math.min(1, dt * 16);
+      t.group.position.y += this.climb;
+    }
     const distPx = this.prevStagePos ? Math.hypot(sx - this.prevStagePos[0], sy - this.prevStagePos[1]) : 0;
     this.prevStagePos = [sx, sy];
 
@@ -1359,9 +1385,12 @@ export class Room3D {
     const m = Math.floor((this.floor.vMax - 2 * EDGE) / step + 1e-6) + 1;
     const cell = (x: number, count: number) => Math.max(0, Math.min(count - 1, Math.round((x - EDGE) / step)));
     const at = (i: number): [number, number] => [EDGE + (i % n) * step, EDGE + Math.floor(i / n) * step];
-    const free = (i: number) => {
-      const [cu, cv] = at(i);
-      return this.isFree(cu, cv);
+    const known: (boolean | undefined)[] = [];
+    const free = (i: number) => (known[i] ??= this.isFree(...at(i)));
+    // Out in the open she can go straight from one cell to the next. Beside something she might clip its corner.
+    const open9 = (cx: number, cy: number) => {
+      for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) if (x < 0 || y < 0 || x >= n || y >= m || !free(y * n + x)) return false;
+      return true;
     };
     // The closest cell she can walk straight to. The nearest one may be off the
     // floor, as grid cells don't line up with a curved wall.
@@ -1406,6 +1435,7 @@ export class Room3D {
       open.delete(cur);
       const cx = cur % n;
       const cy = Math.floor(cur / n);
+      const roomy = open9(cx, cy);
       for (let dy = -1; dy <= 1; dy++) {
         for (let dx = -1; dx <= 1; dx++) {
           if (!dx && !dy) continue;
@@ -1415,7 +1445,7 @@ export class Room3D {
           const ni = ny * n + nx;
           if (ni !== g && !free(ni)) continue;
           const c = (cost.get(cur) ?? 0) + Math.hypot(dx, dy) * step;
-          if (c < (cost.get(ni) ?? Infinity)) {
+          if (c < (cost.get(ni) ?? Infinity) && (roomy || this.clearLine(at(cur), at(ni)))) {
             cost.set(ni, c);
             from.set(ni, cur);
             open.add(ni);
@@ -1447,7 +1477,7 @@ export class Room3D {
       if (Math.abs(u - o.u) < o.ru + r && Math.abs(v - o.v) < o.rv + r) return true;
     }
     for (const o of this.rounds) if (Math.hypot(u - o.u, v - o.v) < o.r + r) return true;
-    return false;
+    return this.blocked?.(u, v, r) ?? false;
   }
 
   private clearRoom(): void {
@@ -1466,6 +1496,9 @@ export class Room3D {
     this.clickRects = [];
     this.obstacles = [];
     this.rounds = [];
+    this.heightAt = null;
+    this.blocked = null;
+    this.climb = null;
     this.screens = [];
     this.targets.clear();
     this.exits = [];
@@ -2019,21 +2052,31 @@ export class Room3D {
       (mesh.material as THREE.MeshBasicMaterial).opacity = 0.45;
     };
 
-    const { at, r, wide } = hall.FOUNTAIN;
+    // The fountain lies flat under everybody. The steps that cross it are part of its drawing.
+    const { at, wide, front, steps } = hall.FOUNTAIN;
     const [fx, fy] = uvToStage(...at);
-    const front = r * HALF_H * Math.SQRT2;
-    shade(fx, fy + 14, wide * 1.12, front * 2.5);
-    const fountain = stand('prop.mall-hall-fountain', fx, fy, wide, front);
-    const top = fy + front - (fountain.geometry as THREE.PlaneGeometry).parameters.height;
-    this.rounds.push({ u: at[0], v: at[1], r });
-    this.screens.push({ mesh: fountain, y: fy, box: [fx - wide * 0.25, top - 10, fx + wide * 0.25, fy] });
-    const beside = at[0] + (r + 0.12) / Math.SQRT2;
+    shade(fx, fy + 12, wide * 1.12, front * 2.35);
+    const pool = this.getArtTexture('prop.mall-hall-fountain');
+    this.addFlatSprite(pool, fx, fy + front, wide, wide / (aspectOf(pool) ?? 1), -10);
+    this.heightAt = hall.mallHeight;
+    this.blocked = hall.mallBlocks;
     const target = (key: string, box: [number, number, number, number], pos: [number, number], y: number, spark?: [number, number]) => {
       this.clickRects.push({ x0: box[0], y0: box[1], x1: box[2], y1: box[3], targetKey: key });
       this.targets.set(key, { key, stand: pos, spark, anchor: new THREE.Vector3((box[0] + box[2]) / 2, box[1] - 6, 0), depth: () => y * 0.05 });
     };
-    target('h:fountain', [fx - wide * 0.4, fy - 60, fx + wide * 0.4, fy + front], [beside - 0.2, beside + 0.2], fy, [fx - wide * 0.24, fy + 6]);
-    target('h:painting', [fx - wide * 0.21, top, fx + wide * 0.21, fy - 70], [beside + 0.14, beside - 0.14], fy);
+    // Only the water is the fountain: a tap on the steps or the platform walks there.
+    const water = (x: number, y: number): [number, number, number, number] => [fx + x - 105, fy + y - 38, fx + x + 105, fy + y + 38];
+    for (const [x, y] of [[-425, -100], [425, -100], [425, 112]]) {
+      const [x0, y0, x1, y1] = water(x, y);
+      this.clickRects.push({ x0, y0, x1, y1, targetKey: 'h:fountain' });
+    }
+    target('h:fountain', water(-425, 112), hall.besideFountain(-0.62, 0.95), fy);
+
+    const [px, top] = [hall.PAINTING.wide, steps[steps.length - 1][1]];
+    const painting = stand('prop.mall-hall-painting', fx, fy, px, hall.PAINTING.foot[1] * front - top);
+    const tall = (painting.geometry as THREE.PlaneGeometry).parameters.height;
+    this.screens.push({ mesh: painting, y: fy, box: [fx - px * 0.6, fy - top - tall, fx + px * 0.6, fy] });
+    target('h:painting', [fx - px * 0.45, fy - top - tall, fx + px * 0.45, fy - top], hall.besideFountain(0, 0.27), fy);
 
     for (const p of hall.MALL_PROPS) {
       const [x, y] = p.at;

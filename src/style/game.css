@@ -55,6 +55,9 @@ button:disabled { cursor: default; }
 .room-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .exit-layer { position: absolute; left: var(--bleed-x); top: var(--bleed-y); width: 1280px; height: 720px; pointer-events: none; z-index: 12; }
 
+/* The characters again, over the labels: see cutouts.ts */
+.cutouts { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 15; pointer-events: none; }
+
 /* Floating Editorial Storybook prompt bubble */
 .prompt {
   /* Taps go through to the room, so the bubble never hides what's behind it. */

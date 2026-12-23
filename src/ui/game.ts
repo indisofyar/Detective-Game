@@ -15,6 +15,7 @@ import { paintedClock } from './clock';
 import { roundPortrait } from './portrait';
 import { CloseUpLayer } from './closeup';
 import { Notebook, photoPrint } from './notebook';
+import type { ScreenBox } from './cutouts';
 import { Room3D } from './room3d';
 import { sound } from './sound';
 import { Talk } from './talk';
@@ -70,9 +71,9 @@ export class Game {
   constructor(stage: HTMLElement, public state: GameState, readonly debug: boolean, private readonly visit = false) {
     this.stage = stage;
     this.room = new Room3D();
-    this.viewport.append(this.room.domElement, this.exitLayer);
+    this.viewport.append(this.room.domElement, this.exitLayer, this.promptEl, this.room.cutouts.domElement);
 
-    stage.append(this.viewport, this.hudEl, this.promptEl, this.overlayEl, this.sayEl, this.toastEl, this.fxEl);
+    stage.append(this.viewport, this.hudEl, this.overlayEl, this.sayEl, this.toastEl, this.fxEl);
     if (debug) stage.classList.add('debug');
     this.notebook = new Notebook(this);
     this.talk = new Talk(this);
@@ -529,8 +530,8 @@ export class Game {
       const text = `${n.verb}: ${n.label}`;
       if (this.promptEl.textContent !== text) this.promptEl.textContent = text;
       const [sx, sy] = this.room.projectToStage(t3d.anchor);
-      this.promptEl.style.left = `${Math.max(110 - view.bleedX, Math.min(STAGE_W - 110 + view.bleedX, sx))}px`;
-      this.promptEl.style.top = `${Math.max(96 - view.bleedY, Math.min(620 + view.bleedY, sy))}px`;
+      this.promptEl.style.left = `${Math.max(110, Math.min(STAGE_W - 110 + view.bleedX * 2, sx + view.bleedX))}px`;
+      this.promptEl.style.top = `${Math.max(96, Math.min(620 + view.bleedY * 2, sy + view.bleedY))}px`;
       this.promptEl.hidden = false;
       if (this.promptKey !== n.key) sound.play('ui.prompt', 0.8);
       this.promptKey = n.key;
@@ -538,6 +539,24 @@ export class Game {
       this.promptEl.hidden = true;
       this.promptKey = null;
     }
+    this.room.drawOverLabels(this.labelBoxes());
+  }
+
+  /** Where the exit pills and the prompt bubble are on the screen, with their edges and shadows. */
+  private labelBoxes(): ScreenBox[] {
+    if (this.busy) return [];
+    const edge = 18;
+    const boxes = [...this.exitButtons.values()]
+      .filter((b) => !b.hidden)
+      .map((b): ScreenBox => {
+        const [x, y, w, h] = [b.offsetLeft + view.bleedX, b.offsetTop + view.bleedY, b.offsetWidth / 2 + edge, b.offsetHeight / 2 + edge];
+        return [x - w, y - h, x + w, y + h];
+      });
+    if (!this.promptEl.hidden) {
+      const { offsetLeft: x, offsetTop: y, offsetWidth: w, offsetHeight: h } = this.promptEl;
+      boxes.push([x - w / 2 - edge, y - h - edge, x + w / 2 + edge, y + edge]);
+    }
+    return boxes;
   }
 
   private onKey(e: KeyboardEvent, down: boolean): void {

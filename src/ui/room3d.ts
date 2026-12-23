@@ -23,6 +23,7 @@ import { Lighting } from './lighting';
 import { view } from './view';
 import * as hall from './mall';
 import { storeFloors } from './store-floors';
+import { Cutouts, type ScreenBox } from './cutouts';
 import { buildStore, HALLWAY_DOORS, type StoreKit, type StoreRoom } from './stores3d';
 import {
   makeLightPoolTexture,
@@ -160,6 +161,8 @@ const LIT_TINT = new THREE.Color(0xb4bfe6);
  */
 export class Room3D {
   readonly domElement: HTMLCanvasElement;
+  /** The characters again, to lie over the labels. */
+  readonly cutouts = new Cutouts();
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private camera: THREE.OrthographicCamera;
@@ -933,6 +936,12 @@ export class Room3D {
     const sx = STAGE_W / 2 + (v.x - this.camOffsetX - STAGE_W / 2) * this.camZoom;
     const sy = STAGE_H / 2 + (v.y - this.camOffsetY - STAGE_H / 2) * this.camZoom;
     return [sx, sy];
+  }
+
+  /** Puts the characters in front of these labels. Call straight after render. */
+  drawOverLabels(labels: ScreenBox[]): void {
+    const shownNow = [this.tabby, ...this.actors.values()].filter((c) => c?.group.visible);
+    this.cutouts.draw(this.domElement, this.camera, shownNow.map((c) => c.mesh), labels);
   }
 
   render(dt: number, reducedMotion: boolean): void {

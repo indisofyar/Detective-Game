@@ -371,7 +371,7 @@ function target(opts: { filter: THREE.MagnificationTextureFilter; mipmaps?: bool
 }
 
 /** What the camera shows, as a stage box: x, y, width, height. */
-function shown(c: THREE.OrthographicCamera): [number, number, number, number] {
+export function shown(c: THREE.OrthographicCamera): [number, number, number, number] {
   const [w, h] = [(c.right - c.left) / c.zoom, (c.top - c.bottom) / c.zoom];
   return [c.position.x + (c.left + c.right) / 2 - w / 2, STAGE_H - (c.position.y + (c.top + c.bottom) / 2 + h / 2), w, h];
 }

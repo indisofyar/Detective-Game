@@ -124,7 +124,7 @@ function startChapter(id: string) {
 function startScene(id: string) {
   const state = newGame(id);
   if (params.get('words') === 'all') state.words = words.map((w) => w.id);
-  const game = new Game(stage, state, debug);
+  const game = new Game(stage, state, debug, scenes[id].contained);
   expose(game);
   void game.start(false);
 }

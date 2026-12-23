@@ -1,15 +1,15 @@
-import type { Conversation, Scene } from '../engine/types';
+import type { Conversation, Exit, Scene } from '../engine/types';
 
 // Every room off the main mall area (the doc's Script tab, scenes 3 and 4, and the
-// Rooms list in its Story outline). They are contained for now: no other room
-// leads here, and nothing here leads out. The chapter screen opens them (`rooms`
-// in chapters.ts), and so does ?scene=<id>.
-//
-// To join one up later: give it an exit (and one in the room next door) and drop
-// `contained`. The doorways are already in the paintings, floors in
+// Rooms list in its Story outline). Tabby walks into them from the mall, and the
+// chapter screen opens each on its own (`rooms` in chapters.ts), as does ?scene=<id>:
+// that is what `contained` marks. The doorways are in the paintings, floors in
 // src/ui/store-floors.ts and furniture in src/ui/stores3d.ts.
 //
 // No store has its name on its walls: those go outside, by the entrance.
+
+/** The way back out. A room on the left half of the mall has its doorway on its right, and the other way round. */
+const toMall = (side: Exit['side']): Exit => ({ to: 'mall', label: 'Mall', side, spawn: [840, 640] });
 
 const deadCute: Scene = {
   id: 'dead-cute',
@@ -64,7 +64,7 @@ const deadCute: Scene = {
     },
   ],
   characters: [{ character: 'zoe', at: [970, 560], height: 170, facing: 'left', conversation: 'zoe' }],
-  exits: [],
+  exits: [toMall('right')],
 };
 
 const sportsStore: Scene = {
@@ -105,7 +105,7 @@ const sportsStore: Scene = {
     },
   ],
   characters: [{ character: 'freya', at: [1085, 560], height: 205, facing: 'left', conversation: 'freya' }],
-  exits: [],
+  exits: [toMall('right')],
 };
 
 const zoe: Conversation = {
@@ -238,7 +238,7 @@ const brush: Scene = {
     },
   ],
   characters: [{ character: 'alvin', at: [900, 560], height: 205, facing: 'left', conversation: 'alvin' }],
-  exits: [],
+  exits: [toMall('left')],
 };
 
 const techcrazee: Scene = {
@@ -280,7 +280,7 @@ const techcrazee: Scene = {
     },
   ],
   characters: [{ character: 'marcus', at: [1050, 580], height: 165, facing: 'left', conversation: 'marcus' }],
-  exits: [],
+  exits: [toMall('left')],
 };
 
 const juce: Scene = {
@@ -313,7 +313,7 @@ const juce: Scene = {
     },
   ],
   characters: [{ character: 'juce-robot', at: [930, 560], height: 185, facing: 'right', conversation: 'juce-robot' }],
-  exits: [],
+  exits: [toMall('left')],
 };
 
 const janitorCloset: Scene = {
@@ -361,7 +361,7 @@ const janitorCloset: Scene = {
     },
   ],
   characters: [],
-  exits: [],
+  exits: [toMall('left')],
 };
 
 const luxe: Scene = {
@@ -409,7 +409,7 @@ const luxe: Scene = {
     },
   ],
   characters: [{ character: 'montegro', at: [980, 560], height: 205, facing: 'right', conversation: 'montegro' }],
-  exits: [],
+  exits: [toMall('left')],
 };
 
 const securityRoom: Scene = {
@@ -456,7 +456,7 @@ const securityRoom: Scene = {
     },
   ],
   characters: [],
-  exits: [],
+  exits: [toMall('right')],
 };
 
 // ----------------------------------------------------------- the conversations
@@ -631,6 +631,7 @@ const alex: Conversation = {
   cards: [
     {
       id: 'footprints',
+      when: { flags: ['painting-stolen'] }, // not in the game yet
       label: 'The footprints',
       lines: [
         { who: 'tabby', text: 'What do you make of the footprints by the painting?' },

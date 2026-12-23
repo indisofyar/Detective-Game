@@ -139,8 +139,8 @@ export interface Scene {
   id: string;
   name: string;
   /**
-   * Not joined to the story yet: only the chapter screen and ?scene=<id> open it,
-   * it has no exits, and playing it never touches the player's save.
+   * A room off the mall that the chapter screen (or ?scene=<id>) can also open on
+   * its own. Opened that way, playing it never touches the player's save.
    */
   contained?: boolean;
   background: ArtKey;

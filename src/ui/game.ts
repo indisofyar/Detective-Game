@@ -65,7 +65,8 @@ export class Game {
   private exiting = false;
   private promptKey: string | null = null;
 
-  constructor(stage: HTMLElement, public state: GameState, readonly debug: boolean) {
+  /** `visit`: opened at one room from the chapter list, so the player's own save is left alone. */
+  constructor(stage: HTMLElement, public state: GameState, readonly debug: boolean, private readonly visit = false) {
     this.stage = stage;
     this.room = new Room3D();
     this.viewport.append(this.room.domElement, this.exitLayer);
@@ -164,7 +165,7 @@ export class Game {
 
   persist(): void {
     this.state.pos = [Number(this.room.pos.x.toFixed(2)), Number(this.room.pos.y.toFixed(2))];
-    if (!this.scene.contained) save(this.state);
+    if (!this.visit) save(this.state);
     this.renderHud();
   }
 
@@ -411,9 +412,9 @@ export class Game {
           h('button', { class: 'big-btn', onclick: () => { layer.remove(); resolve(); } }, 'Resume'),
           soundBtn,
           h('button', { class: 'big-btn secondary', onclick: () => chaptersView() }, 'Chapters'),
-          // A contained scene never touches the save, so the title screen's Continue still picks up the story.
-          h('button', { class: 'big-btn secondary', onclick: () => { if (!this.scene.contained) clearSave(); location.reload(); } }, 'Start again'),
-          this.scene.contained ? h('button', { class: 'big-btn secondary', onclick: () => { location.href = location.pathname; } }, 'Title screen') : '',
+          // A visit to one room from the chapter list never touches the save, so the title screen's Continue still picks up the story.
+          h('button', { class: 'big-btn secondary', onclick: () => { if (!this.visit) clearSave(); location.reload(); } }, 'Start again'),
+          this.visit ? h('button', { class: 'big-btn secondary', onclick: () => { location.href = location.pathname; } }, 'Title screen') : '',
         );
       const chaptersView = () =>
         menu.replaceChildren(
@@ -479,9 +480,11 @@ export class Game {
 
     this.room.setMoving(moving, dt);
 
-    // Walking into a doorway exit triggers it.
+    // Walking into a doorway exit triggers it, but not if she's only passing it on her way somewhere else.
     if (canMove && moving) {
+      const end = this.goal?.path.at(-1);
       for (const ex3d of this.room.allExits()) {
+        if (end && Math.hypot(ex3d.pos[0] - end[0], ex3d.pos[1] - end[1]) > ex3d.radius) continue;
         const d = Math.hypot(ex3d.pos[0] - this.room.pos.x, ex3d.pos[1] - this.room.pos.y);
         if (d <= ex3d.radius) {
           const exit = this.exitAt(ex3d.to);

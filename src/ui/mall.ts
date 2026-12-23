@@ -151,6 +151,11 @@ export const MALL_PROPS: MallProp[] = [
   { art: 'prop.mall-hall-directory', at: [120, 1322], wide: 125, foot: [58, 16], key: 'h:directory' },
 ];
 
+/** People in the hall: where their feet are and where Tabby talks to them, in stage px, and how tall they are. */
+export const MALL_PEOPLE: { who: string; at: XY; stand: XY; height: number }[] = [
+  { who: 'alex', at: [1395, 1215], stand: [1290, 1235], height: 176 },
+];
+
 /** Round obstacles that cover a prop's foot, which may be long and lie across both floor directions. */
 export function footprint(p: MallProp): { u: number; v: number; r: number }[] {
   const r = Math.max(p.foot[1] / (HALF_H * Math.SQRT2), Math.min(p.foot[0] / (HALF_W * Math.SQRT2), 0.05));

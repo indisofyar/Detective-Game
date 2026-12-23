@@ -2081,6 +2081,14 @@ export class Room3D {
     this.screens.push({ mesh: painting, y: fy, box: [fx - px * 0.6, fy - top - tall, fx + px * 0.6, fy] });
     target('h:painting', [fx - px * 0.45, fy - top - tall, fx + px * 0.45, fy - top], hall.besideFountain(0, 0.27), fy);
 
+    for (const { who, at: [x, y], stand: near, height } of hall.MALL_PEOPLE) {
+      shade(x, y, height * 0.8, 26);
+      this.addActor(who, x, y, height, y * 0.05);
+      const [u, v] = stageToUV(x, y);
+      this.rounds.push({ u, v, r: 0.07 });
+      target(`c:${who}`, [x - height * 0.42, y - height, x + height * 0.42, y], stageToUV(...near), y);
+    }
+
     for (const p of hall.MALL_PROPS) {
       const [x, y] = p.at;
       shade(x, y + 3, p.foot[0] * 2.7, p.foot[1] * 3.4);
@@ -2108,6 +2116,15 @@ export class Room3D {
     this.exits.push({ to: 'mall', side: doorSide, pos, radius: 0.1, anchor: new THREE.Vector3(x, y - 236, 0) });
   }
 
+  /** Somebody who stands with their feet at stage (x, y). */
+  private addActor(id: string, x: number, y: number, height: number, z: number): THREE.Group {
+    const ent = this.createSpriteEntity(this.getArtTexture(characters[id].sprite), null, height, false);
+    ent.group.position.set(x, STAGE_H - y, z);
+    this.roomGroup.add(ent.group);
+    this.actors.set(id, ent);
+    return ent.group;
+  }
+
   private storeKit(): StoreKit {
     return {
       root: this.roomGroup,
@@ -2122,13 +2139,7 @@ export class Room3D {
       backdrop: (key) => this.addBackdrop(key),
       sprite: (tex, x, y, w, hgt, z) => this.addFlatSprite(tex, x, y, w, hgt, z),
       light: (tex, pts, z, opacity) => this.addLightQuad(tex, pts, z, opacity, []),
-      actor: (id, x, y, height, z) => {
-        const ent = this.createSpriteEntity(this.getArtTexture(characters[id].sprite), null, height, false);
-        ent.group.position.set(x, STAGE_H - y, z);
-        this.roomGroup.add(ent.group);
-        this.actors.set(id, ent);
-        return ent.group;
-      },
+      actor: (id, x, y, height, z) => this.addActor(id, x, y, height, z),
       obstacle: ({ u, v }) =>
         this.obstacles.push({ u: (u[0] + u[1]) / 2, v: (v[0] + v[1]) / 2, ru: (u[1] - u[0]) / 2, rv: (v[1] - v[0]) / 2 }),
       tap: ([x0, y0, x1, y1], targetKey, walk) => this.clickRects.push({ x0, y0, x1, y1, targetKey, walk }),

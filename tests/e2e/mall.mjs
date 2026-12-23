@@ -6,7 +6,7 @@
 //   node tests/e2e/mall.mjs http://localhost:4173/
 //
 // A third argument runs one part, so that the parts can run side by side:
-// 'things', 'doors-left' or 'doors-right'.
+// 'things', or 'doors-0', 'doors-1' or 'doors-2' for a third of the doors each.
 
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -89,7 +89,7 @@ for (const [x, y] of climbs) {
   }
 }
 
-const things = part && part !== 'things' ? [] : ['h:fountain', 'h:painting', 'h:directory', 'h:bench', 'h:bin', 'h:palm'];
+const things = part && part !== 'things' ? [] : ['h:fountain', 'h:painting', 'h:directory', 'h:bench', 'h:bin', 'h:palm', 'c:alex'];
 for (const key of things) {
   await page.evaluate((key) => {
     const g = window.__game;
@@ -104,7 +104,7 @@ for (const key of things) {
 }
 
 let doors = await page.evaluate(() => window.__game.scene.exits.map((e) => ({ to: e.to, side: e.side, shut: !!e.shut })));
-if (part) doors = doors.filter((d) => part === `doors-${d.side}`);
+if (part) doors = doors.filter((d, i) => part === `doors-${i % 3}`);
 for (const { to, side, shut } of doors) {
   await useDoor(to);
   const lines = await advance();

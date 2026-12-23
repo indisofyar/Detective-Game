@@ -68,7 +68,7 @@ export const mall: Scene = {
       look: [{ sfx: 'palm' }, { say: { who: 'tabby', text: 'Also plastic. Gerald must be so proud.' } }],
     },
   ],
-  characters: [],
+  characters: [{ character: 'alex', at: [980, 560], height: 176, facing: 'left', conversation: 'alex' }],
   exits: [
     { to: 'trattoria', label: 'La Dolce Notte', side: 'left', spawn: [1560, 600] },
     store('dead-cute', 'Dead Cute', 'left', 'I can hear music in there. Very sad music. I’ll come back.'),

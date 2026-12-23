@@ -49,6 +49,7 @@ export const coldOpen: Action[] = [
   { say: { who: 'bea', text: '(muffled) Tabby? ...Tabby? Oh, guess she left.' } },
   { sfx: 'footsteps', wait: 1800 },
   { sfx: 'door.close', wait: 1500 },
+  { clock: { from: '8:15', to: '10:30' } },
   { sfx: 'cloth.rustle' },
   { effect: 'fade-from-black' },
   {

@@ -9,6 +9,8 @@ import type { Action, CharacterPlacement, Effect, Exit, Hotspot, Line, PhotoShot
 import { chapterColumns } from './chapters';
 import { h, nextTap, reducedMotion, toStagePoint, wait } from './dom';
 import { clampToFloor, STAGE_W } from './floor';
+import { paintedClock } from './clock';
+import { roundPortrait } from './portrait';
 import { Notebook } from './notebook';
 import { Room3D } from './room3d';
 import { sound } from './sound';
@@ -168,7 +170,7 @@ export class Game {
       const portraitKey = ch ? (ch.portraits[line.mood ?? 'neutral'] ?? ch.portraits.neutral) : null;
       const textEl = h('p', { class: 'say-text' });
       this.sayEl.replaceChildren(
-        portraitKey && (line.who === 'tabby' || !this.talkOpen) ? h('img', { class: 'say-portrait', src: artUrl(portraitKey), alt: '', 'data-art': portraitKey }) : '',
+        portraitKey && (line.who === 'tabby' || !this.talkOpen) ? roundPortrait(portraitKey) : '',
         h('div', { class: 'say-body' },
           ch ? h('div', { class: 'say-name', style: `color:${ch.color}` }, ch.name) : '',
           textEl,
@@ -884,30 +886,9 @@ export class Game {
     const start = mins(from);
     let end = mins(to);
     while (end <= start) end += 720;
-    const NS = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('viewBox', '-110 -110 220 220');
-    svg.setAttribute('class', 'clock-face');
-    const ticks = Array.from({ length: 60 }, (_, i) => {
-      const a = (i / 60) * Math.PI * 2;
-      const r0 = i % 5 === 0 ? 80 : 86;
-      return `<line x1="${Math.sin(a) * r0}" y1="${-Math.cos(a) * r0}" x2="${Math.sin(a) * 92}" y2="${-Math.cos(a) * 92}" class="${i % 5 === 0 ? 'hour-tick' : 'min-tick'}"/>`;
-    }).join('');
-    const nums = Array.from({ length: 12 }, (_, i) => {
-      const n = i + 1;
-      const a = (n / 12) * Math.PI * 2;
-      return `<text x="${Math.sin(a) * 66}" y="${-Math.cos(a) * 66 + 7}">${n}</text>`;
-    }).join('');
-    svg.innerHTML = `<circle r="100" class="rim"/><circle r="96" class="dial"/>${ticks}${nums}
-      <line id="hh" x1="0" y1="10" x2="0" y2="-46" class="hand-h"/><line id="mh" x1="0" y1="14" x2="0" y2="-74" class="hand-m"/><circle r="5" class="pin"/>`;
-    const hh = svg.querySelector('#hh')!;
-    const mh = svg.querySelector('#mh')!;
-    const setTime = (m: number) => {
-      hh.setAttribute('transform', `rotate(${((m % 720) / 720) * 360})`);
-      mh.setAttribute('transform', `rotate(${((m % 60) / 60) * 360})`);
-    };
+    const { el, setTime } = await paintedClock();
     setTime(start);
-    const card = h('div', { class: 'clock-card' }, svg);
+    const card = h('div', { class: 'clock-card' }, el);
     this.overlayEl.append(card);
     const dur = reducedMotion() ? 300 : 4200;
     const t0 = performance.now();

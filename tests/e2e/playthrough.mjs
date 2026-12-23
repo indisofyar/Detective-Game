@@ -212,6 +212,11 @@ if (part !== 'mall') {
   await shot('02-earring');
   await until('She ducks');
   await shot('02-under-the-table');
+  await until('guess she left');
+  await page.locator('.say:visible').click();
+  await page.locator('.clock-card').waitFor({ timeout: 30000 }).catch(() => fail('no clock after Bea leaves'));
+  await page.waitForTimeout(1500);
+  await shot('02-clock');
   await advance();
   await shot('03-trattoria');
 

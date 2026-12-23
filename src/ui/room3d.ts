@@ -438,7 +438,7 @@ export class Room3D {
   async play(moment: Moment): Promise<void> {
     if (moment === 'earring-drop') await this.dropEarring();
     else if (moment === 'duck') await this.duckUnder();
-    else if (moment === 'cloth-twitch') await this.swayCloth(this.tableMesh(), 1.3, 7);
+    else if (moment === 'cloth-twitch') await this.stir();
     else if (moment === 'crawl-out') await this.crawlOut();
     else if (moment === 'stretch') await this.stretch();
     else if (moment === 'glass-tip') await this.tipGlass();
@@ -465,20 +465,65 @@ export class Room3D {
     return this.emptyTableObj!.children[this.emptyTableObj!.children.length - 1] as THREE.Mesh;
   }
 
-  /** Ripples a table's hanging cloth, leaving its top and the chairs still. */
-  private swayCloth(mesh: THREE.Mesh, seconds: number, px: number): Promise<void> {
+  /**
+   * Someone is under the table: a rounded shape moves behind the hanging cloth, lit from the upper left, and
+   * lifts the hem where it touches. The tabletop, legs and chairs stay still. `shape` gives its middle (in table
+   * heights from the picture's centre) and how far it pushes out, 0 to 1, as `k` goes from 0 to 1;
+   * `tail` swishes the one that sticks out from under the hem.
+   */
+  private bulge(mesh: THREE.Mesh, seconds: number, shape: (k: number) => { x: number; y: number; push: number; tail?: number }): Promise<void> {
     const pos = mesh.geometry.attributes.position as THREE.BufferAttribute;
-    const rest = Float32Array.from(pos.array);
+    const uv = mesh.geometry.attributes.uv as THREE.BufferAttribute;
     const { width, height } = (mesh.geometry as THREE.PlaneGeometry).parameters;
+    const mat = mesh.material as THREE.MeshBasicMaterial;
+    if (!mesh.geometry.attributes.color) {
+      mesh.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(pos.count * 3).fill(1), 3));
+      mat.vertexColors = true;
+      mat.needsUpdate = true;
+    }
+    const light = mesh.geometry.attributes.color as THREE.BufferAttribute;
     return this.tween(seconds, (k) => {
+      const { x: cx, y: cy, push, tail = 0 } = shape(k);
+      const on = k < 1 ? push : 0;
       for (let i = 0; i < pos.count; i++) {
-        const x = rest[i * 3];
-        const y = rest[i * 3 + 1];
-        const hang = Math.max(0, 0.05 - y / height) / 0.55;
-        const middle = Math.max(0, 1 - Math.pow(Math.abs(x) / (width * 0.44), 4));
-        pos.setX(i, x + Math.sin(k * Math.PI * 5 + (x / width) * 4) * px * hang * middle * Math.sin(Math.PI * k));
+        // Where this point rests, in table heights.
+        const x = ((uv.getX(i) - 0.5) * width) / height;
+        const y = uv.getY(i) - 0.5;
+        // 1 on the hanging cloth, fading to 0 at the table's edge above and its sides.
+        const edge = -0.06 + 0.44 * Math.abs(x);
+        const cloth = THREE.MathUtils.smoothstep(edge - y, 0, 0.16) * (1 - THREE.MathUtils.smoothstep(Math.abs(x), 0.33, 0.42));
+        const [dx, dy] = [(x - cx) / 0.16, (y - cy) / 0.2];
+        const lump = on * cloth * Math.exp(-(dx * dx + dy * dy));
+        const hem = THREE.MathUtils.smoothstep(-0.2 - y, 0, 0.2);
+        const swish = x < -0.08 ? tail * Math.max(0, -0.3 - y) * Math.max(0, -0.1 - x) * 2.2 : 0;
+        pos.setXY(i, (x + dx * lump * 0.13) * height, (y + dy * lump * 0.05 + hem * lump * 0.075 + swish) * height);
+        const shade = 1 + lump * THREE.MathUtils.clamp(0.1 - dx * 0.62 + dy * 0.36, -0.75, 0.3);
+        light.setXYZ(i, shade, shade, shade);
       }
-      pos.needsUpdate = true;
+      pos.needsUpdate = light.needsUpdate = true;
+    });
+  }
+
+  /** Tabby crawls across under the cloth after the earring, then comes up too soon. */
+  private rummage(mesh: THREE.Mesh): Promise<void> {
+    return this.bulge(mesh, 2.3, (k) => {
+      const crawl = Math.min(1, k / 0.8);
+      const up = Math.max(0, (k - 0.86) / 0.14);
+      return {
+        x: -0.1 + 0.26 * (crawl - Math.sin(crawl * Math.PI * 6) / (Math.PI * 6)), // in three shuffles
+        y: -0.24 + 0.15 * up * up,
+        tail: 0.8 * Math.sin(k * 19),
+        push: Math.min(1, k * 6) * (0.85 + 0.15 * Math.cos(crawl * Math.PI * 6)),
+      };
+    });
+  }
+
+  /** Tabby comes to: one slow stir, then a bigger one. */
+  private stir(): Promise<void> {
+    return this.bulge(this.tableMesh(), 1.8, (k) => {
+      const first = k < 0.42;
+      const t = first ? k / 0.42 : (k - 0.42) / 0.58;
+      return { x: first ? 0.08 : 0.06 - 0.1 * t, y: -0.3 + 0.05 * Math.sin(Math.PI * t), push: (first ? 0.55 : 1) * Math.sin(Math.PI * t) };
     });
   }
 
@@ -530,7 +575,7 @@ export class Room3D {
     await this.tween(0.75, (t) => seat.position.set(mesh.position.x, mesh.position.y - 190 * k * t * t, 0.02));
     group.remove(seat);
     mat.map = this.dinnerTexture('under');
-    await this.swayCloth(mesh, 1, 6);
+    await this.rummage(mesh);
   }
 
   /** Rocks on the edge of the table, goes over and falls, spilling as it goes. Ends as it hits the floor. */
@@ -556,7 +601,7 @@ export class Room3D {
     const floor = STAGE_H - lands[1];
     const [mx, my] = [mesh.position.x - h * 0.4, mesh.position.y];
     this.spray(
-      Array.from({ length: 26 }, (_, i) => ({ x: mx, y: my, vx: -34 + 40 * Math.random(), vy: 26 - 46 * Math.random(), wait: (i / 26) * 0.2, size: 2 + Math.random() * 3.4 })),
+      Array.from({ length: 30 }, (_, i) => ({ x: mx, y: my, vx: -34 + 40 * Math.random(), vy: 26 - 46 * Math.random(), wait: (i / 30) * 0.16, size: 2 + Math.random() * 3.4 })),
       floor,
     );
     const drop = py - floor;
@@ -569,7 +614,7 @@ export class Room3D {
     if (!this.glass) return;
     const { mesh, lands: [x, y], puddle } = this.glass;
     mesh.visible = false;
-    const splash = this.addFlatSprite(this.getArtTexture('prop.glass-splash'), x, y + 3, 66, 40, mesh.position.z + 0.6);
+    const splash = this.addFlatSprite(this.getArtTexture('prop.glass-splash'), x, y + 3, 66, 45, mesh.position.z + 0.6);
     const mat = splash.material as THREE.MeshBasicMaterial;
     mat.color.copy(this.baseTint()).lerp(LIT_TINT, 0.7);
     this.spray(
@@ -580,7 +625,6 @@ export class Room3D {
       }),
       STAGE_H - y - 4,
     );
-    void this.swayCloth(this.tableMesh(), 0.7, 3);
     puddle.visible = true;
     const settle = this.tween(0.9, (k) => {
       const e = 1 - Math.pow(1 - k, 3);
@@ -590,7 +634,7 @@ export class Room3D {
     await this.tween(0.42, (k) => {
       const grow = 0.35 + 0.75 * Math.sin((Math.min(1, k * 1.5) * Math.PI) / 2);
       splash.scale.set(grow, grow, 1);
-      splash.position.y = STAGE_H - y - 3 + 20 * grow;
+      splash.position.y = STAGE_H - y - 3 + 22 * grow;
       mat.opacity = k < 0.5 ? 1 : 2 - 2 * k;
     });
     this.roomGroup.remove(splash);
@@ -653,7 +697,7 @@ export class Room3D {
     this.pose.behind = true;
     at(0);
     this.tabby.group.visible = true;
-    void this.swayCloth(this.tableMesh(), 1.8, 6);
+    void this.bulge(this.tableMesh(), 1.7, (k) => ({ x: -0.04 - 0.38 * k, y: -0.3, push: Math.min(1, k * 5) * Math.min(1, (1 - k) * 3) }));
     for (let i = 0; i < pulls; i++) {
       // She reaches, then gathers her legs up under her: nearly all the ground is covered in the gather.
       this.pose.art = 'sprite.tabby.crawl-1';
@@ -1600,7 +1644,7 @@ export class Room3D {
     this.clickRects[this.clickRects.length - 1].y0 = cTy - 90;
     this.emptyTableObj = this.roomGroup.children[this.roomGroup.children.length - 1];
     this.emptyTableObj.visible = !isDinner;
-    this.tableMesh().geometry = new THREE.PlaneGeometry(TABLE.w / this.emptyTableObj.scale.x, TABLE.h, 16, 16); // enough points for the cloth to sway
+    this.tableMesh().geometry = new THREE.PlaneGeometry(TABLE.w / this.emptyTableObj.scale.x, TABLE.h, 48, 48); // enough points to shape the cloth
     // Things on it are placed in px of a 170 px tall table.
     const k = TABLE.h / 170;
     const on = (dx: number, dy: number): [number, number] => [cTx + dx * k, cTy + dy * k];
@@ -1618,7 +1662,7 @@ export class Room3D {
     const dinnerH = TABLE.h * 0.935 * (DINNER_PX / 600); // its table is then the same size as the empty one
     const dinnerEnt = this.createSpriteEntity(this.dinnerTexture('happy'), null, dinnerH, true);
     this.dinner = dinnerEnt;
-    dinnerEnt.mesh.geometry = new THREE.PlaneGeometry(dinnerH * (aspectOf(dinnerEnt.idleTex) ?? 1), dinnerH, 16, 16); // enough points for the cloth to sway
+    dinnerEnt.mesh.geometry = new THREE.PlaneGeometry(dinnerH * (aspectOf(dinnerEnt.idleTex) ?? 1), dinnerH, 48, 48); // enough points to shape the cloth
     dinnerEnt.group.position.set(cTx, STAGE_H - cTy, cTy * 0.05);
     dinnerEnt.group.visible = isDinner;
     this.roomGroup.add(dinnerEnt.group);
@@ -1639,11 +1683,16 @@ export class Room3D {
     this.tableDressing.push(glass, earring);
     this.ownedBy('h:glass', glass);
     const lands = on(-66, 6);
-    const puddle = this.addFlatSprite(this.getArtTexture('prop.glass-puddle'), lands[0], lands[1] + 11, 62, 27, topZ - 0.02);
+    const puddle = this.addFlatSprite(this.getArtTexture('prop.glass-puddle'), lands[0], lands[1] + 11, 62, 34, topZ - 0.02);
     this.tableDressing.push(puddle);
     this.ownedBy('x:puddle', puddle);
     this.hiddenTargets.add('x:puddle');
     this.glass = { mesh: glass, lands, puddle };
+    // Glass and water catch the window light, so they stay brighter than the dark room around them.
+    for (const { material } of [glass, puddle]) {
+      (material as THREE.MeshBasicMaterial).color.copy(LIT_TINT);
+      this.tintableMats = this.tintableMats.filter((m) => m !== material);
+    }
     this.ownedBy('x:earring', earring);
     for (const o of this.tableDressing) o.visible = !isDinner;
 

@@ -10,6 +10,7 @@ import type { Action, CharacterPlacement, Effect, Exit, Hotspot, Line, RoomMood,
 import { chapterColumns } from './chapters';
 import { h, nextTap, reducedMotion, toStagePoint, wait } from './dom';
 import { clampToFloor, STAGE_H, STAGE_W, walkStep } from './floor';
+import { view } from './view';
 import { paintedClock } from './clock';
 import { roundPortrait } from './portrait';
 import { CloseUpLayer } from './closeup';
@@ -517,8 +518,8 @@ export class Game {
       if (!btn) continue;
       if (ex3d.labelWithin) btn.hidden = Math.hypot(ex3d.pos[0] - this.room.pos.x, ex3d.pos[1] - this.room.pos.y) > ex3d.labelWithin;
       const [sx, sy] = this.room.projectToStage(ex3d.anchor);
-      btn.style.left = `${Math.max(100, Math.min(STAGE_W - 100, sx))}px`;
-      btn.style.top = `${Math.max(88, Math.min(640, sy))}px`;
+      btn.style.left = `${Math.max(100 - view.bleedX, Math.min(STAGE_W - 100 + view.bleedX, sx))}px`;
+      btn.style.top = `${Math.max(88 - view.bleedY, Math.min(640 + view.bleedY, sy))}px`;
     }
 
     // Position the floating speech-bubble prompt over the nearest target
@@ -528,8 +529,8 @@ export class Game {
       const text = `${n.verb}: ${n.label}`;
       if (this.promptEl.textContent !== text) this.promptEl.textContent = text;
       const [sx, sy] = this.room.projectToStage(t3d.anchor);
-      this.promptEl.style.left = `${Math.max(110, Math.min(STAGE_W - 110, sx))}px`;
-      this.promptEl.style.top = `${Math.max(96, Math.min(620, sy))}px`;
+      this.promptEl.style.left = `${Math.max(110 - view.bleedX, Math.min(STAGE_W - 110 + view.bleedX, sx))}px`;
+      this.promptEl.style.top = `${Math.max(96 - view.bleedY, Math.min(620 + view.bleedY, sy))}px`;
       this.promptEl.hidden = false;
       if (this.promptKey !== n.key) sound.play('ui.prompt', 0.8);
       this.promptKey = n.key;

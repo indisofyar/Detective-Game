@@ -72,7 +72,8 @@ paper standees sorted by depth. Positions on the floor are (u, v) from 0 to 1,
 furniture has a footprint Tabby walks around (tap-to-walk finds a path), and
 each thing you can use has a tap area and a spot Tabby walks to. The UI
 (captions, talk cards, notebook) is plain HTML and CSS on top. Phones always
-play in landscape: the game turns itself sideways if the phone is upright.
+play in landscape: the game turns itself sideways if the phone is upright. The
+room is drawn past the 1280 x 720 stage to the edges of the screen (`src/ui/view.ts`).
 
 ```
 src/

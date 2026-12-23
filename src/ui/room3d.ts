@@ -19,6 +19,7 @@ import {
   WALK_SPEED,
   walkStep,
 } from './floor';
+import { view } from './view';
 import * as hall from './mall';
 import { storeFloors } from './store-floors';
 import { buildStore, HALLWAY_DOORS, type StoreKit, type StoreRoom } from './stores3d';
@@ -141,6 +142,8 @@ const SPARKLE_LIFT = 0.03;
 const DESK = { h: 132, scaleX: 1.107, screen: [-42, -111] };
 
 const PAPER_BG = 0xf4eddb;
+/** The paper behind a room painting, in stage px: more than any screen shows. */
+const PAPER_SIZE = 8000;
 const DINNER_BG = 0xf3dfb8;
 const TRATTORIA_DARK_BG = 0x4f5571;
 
@@ -291,10 +294,22 @@ export class Room3D {
     this.domElement = this.renderer.domElement;
     this.domElement.className = 'room-canvas';
 
-    // Exact 1280x720 orthographic camera (x: 0..1280, y: 0..720 where y=720 is top!)
+    // Orthographic camera on the 1280x720 stage (x: 0..1280, y: 0..720 where y=720 is top!).
+    // fitToScreen widens it to what the screen shows.
     this.camera = new THREE.OrthographicCamera(0, STAGE_W, STAGE_H, 0, -200, 200);
     this.camera.position.set(0, 0, 100);
     this.scene.add(this.roomGroup, this.sparkleGroup);
+  }
+
+  /** Draws as much of the room as the screen shows. */
+  private fitToScreen(): void {
+    const { w, h, bleedX, bleedY } = view;
+    if (this.camera.right - this.camera.left === w && this.camera.top - this.camera.bottom === h) return;
+    this.renderer.setSize(w, h, false);
+    this.camera.left = -bleedX;
+    this.camera.right = STAGE_W + bleedX;
+    this.camera.top = STAGE_H + bleedY;
+    this.camera.bottom = -bleedY;
   }
 
   /** The floor of a scene's room. */
@@ -999,12 +1014,13 @@ export class Room3D {
     this.animateNightLight(dt, reducedMotion);
 
     // 6. Smooth camera zoom & subtle breathing follow
+    this.fitToScreen();
     const k = reducedMotion ? 1 : Math.min(1, dt * 6);
     const move = this.camMove;
     if (move) this.camZoom = move.zoom * Math.pow(this.targetZoom / move.zoom, move.k); // even to the eye
     else this.camZoom += (this.targetZoom - this.camZoom) * k;
     const [px, py] = uvToStage(this.pos.x, this.pos.y);
-    let [offX, offY] = cameraOffset(this.floor, ...(this.focus ?? [px, py]), this.camZoom);
+    let [offX, offY] = cameraOffset(this.floor, ...(this.focus ?? [px, py]), this.camZoom, view.w, view.h);
     // At the front of a big room she'd be behind the dialogue card: look lower, past the edge of the floor.
     if (this.captioned && !this.focus && !fitsScreen(this.floor)) offY += Math.max(0, py - offY - CAPTION_TOP);
     // A new room starts on Tabby instead of sliding over to her.
@@ -1537,6 +1553,13 @@ export class Room3D {
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0), mat);
     mesh.position.set((x0 + x1) / 2, STAGE_H - (y0 + y1) / 2, -50);
     this.roomGroup.add(mesh);
+    // The bare paper round the drawing, in the colour of the painting's outer top corner,
+    // carries on to the edges of a screen that shows more than the painting.
+    const paper = new THREE.Mesh(new THREE.PlaneGeometry(PAPER_SIZE, PAPER_SIZE), mat);
+    const uv = paper.geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, x1 === this.floor.bounds.x1 ? 0.998 : 0.002, 0.998);
+    paper.position.set(mesh.position.x, mesh.position.y, -51);
+    this.roomGroup.add(paper);
   }
 
   private createSpriteEntity(

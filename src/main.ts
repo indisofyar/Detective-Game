@@ -21,21 +21,36 @@ import { chapterColumns } from './ui/chapters';
 import { h } from './ui/dom';
 import { Game } from './ui/game';
 import { MUTED_KEY, sound } from './ui/sound';
+import { fitView, pageSize, view } from './ui/view';
 
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
 
 const stage = document.getElementById('stage')!;
 
-// Fit the 1280x720 stage to the window, letterboxed on warm paper.
+// Fit the 1280x720 stage to the window. On phones and tablets the room carries on
+// past the stage to the screen's edges; on a computer it's letterboxed on warm paper.
 // The game is landscape only: on a phone held upright the stage is turned
 // sideways (where the browser can't lock the screen), so it always plays wide.
 const isPhone = window.matchMedia('(pointer: coarse)').matches;
+// Only iOS has navigator.standalone: true when opened from the home screen.
+const homeScreenApp = !Capacitor.isNativePlatform() && (navigator as Navigator & { standalone?: boolean }).standalone === true;
 function fit() {
-  const vw = window.visualViewport?.width ?? window.innerWidth;
-  const vh = window.visualViewport?.height ?? window.innerHeight;
+  const [vw, vh] = pageSize(
+    [window.visualViewport?.width ?? window.innerWidth, window.visualViewport?.height ?? window.innerHeight],
+    [window.screen.width, window.screen.height],
+    homeScreenApp,
+  );
   const turn = isPhone && vh > vw;
-  const scale = turn ? Math.min(vh / 1280, vw / 720) : Math.min(vw / 1280, vh / 720);
+  const scale = turn ? fitView(vh, vw, isPhone) : fitView(vw, vh, isPhone);
+  document.documentElement.style.height = `${vh}px`;
+  stage.style.left = `${vw / 2}px`;
+  stage.style.top = `${vh / 2}px`;
+  stage.style.setProperty('--bleed-x', `${view.bleedX}px`);
+  stage.style.setProperty('--bleed-y', `${view.bleedY}px`);
+  stage.style.setProperty('--scale', String(scale));
+  // Held upright, the status bar is over the stage's left end, even when iOS says it takes no room.
+  stage.style.setProperty('--status-bar', turn && homeScreenApp ? '54px' : '0px');
   stage.style.transform = `translate(-50%, -50%)${turn ? ' rotate(90deg)' : ''} scale(${scale})`;
   stage.dataset.turned = turn ? 'true' : 'false';
   stage.dataset.scale = String(scale);

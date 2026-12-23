@@ -141,22 +141,23 @@ function roundness(f: FloorPlan, u: number, v: number): number {
 
 /**
  * How far the camera should move from its resting place to keep Tabby (feet at
- * stage px x, y) in view, without showing anything past the room painting.
+ * stage px x, y) in view, without showing anything past the room painting. The
+ * screen shows `viewW` by `viewH` stage px at a zoom of 1.
  */
-export function cameraOffset(f: FloorPlan, x: number, y: number, zoom: number): [number, number] {
+export function cameraOffset(f: FloorPlan, x: number, y: number, zoom: number, viewW = STAGE_W, viewH = STAGE_H): [number, number] {
   if (fitsScreen(f)) {
     // Only leans toward her when zoomed in.
     if (zoom <= 1.01) return [0, 0];
     return [clamp((x - STAGE_W / 2) * 0.35, -140, 140), clamp((y - STAGE_H / 2) * 0.35, -80, 80)];
   }
-  const axis = (p: number, lo: number, hi: number, screen: number) => {
-    const half = screen / 2 / zoom;
+  const axis = (p: number, lo: number, hi: number, screen: number, shown: number) => {
+    const half = shown / 2 / zoom;
     // Smaller than the view that way: sit in the middle of the painting.
     const centre = hi - lo <= half * 2 ? (lo + hi) / 2 : clamp(p, lo + half, hi - half);
     return centre - screen / 2;
   };
   const { x0, y0, x1, y1 } = f.bounds;
-  return [axis(x, x0, x1, STAGE_W), axis(y - 160, y0, y1, STAGE_H)]; // above her feet, to show the walls
+  return [axis(x, x0, x1, STAGE_W, viewW), axis(y - 160, y0, y1, STAGE_H, viewH)]; // above her feet, to show the walls
 }
 
 function clamp(v: number, lo: number, hi: number): number {

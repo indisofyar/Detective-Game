@@ -17,10 +17,22 @@ button:disabled { cursor: default; }
 
 /* ------------------------------------------------------------- stage */
 #stage {
-  position: fixed; left: 50%; top: 50%;
+  position: absolute; left: 50%; top: 50%; /* main.ts centres it on the whole screen */
   width: 1280px; height: 720px;
   transform-origin: center center;
+  /* How far the screen reaches past the stage (set in main.ts), and the notch and
+     status bar at its left, right and top ends, in stage px. */
+  --bleed-x: 0px; --bleed-y: 0px; --scale: 1; --status-bar: 0px;
+  --safe-left: calc(env(safe-area-inset-left, 0px) / var(--scale));
+  --safe-right: calc(env(safe-area-inset-right, 0px) / var(--scale));
+  --safe-top: calc(env(safe-area-inset-top, 0px) / var(--scale));
   background: var(--paper);
+}
+
+#stage[data-turned='true'] {
+  --safe-left: calc(max(env(safe-area-inset-top, 0px), var(--status-bar)) / var(--scale));
+  --safe-right: calc(env(safe-area-inset-bottom, 0px) / var(--scale));
+  --safe-top: calc(env(safe-area-inset-right, 0px) / var(--scale));
 }
 
 /* ------------------------------------------------------------- loader */
@@ -37,10 +49,11 @@ button:disabled { cursor: default; }
 .loader-fill { height: 100%; width: 0%; border-radius: 99px; background: var(--ochre); transition: width .12s; }
 
 /* ------------------------------------------------------------- 3D room viewport */
-.viewport { position: absolute; inset: 0; overflow: hidden; transition: opacity .28s; }
+/* The room reaches past the stage to the edges of the screen. */
+.viewport { position: absolute; inset: calc(-1 * var(--bleed-y)) calc(-1 * var(--bleed-x)); overflow: hidden; transition: opacity .28s; }
 .viewport.fade, .viewport.hidden-scene { opacity: 0; }
-.room-canvas { position: absolute; inset: 0; width: 1280px; height: 720px; display: block; }
-.exit-layer { position: absolute; inset: 0; pointer-events: none; z-index: 12; }
+.room-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.exit-layer { position: absolute; left: var(--bleed-x); top: var(--bleed-y); width: 1280px; height: 720px; pointer-events: none; z-index: 12; }
 
 /* Floating Editorial Storybook prompt bubble */
 .prompt {
@@ -80,9 +93,9 @@ button:disabled { cursor: default; }
 
 /* ------------------------------------------------------------- HUD */
 .hud {
-  position: absolute; left: 0; right: 0; top: 0; z-index: 16;
+  position: absolute; left: calc(-1 * var(--bleed-x)); right: calc(-1 * var(--bleed-x)); top: calc(-1 * var(--bleed-y)); z-index: 16;
   display: flex; justify-content: space-between; align-items: flex-start;
-  padding: 18px 24px; pointer-events: none;
+  padding: calc(18px + var(--safe-top)) calc(24px + var(--safe-right)) 18px calc(24px + var(--safe-left)); pointer-events: none;
 }
 .hud > * { pointer-events: auto; }
 .place {
@@ -514,6 +527,7 @@ body.trattoria-dark, #stage.trattoria-dark { background: #4f5571; }
 .photo-layer { box-shadow: 0 0 0 1000px rgba(36, 31, 51, 0.62); }
 .pause-layer { box-shadow: 0 0 0 1000px rgba(36, 31, 51, .72); }
 .end-screen { box-shadow: 0 0 0 1000px rgba(36, 31, 51, 0.94); }
+.loader-screen, .title-screen { box-shadow: 0 0 0 1000px var(--paper); }
 .reel, .title-card, .text-card, .chapter-list { box-shadow: 0 0 0 1000px var(--ink-deep); }
 .text-card.sound, .clock-card { box-shadow: 0 0 0 1000px #0d0b14; }
 .fade-black { box-shadow: 0 0 0 1000px #0d0f1a; }

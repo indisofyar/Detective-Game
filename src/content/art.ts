@@ -14,6 +14,9 @@ export const art = {
 
   // B3 depth-sorted isometric foreground prop cutouts (transparent PNG)
   'prop.table-clues': 'art/b3/table-clues.png',
+  'prop.table-stir-1': 'art/b3/stir-1.png',
+  'prop.table-stir-2': 'art/b3/stir-2.png',
+  'prop.table-stir-3': 'art/b3/stir-3.png',
   'prop.table-candle': 'art/b3/table-candle.png',
   'prop.table-shakers': 'art/b3/table-shakers.png',
   'prop.table-meal': 'art/b3/table-meal.png',
@@ -32,7 +35,10 @@ export const art = {
   'prop.dinner-waiting': 'art/b3/dinner-waiting.png',
   'prop.dinner-both': 'art/b3/dinner-both.png',
   'prop.dinner-tabby': 'art/b3/dinner-tabby.png',
-  'prop.dinner-under': 'art/b3/dinner-under.png',
+  'prop.dinner-under-1': 'art/b3/under-1.png',
+  'prop.dinner-under-2': 'art/b3/under-2.png',
+  'prop.dinner-under-3': 'art/b3/under-3.png',
+  'prop.dinner-under-4': 'art/b3/under-4.png',
   // Her empty seat, and Tabby on her own, for when she slides under the table
   'prop.dinner-table': 'art/b3/dinner-table.png',
   'prop.dinner-seat': 'art/b3/dinner-seat.png',

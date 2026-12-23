@@ -36,7 +36,7 @@ export interface Line {
 export type RoomMood = 'dinner' | 'dark' | 'normal';
 
 /** Both of them (Tabby happy, or mid-moan), Tabby alone (happy, or losing her earring), or just her tail poking out from under the cloth. */
-export type DinnerTable = 'happy' | 'both' | 'waiting' | 'tabby' | 'under';
+export type DinnerTable = 'happy' | 'both' | 'waiting' | 'tabby';
 
 export type Effect = 'blackout' | 'flash' | 'neon' | 'fade-to-black' | 'fade-from-black' | 'shake' | StoreEffect;
 

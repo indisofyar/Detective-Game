@@ -16,18 +16,15 @@ the spirit of Duck Detective, rather than pointing and clicking.
 | Starlight Mall main entrance | Meeting Gerald, the night guard who only cares about his Wordwheel, and leaving to explore the mall |
 
 The story follows the Script tab of the "Locked in at Closing" doc, scenes 1 and
-2. The dinner table (`prop.dinner-both`, `prop.dinner-tabby`,
-`prop.dinner-under`) and the earring (`prop.earring`) are stand-ins put together
-in code in `src/ui/placeholders.ts` until their paintings land: add the painting
-under its key in `src/content/art.ts` and the game uses it instead.
+2. The restaurant's painting is `bg.trattoria-round`; where its windows, doors
+and furniture are is in `src/ui/restaurant.ts`.
 
 Two later rooms are built but **contained**: nothing in the game leads to them,
 and playing them never touches the save. Open them by address:
 `?scene=dead-cute` (Zoe's emo store) and `?scene=sports-store` (Freya). Their
-text is in `src/content/stores.ts` and their rooms in `src/ui/stores3d.ts`. The
-art is stand-in art from `tools/make-store-placeholders.mjs`; `python3
-tools/fit-art.py new.png public/art/<file>` puts a painting in a stand-in's place
-at the right size.
+text is in `src/content/stores.ts` and their rooms in `src/ui/stores3d.ts`. To
+replace a picture, `python3 tools/fit-art.py new.png public/art/<file>` fits the
+new one to the old one's size.
 
 Controls: arrow keys or WASD to walk, Space/Enter/E to interact with the
 nearest thing, C for the camera, N for the notebook, M to mute sound. On a phone, tap the floor

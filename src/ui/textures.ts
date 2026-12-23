@@ -933,11 +933,11 @@ export function makeWindowLightTexture(hex: string): THREE.CanvasTexture {
   ctx.shadowColor = hex;
   ctx.shadowBlur = 8;
   ctx.fillStyle = hex;
-  arch(2);
+  arch(16);
   ctx.fill();
   ctx.restore();
 
-  // Exact mullions matching trattoria.jpg (vertical center, 3 horizontal bars, 2 fanlight spokes)
+  // The bars of the windows in trattoria-round.jpg: one down the middle, two across
   ctx.globalCompositeOperation = 'destination-out';
   ctx.strokeStyle = 'rgba(0,0,0,0.88)';
   ctx.shadowColor = 'rgba(0,0,0,1)';
@@ -946,16 +946,10 @@ export function makeWindowLightTexture(hex: string): THREE.CanvasTexture {
   ctx.beginPath();
   ctx.moveTo(125, 8);
   ctx.lineTo(125, 392);
-  ctx.moveTo(8, 114);
-  ctx.lineTo(248, 114);
-  ctx.moveTo(8, 212);
-  ctx.lineTo(248, 212);
-  ctx.moveTo(8, 304);
-  ctx.lineTo(248, 304);
-  ctx.moveTo(125, 114);
-  ctx.lineTo(42, 36);
-  ctx.moveTo(125, 114);
-  ctx.lineTo(208, 36);
+  ctx.moveTo(8, 138);
+  ctx.lineTo(248, 138);
+  ctx.moveTo(8, 260);
+  ctx.lineTo(248, 260);
   ctx.stroke();
 
   // Crayon tooth

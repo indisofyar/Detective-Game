@@ -163,7 +163,7 @@ function buildDeadCute(kit: StoreKit): StoreRoom {
   kit.target('h:dance-floor', [0.28, 0.6], [cx, cy - 178], [cx, cy]);
 
   // Purple light: off the neon sign, and washing up from the dance floor
-  const neon = kit.light(violet, [[720, 95], [1075, 160], [1075, 335], [720, 270]], -18, 0.5);
+  const neon = kit.light(violet, [[670, 62], [955, 128], [955, 250], [670, 184]], -18, 0.5);
   const wash = kit.light(violet, [[fx0 - 60, fy0 - 170], [fx1 + 60, fy0 - 170], [fx1 + 60, fy1 + 30], [fx0 - 60, fy1 + 30]], -17, 0.1);
 
   // Zoe behind the deck
@@ -212,7 +212,7 @@ function buildDeadCute(kit: StoreKit): StoreRoom {
 // =========================================================================
 
 /** How far up the ladder Freya's feet are, in stage px. */
-const FREYA_STEP = 92;
+const FREYA_STEP = 99;
 const FREYA_HEIGHT = 205;
 
 function buildSportsStore(kit: StoreKit): StoreRoom {
@@ -247,7 +247,7 @@ function buildSportsStore(kit: StoreKit): StoreRoom {
   const ladderW = (ladderH * ladderImg.width) / ladderImg.height;
   kit.sprite(ladderTex, lx, ly + 7, ladderW, ladderH, depth(ly - 6));
   kit.obstacle({ u: [0.47, 0.63], v: [0.06, 0.19] });
-  const perch: XY = [lx - 2, ly - FREYA_STEP];
+  const perch: XY = [lx - 24, ly - FREYA_STEP];
   const freya = kit.actor('freya', perch[0], perch[1], FREYA_HEIGHT, depth(ly));
   kit.tap([lx - 62, perch[1] - FREYA_HEIGHT, lx + 62, perch[1]], 'c:freya');
   kit.target('c:freya', [0.6, 0.3], [perch[0], perch[1] - FREYA_HEIGHT + 4]);

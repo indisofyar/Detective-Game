@@ -1,3 +1,4 @@
+import { getItem, removeItem, setItem } from './storage';
 import type { Condition, Deduction } from './types';
 
 export interface GameState {
@@ -19,7 +20,8 @@ export interface GameState {
 }
 
 export const FILM_PER_ROLL = 12;
-const SAVE_KEY = 'tabby-slice-save-v2';
+/** Bump when the story changes enough that an old save would no longer make sense. */
+export const SAVE_KEY = 'tabby-slice-save-v3';
 
 export function newGame(startScene: string): GameState {
   return {
@@ -91,16 +93,12 @@ export function submitDeduction(
 }
 
 export function save(state: GameState): void {
-  try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
-  } catch {
-    /* private mode or storage full: the game still plays, it just won't resume */
-  }
+  setItem(SAVE_KEY, JSON.stringify(state));
 }
 
 export function load(): GameState | null {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = getItem(SAVE_KEY);
     if (!raw) return null;
     const s = JSON.parse(raw) as GameState;
     return s.version === 2 ? s : null;
@@ -110,9 +108,5 @@ export function load(): GameState | null {
 }
 
 export function clearSave(): void {
-  try {
-    localStorage.removeItem(SAVE_KEY);
-  } catch {
-    /* ignore */
-  }
+  removeItem(SAVE_KEY);
 }

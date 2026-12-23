@@ -1,4 +1,7 @@
+import { getItem, setItem } from '../engine/storage';
 import { type SoundKey, soundUrl, sounds } from '../content/sounds';
+
+export const MUTED_KEY = 'tabby-muted';
 
 /**
  * Small Web Audio player for the sound effects. Buffers are fetched and
@@ -14,17 +17,25 @@ class Sound {
   muted = false;
 
   constructor() {
-    try {
-      this.muted = localStorage.getItem('tabby-muted') === '1';
-    } catch {
-      /* storage blocked */
-    }
+    this.loadMuted();
     const unlock = () => {
       this.context();
       void this.ctx?.resume();
     };
     window.addEventListener('pointerdown', unlock, { capture: true });
+    // iOS Safari only counts the end of a touch as a tap that may start audio.
+    window.addEventListener('pointerup', unlock, { capture: true });
     window.addEventListener('keydown', unlock, { capture: true });
+    // Go quiet in the background, and come back after a call or an app switch.
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) void this.ctx?.suspend().catch(() => {});
+      else void this.ctx?.resume().catch(() => {});
+    });
+  }
+
+  /** Reads the saved mute setting. */
+  loadMuted(): void {
+    this.muted = getItem(MUTED_KEY) === '1';
   }
 
   /** Starts fetching every sound. Call once at boot. */
@@ -136,11 +147,7 @@ class Sound {
 
   setMuted(m: boolean): void {
     this.muted = m;
-    try {
-      localStorage.setItem('tabby-muted', m ? '1' : '0');
-    } catch {
-      /* storage blocked */
-    }
+    setItem(MUTED_KEY, m ? '1' : '0');
     if (this.master && this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 1, this.ctx.currentTime, 0.05);
   }
 }

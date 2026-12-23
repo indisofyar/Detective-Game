@@ -1,8 +1,8 @@
 # Locked in at Closing
 
 A cosy detective game. Tabitha "Tabby" Moretti, a cat, wakes up under a table in
-a dark Italian restaurant inside Starlight Mall. Her friends are gone and the
-mall is locked until 9 am.
+a dark Italian restaurant inside Starlight Mall. Everyone has gone and the mall
+is locked until 9 am.
 
 This is the **first playable slice**: about five minutes, two rooms, in the
 "rough grain" style picked from the Tabby design exploration. You walk Tabby
@@ -11,16 +11,15 @@ the spirit of Duck Detective, rather than pointing and clicking.
 
 | Room | What it tests |
 | --- | --- |
-| Cold open | A text card, Dinner Club's lemonade toast, a clock racing to 2 am |
-| La Dolce Notte (the trattoria) | Walking, looking, choices (push the glass?), flash photos, the case page "The Clue of the Cancelled Taxi" |
-| Starlight Mall main entrance | Gerald, the night guard who lost his 1,203-day Wordwheel streak: card conversation, catching his lie with a photo and a clue, the cliffhanger |
+| Cold open | Dinner with Bea, a dropped earring, a bump on the head |
+| La Dolce Notte (the trattoria) | Walking, looking, choices (push the glass?), flash photos, the case page "The Clue of the Missing Earring" |
+| Starlight Mall main entrance | Meeting Gerald, the night guard who only cares about his Wordwheel, and leaving to explore the mall |
 
-The story follows the slice script ("Slice script: La Dolce Notte and the mall
-entrance"). A few props from the script (the security desk, the staff photo,
-the kitchen door, the water glass, the napkins and the tiramisu) are drawn in
-code in `src/ui/placeholders.ts` until their paintings land: add the painting
-under its key (`prop.security-desk`, `prop.staff-photo`, ...) in
-`src/content/art.ts` and the game uses it instead.
+The story follows the Script tab of the "Locked in at Closing" doc, scenes 1 and
+2. The dinner table (`prop.dinner-both`, `prop.dinner-tabby`,
+`prop.dinner-under`) and the earring (`prop.earring`) are stand-ins put together
+in code in `src/ui/placeholders.ts` until their paintings land: add the painting
+under its key in `src/content/art.ts` and the game uses it instead.
 
 Two later rooms are built but **contained**: nothing in the game leads to them,
 and playing them never touches the save. Open them by address:
@@ -47,6 +46,26 @@ Handy URL options: `?debug` outlines hotspots and the walkable floor,
 Every push to `main` builds and publishes to GitHub Pages (after the one-time
 setting in Settings > Pages > Source: GitHub Actions).
 
+## Play it as an iOS app
+
+`ios/` is an Xcode project that wraps the built game (Capacitor 8). It needs a
+Mac with Xcode 26 or newer, and Node 22 or newer. It runs on iOS 16.4 and up.
+
+```sh
+npm install
+npm run ios        # builds the game, copies it into the app, opens Xcode
+```
+
+In Xcode, pick a simulator or your iPhone at the top and press Run. For a real
+iPhone, first choose your team once under App > Signing & Capabilities. If Xcode
+says the bundle identifier is taken, change it there and in
+`capacitor.config.json`.
+
+Releasing it is covered in `RELEASE-IOS.md`.
+
+After changing the game, run `npm run ios:sync` and press Run again. The app is
+landscape only. Its icon and launch image are in `ios/App/App/Assets.xcassets`.
+
 ## How it's built
 
 TypeScript and Vite. Each room is an illustrated isometric diorama drawn with
@@ -60,7 +79,7 @@ play in landscape: the game turns itself sideways if the phone is upright.
 ```
 src/
   content/        everything the player reads and sees, as data
-    scenes.ts         rooms (floor band, spawn, hotspots, characters, exits), cold open, cliffhanger
+    scenes.ts         rooms (floor band, spawn, hotspots, characters, exits), cold open
     conversations.ts  card conversations, one block per character
     deductions.ts     case pages with blanks
     words.ts          every notebook word chip
@@ -71,6 +90,7 @@ src/
   ui/             the scene, caption box, camera, talk view, notebook
   style/          theme.css (Night film tokens) and game.css
 public/art/       generated art in the rough-grain style (see ART.md to swap it)
+ios/              the iOS app project (Capacitor), landscape and full screen
 tools/            key-green.py (cuts out green-screen art), the prop SVG generator
 tests/            content checks (vitest) and a browser playthrough
 ```
@@ -82,12 +102,12 @@ Story changes rarely need code. A conversation card looks like this:
 ```ts
 {
   id: 'doors',
-  label: 'The locked doors',
+  label: 'The jammed doors',
   lines: [
-    { who: 'gerald', text: 'New security system. Installed Monday.' },
-    { who: 'tabby', mood: 'worried', text: "And tonight it didn't match." },
+    { who: 'gerald', text: 'They’re old clankers, from the 80s.' },
+    { who: 'tabby', mood: 'worried', text: 'What am I supposed to do till then?' },
   ],
-  then: [{ give: ['headcount', 'one-short'] }],
+  then: [{ give: ['lockdown'] }],
 }
 ```
 
@@ -105,6 +125,5 @@ node tests/e2e/stores.mjs http://localhost:4173/        # plays the two containe
 
 ## Not in this slice yet
 
-Sound, walk-cycle animation (Tabby slides with a bob for now), the food court
-and Mortimer, the iOS wrapper, more than one save slot, and anything after
-the cliffhanger.
+The rest of the mall (Dead Cute, the sports store, the golden fountain), more
+than one save slot, and anything after Tabby leaves the main entrance.

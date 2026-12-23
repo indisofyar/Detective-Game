@@ -6,6 +6,7 @@ body {
   -webkit-tap-highlight-color: transparent;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
   touch-action: manipulation;
 }
 button { font: inherit; color: inherit; cursor: pointer; }
@@ -19,7 +20,6 @@ button:disabled { cursor: default; }
   position: fixed; left: 50%; top: 50%;
   width: 1280px; height: 720px;
   transform-origin: center center;
-  overflow: hidden;
   background: var(--paper);
 }
 
@@ -184,7 +184,12 @@ button.chip:hover:not(:disabled) { transform: translateY(-2px); }
 .overlays > * { position: absolute; inset: 0; z-index: 20; }
 
 /* talk view */
-.talk { background: linear-gradient(to top, rgba(49, 42, 66, 0.92) 28%, rgba(49, 42, 66, 0.48)); }
+.talk { isolation: isolate; }
+.talk::before {
+  /* The shade behind a conversation, carried past the stage to the screen's edges. */
+  content: ''; position: absolute; inset: -600px -1000px; z-index: -1;
+  background: linear-gradient(to top, rgba(49, 42, 66, 0.92) 800px, rgba(49, 42, 66, 0.48) calc(100% - 600px));
+}
 .talk-portrait {
   position: absolute; left: 50%; top: 14px; height: 460px; width: auto; max-width: 540px;
   transform: translateX(-50%); object-fit: contain;
@@ -213,7 +218,7 @@ button.chip:hover:not(:disabled) { transform: translateY(-2px); }
   background: transparent; color: var(--paper-bright);
   border: 2px solid rgba(251, 245, 232, 0.5); border-radius: 8px;
 }
-.cards { display: flex; gap: 12px; flex-wrap: wrap; max-height: 150px; overflow-y: auto; }
+.cards { display: flex; gap: 12px; flex-wrap: wrap; max-height: 170px; overflow-y: auto; }
 .card {
   min-height: 58px; min-width: 150px; max-width: 280px; padding: 10px 16px; text-align: left;
   font-family: var(--font-chip); font-weight: 600; font-size: 19px; line-height: 1.25;
@@ -362,7 +367,6 @@ button.chip:hover:not(:disabled) { transform: translateY(-2px); }
 .title-kicker { font-family: var(--font-body); font-size: 18px; letter-spacing: 3px; text-transform: uppercase; color: #cfc6df; }
 .title-logo { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 86px; line-height: 1.02; color: var(--paper-bright); }
 .title-actions { display: flex; gap: 16px; margin-top: 14px; }
-.title-note { font-family: var(--font-mono); color: var(--ink-muted); font-size: 14px; letter-spacing: 0.04em; }
 
 .end-screen { background: rgba(36, 31, 51, 0.94); color: var(--paper-bright); font-size: 23px; }
 .end-screen .muted { color: #cfc6df; }
@@ -509,3 +513,16 @@ body.trattoria-dark, #stage.trattoria-dark { background: #4f5571; }
   .choice-btn { min-height: 76px; padding: 10px 34px; font-size: 26px; }
   .chapter-btn { min-height: 76px; }
 }
+
+/* ------------------------------------------------------------- edge to edge */
+/* Phones are wider than the 16:9 stage and iPads are taller. Full-screen layers
+   carry their colour past the stage so the edges don't show as bars. */
+.notebook { box-shadow: 0 0 0 1000px rgba(36, 31, 51, 0.58); }
+.photo-layer { box-shadow: 0 0 0 1000px rgba(36, 31, 51, 0.62); }
+.pause-layer { box-shadow: 0 0 0 1000px rgba(36, 31, 51, .72); }
+.end-screen { box-shadow: 0 0 0 1000px rgba(36, 31, 51, 0.94); }
+.reel, .title-card, .text-card, .chapter-list { box-shadow: 0 0 0 1000px var(--ink-deep); }
+.text-card.sound, .clock-card { box-shadow: 0 0 0 1000px #0d0b14; }
+.fade-black { box-shadow: 0 0 0 1000px #0d0f1a; }
+.flash { box-shadow: 0 0 0 1000px #fffaf0; }
+body:has(#stage.blackout), #stage.blackout { background: #000; transition: background .5s; }

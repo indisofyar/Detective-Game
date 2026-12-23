@@ -4,7 +4,7 @@ import { chapters } from '../src/content/chapters';
 import { characters } from '../src/content/characters';
 import { conversations } from '../src/content/conversations';
 import { deductions } from '../src/content/deductions';
-import { START_SCENE, cliffhanger, coldOpen, scenes } from '../src/content/scenes';
+import { START_SCENE, coldOpen, scenes } from '../src/content/scenes';
 import { sounds } from '../src/content/sounds';
 import { words } from '../src/content/words';
 import { blanksOf, check, newGame, submitDeduction } from '../src/engine/state';
@@ -31,7 +31,6 @@ function condWords(c?: Condition) {
 
 const refs = { words: [] as string[], art: [] as string[], scenes: [] as string[], talks: [] as string[], lines: [] as Line[] };
 walkActions(coldOpen, refs);
-walkActions(cliffhanger, refs);
 for (const s of Object.values(scenes)) {
   refs.art.push(s.background, ...(s.backgroundWhen ?? []).map((b) => b.art));
   walkActions(s.onFirstEnter, refs);
@@ -45,7 +44,10 @@ for (const s of Object.values(scenes)) {
     refs.talks.push(c.conversation);
     if (c.photo) { refs.art.push(c.photo.art); walkActions(c.photo.then, refs); }
   }
-  for (const e of s.exits) refs.scenes.push(e.to);
+  for (const e of s.exits) {
+    if (e.then) walkActions(e.then, refs);
+    else refs.scenes.push(e.to);
+  }
 }
 for (const conv of Object.values(conversations)) {
   refs.lines.push(...conv.intro, ...conv.greeting, ...conv.shrug);
@@ -138,15 +140,15 @@ describe('contained scenes', () => {
 
 describe('deductions', () => {
   it('reports how many blanks are right, and offers the hint after enough tries', () => {
-    const d = deductions.find((x) => x.id === 'where-friends')!;
+    const d = deductions.find((x) => x.id === 'left-behind')!;
     const s = newGame('trattoria');
-    const r1 = submitDeduction(s, d, { b1: 'bea', b2: 'dot' });
+    const r1 = submitDeduction(s, d, { b1: 'bea-text', b2: 'ottavio' });
     expect(r1).toMatchObject({ correct: 1, total: 3, solved: false, showHint: false });
-    const r2 = submitDeduction(s, d, { b1: 'bea' });
+    const r2 = submitDeduction(s, d, { b1: 'bea-text' });
     expect(r2.showHint).toBe(true);
     const full = Object.fromEntries(blanksOf(d).map((b) => [b.blank, b.answer]));
     expect(submitDeduction(s, d, full).solved).toBe(true);
-    expect(s.solved).toContain('where-friends');
+    expect(s.solved).toContain('left-behind');
   });
 });
 
@@ -169,8 +171,8 @@ describe('the slice can be finished', () => {
   });
   it('conditions behave', () => {
     const s = newGame('trattoria');
-    expect(check(s, { words: ['bea'] })).toBe(false);
-    s.words.push('bea');
-    expect(check(s, { words: ['bea'], notFlags: ['x'] })).toBe(true);
+    expect(check(s, { words: ['bea-text'] })).toBe(false);
+    s.words.push('bea-text');
+    expect(check(s, { words: ['bea-text'], notFlags: ['x'] })).toBe(true);
   });
 });

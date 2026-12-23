@@ -36,6 +36,9 @@ export interface Line {
 
 export type RoomMood = 'dinner' | 'dark' | 'normal';
 
+/** Bea and Tabby, Tabby alone, or just her tail poking out from under the cloth. */
+export type DinnerTable = 'both' | 'tabby' | 'under';
+
 export type Effect = 'blackout' | 'flash' | 'neon' | 'fade-to-black' | 'fade-from-black' | 'shake' | StoreEffect;
 
 /** Moments that belong to one of the contained stores (src/ui/stores3d.ts). */
@@ -49,6 +52,8 @@ export type Action =
   | { talk: string }
   | { effect: Effect }
   | { roomMood: RoomMood }
+  /** Who is at the table during the dinner cold open. */
+  | { dinnerTable: DinnerTable }
   | { wait: number }
   | { photoReel: ArtKey[] }
   | { title: string; sub?: string }
@@ -111,6 +116,8 @@ export interface Exit {
   when?: Condition;
   /** If set and the condition fails, the exit says this instead. */
   locked?: { when: Condition; say: Line[] };
+  /** Runs instead of going to `to`, for a way out that has no room behind it yet. */
+  then?: Action[];
 }
 
 export interface Scene {
@@ -174,6 +181,8 @@ export interface Conversation {
   /** Played the first time you talk to them. */
   intro: Line[];
   introThen?: Action[];
+  /** The first talk stops after the intro, with no cards. */
+  introEnds?: boolean;
   /** Played on later visits. */
   greeting: Line[];
   cards: TalkCard[];
@@ -196,7 +205,7 @@ export type DeductionPart = string | { blank: string; answer: string };
 
 export interface Deduction {
   id: string;
-  /** The case name, shown like the title on a Kitty Keene book spine. */
+  /** The case name, shown like the title on a Nancy Mew book spine. */
   case?: string;
   title: string;
   /** Shown in the notebook once this holds. */

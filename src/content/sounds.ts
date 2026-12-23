@@ -11,6 +11,9 @@ export const sounds = {
   // Recorded, not synthesised: "wine glass clink" (freesound_community, 36036), trimmed and levelled.
   'glass.clink': 'sfx/glass-clink.mp3', // the cold-open toast
   'glass.smash': 'sfx/glass-smash.mp3', // pushing the water glass
+  'earring.drop': 'sfx/earring-drop.mp3', // Tabby's earring drops and rolls under the table
+  'head.bonk': 'sfx/head-bonk.mp3', // her head meets the underside of the table
+  'door.close': 'sfx/door-close.mp3', // Bea leaves
   'chair.crash': 'sfx/chair-crash.mp3', // Tabby's stretch topples a chair
   'cloth.rustle': 'sfx/cloth-rustle.mp3', // crawling out from under the tablecloth
   'breaker.clunk': 'sfx/breaker-clunk.mp3', // cliffhanger: the lights die

@@ -36,7 +36,8 @@ export class Talk {
     };
 
     const metFlag = `met:${conv.id}`;
-    if (!state.flags.includes(metFlag)) {
+    const firstTalk = !state.flags.includes(metFlag);
+    if (firstTalk) {
       setFlag(state, metFlag);
       await this.game.say(conv.intro);
       if (conv.introThen) await this.game.run(conv.introThen);
@@ -46,7 +47,7 @@ export class Talk {
 
     // The card loop: wait for a card, play it, repeat until Leave.
     let tab: 'topics' | 'words' = 'topics';
-    for (;;) {
+    while (!(firstTalk && conv.introEnds)) {
       const choice = await this.pickCard(conv, tray, tab, (t) => (tab = t));
       if (choice === 'leave') break;
       tray.hidden = true;
@@ -70,7 +71,6 @@ export class Talk {
         }
       }
       this.game.persist();
-      if (state.flags.includes('cliffhanger')) break;
     }
 
     this.game.onLine = prevOnLine;

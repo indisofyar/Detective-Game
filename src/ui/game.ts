@@ -3,18 +3,18 @@ import { artUrl } from '../content/art';
 import { chapters } from '../content/chapters';
 import { characters } from '../content/characters';
 import { deductions } from '../content/deductions';
-import { cliffhanger, coldOpen, scenes } from '../content/scenes';
+import { coldOpen, scenes } from '../content/scenes';
 import { voices } from '../content/sounds';
 import { wordById } from '../content/words';
 import { check, clearSave, giveWords, save, setFlag, type GameState } from '../engine/state';
 import type { Action, CharacterPlacement, Effect, Exit, Hotspot, Line, PhotoShot, RoomMood, Scene } from '../engine/types';
 import { h, nextTap, reducedMotion, toStagePoint, wait } from './dom';
+import { clampToFloor, STAGE_W } from './floor';
 import { Notebook } from './notebook';
 import { Room3D } from './room3d';
 import { sound } from './sound';
 import { Talk } from './talk';
 
-const STAGE_W = 1280;
 const SPEED_UV = 0.44; // normalized room (u, v) units per second
 const REACH_UV = 0.24; // interaction reach in room (u, v) units
 
@@ -88,8 +88,9 @@ export class Game {
 
   async start(isNewGame: boolean): Promise<void> {
     const savedPos = this.state.pos;
-    // Guard against legacy pixel / old 3D coordinates in older localStorage saves
-    const valid3D = savedPos && savedPos[0] >= 0.06 && savedPos[0] <= 0.94 && savedPos[1] >= 0.06 && savedPos[1] <= 0.94 ? savedPos : undefined;
+    // Old saves may hold a spot that's no longer on this room's floor.
+    const onFloor = savedPos && Math.hypot(...clampToFloor(Room3D.floorFor(this.state.scene), ...savedPos).map((c, i) => c - savedPos[i])) < 0.04;
+    const valid3D = onFloor ? savedPos : undefined;
     const initialMood: RoomMood | undefined = isNewGame && this.state.scene === 'trattoria' ? 'dinner' : undefined;
     this.loadCurrentScene(valid3D, initialMood);
     requestAnimationFrame((t) => this.frame(t));
@@ -115,9 +116,9 @@ export class Game {
         this.talkOpen = true;
         await this.talk.open(a.talk);
         this.talkOpen = false;
-        await this.maybeCliffhanger();
       } else if ('effect' in a) await this.effect(a.effect);
       else if ('roomMood' in a) this.setRoomMood(a.roomMood);
+      else if ('dinnerTable' in a) this.room.setDinnerTable(a.dinnerTable);
       else if ('photoReel' in a) await this.photoReel(a.photoReel);
       else if ('title' in a) await this.titleCard(a.title, a.sub);
       else if ('textCard' in a) await this.textCard(a.textCard, a.sub, a.style, a.hold);
@@ -295,6 +296,8 @@ export class Game {
       if (!shown) continue;
       this.targets.push(this.hotspotTarget(hs));
     }
+    // Tabby pockets the earring when she looks under the table.
+    this.room.setTargetVisible('x:earring', !this.state.flags.includes('has-earring'));
     for (const c of s.characters) {
       if (!check(this.state, c.when)) continue;
       this.targets.push(this.actorTarget(c));
@@ -646,7 +649,8 @@ export class Game {
     const gx = tu - this.room.pos.x;
     const gz = tv - this.room.pos.y;
     const dist = Math.hypot(gx, gz);
-    if (dist < 0.02) {
+    // Corners are turned exactly on the spot, or the next stretch clips the furniture.
+    if (dist < (goal.path.length > 1 ? 0.002 : 0.02)) {
       goal.path.shift();
       if (!goal.path.length) {
         this.goal = null;
@@ -727,7 +731,8 @@ export class Game {
       this.busy = false;
     } else {
       this.busy = true;
-      await this.goto(exit.to, exit.side === 'right' ? 'left' : 'right');
+      if (exit.then) await this.run(exit.then);
+      else await this.goto(exit.to, exit.side === 'right' ? 'left' : 'right');
       this.busy = false;
     }
     this.exiting = false;
@@ -741,15 +746,7 @@ export class Game {
     this.room.setZoom(1.0);
     this.talkOpen = false;
     this.busy = false;
-    await this.maybeCliffhanger();
     this.render();
-  }
-
-  private async maybeCliffhanger(): Promise<void> {
-    if (this.state.flags.includes('cliffhanger') && !this.state.flags.includes('lights-out')) {
-      this.busy = true;
-      await this.run(cliffhanger);
-    }
   }
 
   // ------------------------------------------------------------------ camera
@@ -992,7 +989,7 @@ export class Game {
       'div',
       { class: 'end-screen' },
       h('div', { class: 'title-big neon-text' }, 'To be continued…'),
-      h('p', {}, 'End of the first playable slice.'),
+      h('p', {}, 'Thanks for playing.'),
       h('p', { class: 'muted' }, `Words found: ${this.state.words.length}. Photos taken: ${this.state.photos.length}.`),
       h(
         'button',

@@ -1,9 +1,7 @@
-import { artUrl } from '../content/art';
 import { deductions } from '../content/deductions';
-import { scenes } from '../content/scenes';
 import { wordById } from '../content/words';
 import { blanksOf, check, submitDeduction } from '../engine/state';
-import type { Deduction, PhotoShot, WordKind } from '../engine/types';
+import type { Deduction, WordKind } from '../engine/types';
 import { h, reducedMotion, wait } from './dom';
 import type { Game } from './game';
 import { sound } from './sound';
@@ -16,9 +14,9 @@ const KIND_LABEL: Record<WordKind, string> = {
   time: 'Times',
 };
 
-type Tab = 'cases' | 'words' | 'photos';
+type Tab = 'cases' | 'words';
 
-/** Tabby's notebook: word chips, the photo roll, and case pages to fill in. */
+/** Tabby's notebook: word chips and case pages to fill in. */
 export class Notebook {
   /** Chips placed in blanks, kept while the game is open. */
   private filled: Record<string, Record<string, string | undefined>> = {};
@@ -48,11 +46,11 @@ export class Notebook {
       const show = (tab: Tab) => {
         this.tab = tab;
         tabs.replaceChildren(
-          ...(['cases', 'words', 'photos'] as Tab[]).map((t) =>
-            h('button', { role: 'tab', class: 'nb-tab', 'aria-selected': String(t === tab), onclick: () => show(t) }, t === 'cases' ? 'Cases' : t === 'words' ? 'Words' : 'Photos'),
+          ...(['cases', 'words'] as Tab[]).map((t) =>
+            h('button', { role: 'tab', class: 'nb-tab', 'aria-selected': String(t === tab), onclick: () => show(t) }, t === 'cases' ? 'Cases' : 'Words'),
           ),
         );
-        body.replaceChildren(tab === 'cases' ? this.cases((d) => this.page(body, d, close)) : tab === 'words' ? this.words() : this.photos());
+        body.replaceChildren(tab === 'cases' ? this.cases((d) => this.page(body, d, close)) : this.words());
       };
       show(this.tab);
       this.game.overlayEl.append(view);
@@ -61,29 +59,12 @@ export class Notebook {
 
   private words(): HTMLElement {
     const found = this.game.state.words.map((id) => wordById.get(id)).filter((w) => !!w);
-    if (!found.length) return h('p', { class: 'muted' }, 'Nothing yet. Look around, take photos and ask questions.');
+    if (!found.length) return h('p', { class: 'muted' }, 'Nothing yet. Look around and ask questions.');
     const groups = (Object.keys(KIND_LABEL) as WordKind[])
       .map((k) => [k, found.filter((w) => w.kind === k)] as const)
       .filter(([, ws]) => ws.length);
     return h('div', { class: 'nb-words' },
       ...groups.map(([k, ws]) => h('section', {}, h('h3', {}, KIND_LABEL[k]), h('div', { class: 'chips' }, ...ws.map((w) => h('span', { class: `chip kind-${w.kind}` }, w.text))))),
-    );
-  }
-
-  private photos(): HTMLElement {
-    const shots = new Map<string, PhotoShot>();
-    for (const s of Object.values(scenes)) {
-      for (const hs of s.hotspots) if (hs.photo) shots.set(hs.photo.id, hs.photo);
-      for (const c of s.characters) if (c.photo) shots.set(c.photo.id, c.photo);
-    }
-    const taken = this.game.state.photos.map((id) => shots.get(id)).filter((p) => !!p);
-    return h('div', { class: 'nb-photos' },
-      h('p', { class: 'muted' }, `${this.game.state.film} shots left on this roll.`),
-      h('div', { class: 'roll' },
-        ...(taken.length
-          ? taken.map((p) => h('figure', { class: 'polaroid small' }, h('div', { class: 'polaroid-img' }, h('img', { src: artUrl(p.art), alt: p.caption, 'data-art': p.art })), h('figcaption', {}, p.caption)))
-          : [h('p', { class: 'muted' }, 'No photos yet. Tap Camera, then tap something.')]),
-      ),
     );
   }
 

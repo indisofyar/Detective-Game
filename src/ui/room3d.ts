@@ -15,6 +15,8 @@ import {
   STAGE_W,
   stageToUV,
   uvToStage,
+  WALK_SPEED,
+  walkStep,
 } from './floor';
 import { buildStore, type StoreKit, type StoreRoom } from './stores3d';
 import {
@@ -105,11 +107,13 @@ const DINNER_PX = 624;
 
 /** How close the camera is during dinner. */
 const DINNER_ZOOM = 1.9;
+/** How long the camera takes to move in on the table or back out. */
+const VIEW_SECONDS = 3.2;
 
 const SPIN_SECONDS = 1.3;
 
-/** Sparkle picture size in stage px (the star is 14 of it, the rest is glow), and how far it sits in front of its thing. */
-const SPARKLE_SIZE = 44;
+/** Sparkle picture size in stage px (the star is 18 of it, the rest is glow), and how far it sits in front of its thing. */
+const SPARKLE_SIZE = 58;
 const SPARKLE_LIFT = 0.03;
 
 // Mobile-first wider rectangular isometric floor diamond (widened 1.34x horizontally):
@@ -226,6 +230,8 @@ export class Room3D {
   private camSnap = true;
   private camZoom = 1.0;
   private targetZoom = 1.0;
+  /** A slow move under way: where it began, and how far along it is (0 to 1). */
+  private camMove: { zoom: number; x: number; y: number; k: number } | null = null;
   private camOffsetX = 0;
   private camOffsetY = 0;
 
@@ -407,11 +413,17 @@ export class Room3D {
     }
   }
 
-  /** Close on the dinner table, or back out to the room (following Tabby). */
+  /** Close on the dinner table, or back out to the room (following Tabby), in one slow camera move. */
   setView(view: 'table' | 'room'): void {
     const [x, y] = layout.CLUE_TABLE;
     this.focus = view === 'table' ? [x, y + 110] : null; // the camera looks 160 above this: at the faces, with the caption below
     this.targetZoom = view === 'table' ? DINNER_ZOOM : 1;
+    if (Math.abs(this.camZoom - this.targetZoom) < 0.01) return;
+    const move = { zoom: this.camZoom, x: this.camOffsetX, y: this.camOffsetY, k: 0 };
+    this.camMove = move;
+    void this.tween(VIEW_SECONDS, (k) => (move.k = k * k * (3 - 2 * k))).then(() => {
+      if (this.camMove === move) this.camMove = null;
+    });
   }
 
   async play(moment: Moment): Promise<void> {
@@ -466,7 +478,7 @@ export class Room3D {
     // Points in px of the dinner picture, whose floor is its bottom edge.
     const k = height / DINNER_PX;
     const earring = new THREE.Mesh(
-      new THREE.PlaneGeometry(13, 13),
+      new THREE.PlaneGeometry(6, 6),
       new THREE.MeshBasicMaterial({ map: this.getArtTexture('prop.earring'), transparent: true, depthWrite: false }),
     );
     group.add(earring);
@@ -580,18 +592,6 @@ export class Room3D {
     return [(r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2];
   }
 
-  /** Where to point a new player, on screen: at a thing's sparkle, or at open floor near Tabby. */
-  hintPoint(key?: string): [number, number] {
-    const [x, y] = (key && this.tapPoint(key)) || layout.HINT_FLOOR;
-    return this.projectToStage(new THREE.Vector3(x, y, 0));
-  }
-
-  /** Just above Tabby's head, in stage px. */
-  tabbyHead(): THREE.Vector3 {
-    const [x, y] = uvToStage(this.pos.x, this.pos.y);
-    return new THREE.Vector3(x, y - this.tabby.height - 40, 0);
-  }
-
   /** Puts a sparkle on each of these things; the ones already looked at are smaller and fainter. */
   setSparkles(list: { key: string; seen: boolean }[]): void {
     this.sparkleGroup.clear();
@@ -661,11 +661,10 @@ export class Room3D {
   }
 
   /** Moves Tabby by a screen-space direction vector (dx right, dy down) with isometric collision sliding. */
-  moveByScreenDir(screenDx: number, screenDy: number, speedUV: number, dt: number): void {
-    const pxSpeed = speedUV * HALF_W * 1.45;
+  moveByScreenDir(screenDx: number, screenDy: number, dt: number): void {
     const len = Math.hypot(screenDx, screenDy) || 1;
-    const vx = (screenDx / len) * pxSpeed * dt;
-    const vy = (screenDy / len) * pxSpeed * 0.72 * dt;
+    const vx = (screenDx / len) * WALK_SPEED * dt;
+    const vy = (screenDy / len) * WALK_SPEED * dt;
     const du = (vx / HALF_W + vy / HALF_H) / 2;
     const dv = (vy / HALF_H - vx / HALF_W) / 2;
     this.moveByWorldDelta(du, dv);
@@ -800,7 +799,9 @@ export class Room3D {
 
     // 6. Smooth camera zoom & subtle breathing follow
     const k = reducedMotion ? 1 : Math.min(1, dt * 6);
-    this.camZoom += (this.targetZoom - this.camZoom) * k;
+    const move = this.camMove;
+    if (move) this.camZoom = move.zoom * Math.pow(this.targetZoom / move.zoom, move.k); // even to the eye
+    else this.camZoom += (this.targetZoom - this.camZoom) * k;
     const [px, py] = uvToStage(this.pos.x, this.pos.y);
     let [offX, offY] = cameraOffset(this.floor, ...(this.focus ?? [px, py]), this.camZoom);
     // At the front of a big room she'd be behind the dialogue card: look lower, past the edge of the floor.
@@ -808,8 +809,13 @@ export class Room3D {
     // A new room starts on Tabby instead of sliding over to her.
     const follow = this.camSnap || reducedMotion ? 1 : this.floor === SCREEN_FLOOR ? k : Math.min(1, dt * 4);
     this.camSnap = false;
-    this.camOffsetX += (offX - this.camOffsetX) * follow;
-    this.camOffsetY += (offY - this.camOffsetY) * follow;
+    if (move) {
+      this.camOffsetX = move.x + (offX - move.x) * move.k;
+      this.camOffsetY = move.y + (offY - move.y) * move.k;
+    } else {
+      this.camOffsetX += (offX - this.camOffsetX) * follow;
+      this.camOffsetY += (offY - this.camOffsetY) * follow;
+    }
 
     this.camera.zoom = this.camZoom;
     this.camera.position.x = this.camOffsetX;
@@ -1275,6 +1281,7 @@ export class Room3D {
     for (const t of this.tweens.splice(0)) t.done();
     this.pose = { sx: 1, sy: 1, tilt: 0, behind: false, crawling: false };
     this.focus = null;
+    this.camMove = null;
     this.dinner = null;
     this.tintableMats = [];
     this.boilObjects = [];
@@ -1457,7 +1464,7 @@ export class Room3D {
     const table = (artKey: string, at: [number, number], targetKey?: string) => {
       const [u, v] = stageToUV(...at);
       const scaleX = TABLE.w / TABLE.h / (aspectOf(this.getArtTexture(artKey)) ?? 1); // whatever shape the picture is
-      return this.addForegroundProp({ artKey, u, v, height: TABLE.h, scaleX, obstacle: [0.085, 0.085], targetKey, walkTo: !targetKey });
+      return this.addForegroundProp({ artKey, u, v, height: TABLE.h, scaleX, obstacle: layout.TABLE_FOOT, targetKey, walkTo: !targetKey });
     };
     layout.TABLES.forEach((at, i) => table(i % 2 ? 'prop.table-shakers' : 'prop.table-candle', at));
 
@@ -1502,7 +1509,7 @@ export class Room3D {
     // glinting on the floor by the hem of the cloth until she picks it up.
     const topZ = cTy * 0.05 + 0.04;
     const glass = this.addFlatSprite(this.getArtTexture('prop.water-glass'), ...on(-40, -96), 15, 23, topZ);
-    const earring = this.addFlatSprite(this.getArtTexture('prop.earring'), ...on(-82, -8), 16, 16, topZ);
+    const earring = this.addFlatSprite(this.getArtTexture('prop.earring'), ...on(-82, -8), 8, 8, topZ);
     this.tableDressing.push(glass, earring);
     this.ownedBy('h:glass', glass);
     this.ownedBy('x:earring', earring);
@@ -1856,7 +1863,7 @@ export class Room3D {
     if (!this.spin || !next) return;
     const [du, dv] = [next[0] - this.pos.x, next[1] - this.pos.y];
     const dist = Math.hypot(du, dv);
-    const step = Math.min(dist, 0.44 * dt);
+    const step = Math.min(dist, walkStep(du, dv, dt));
     if (dist > 0.005) {
       this.faceToward(next[0], next[1]);
       this.pos.set(this.pos.x + (du / dist) * step, this.pos.y + (dv / dist) * step);

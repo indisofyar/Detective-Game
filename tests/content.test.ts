@@ -37,12 +37,10 @@ for (const s of Object.values(scenes)) {
   for (const hs of s.hotspots) {
     if (hs.art) refs.art.push(hs.art);
     walkActions(hs.look, refs);
-    if (hs.photo) { refs.art.push(hs.photo.art); walkActions(hs.photo.then, refs); }
     refs.words.push(...condWords(hs.when));
   }
   for (const c of s.characters) {
     refs.talks.push(c.conversation);
-    if (c.photo) { refs.art.push(c.photo.art); walkActions(c.photo.then, refs); }
   }
   for (const e of s.exits) {
     walkActions(e.locked?.then, refs);
@@ -104,7 +102,6 @@ describe('content references', () => {
     walkActions(coldOpen, out);
     for (const hs of scenes.trattoria.hotspots) {
       walkActions(hs.look, out);
-      walkActions(hs.photo?.then, out);
     }
     for (const e of scenes.trattoria.exits) out.lines.push(...(e.locked?.say ?? []));
     expect(out.lines.filter((l) => l.who === 'narrator')).toEqual([]);

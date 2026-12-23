@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cameraOffset, clampToFloor, onFloor, SCREEN_FLOOR, STAGE_H, STAGE_W, stageToUV, uvToStage, type FloorPlan } from '../src/ui/floor';
+import { cameraOffset, clampToFloor, onFloor, SCREEN_FLOOR, STAGE_H, STAGE_W, stageToUV, uvToStage, WALK_SPEED, walkStep, type FloorPlan } from '../src/ui/floor';
 import { CLUE_TABLE, EXIT, FLOOR_ELLIPSE, GONDOLA, KITCHEN_DOOR, OTTAVIO, OVEN, PODIUM, RESTAURANT_FLOOR, STAND, TABLES, VOLCANO, WINDOWS } from '../src/ui/restaurant';
 
 const bounds = { x0: -300, y0: -20, x1: 1900, y1: 1000 };
@@ -66,6 +66,18 @@ describe('the round restaurant', () => {
     const b = RESTAURANT_FLOOR.bounds;
     for (const [x0, y0, x1, y1] of [...WINDOWS, KITCHEN_DOOR, OVEN, VOLCANO, GONDOLA, OTTAVIO, EXIT, PODIUM]) {
       expect(x0 >= b.x0 && y0 >= b.y0 && x1 <= b.x1 && y1 <= b.y1).toBe(true);
+    }
+  });
+});
+
+describe('walking', () => {
+  it('goes at one speed on screen in every direction', () => {
+    for (let a = 0; a < 16; a++) {
+      const [du, dv] = [Math.cos((a / 8) * Math.PI), Math.sin((a / 8) * Math.PI)];
+      const step = walkStep(du, dv, 1);
+      const [x0, y0] = uvToStage(0, 0);
+      const [x1, y1] = uvToStage(du * step, dv * step);
+      expect(Math.hypot(x1 - x0, y1 - y0)).toBeCloseTo(WALK_SPEED, 3);
     }
   });
 });

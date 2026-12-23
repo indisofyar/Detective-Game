@@ -25,7 +25,10 @@ export function wallFoot(x: number): number {
 }
 
 /** The size each table picture is drawn at, chairs and candle included. */
-export const TABLE = { w: 164, h: 154 };
+const TABLE_SCALE = 1;
+export const TABLE = { w: 164 * TABLE_SCALE, h: 154 * TABLE_SCALE };
+/** Half a table's footprint, in floor (u, v). */
+export const TABLE_FOOT: [number, number] = [0.085 * TABLE_SCALE, 0.085 * TABLE_SCALE];
 /** The table Tabby wakes under. */
 export const CLUE_TABLE: Pt = [813, 517];
 /** The other tables, back row first. */
@@ -43,9 +46,6 @@ export const OTTAVIO: Box = [1114, 264, 1207, 388];
 export const GARLIC: Box = [912, 100, 1245, 262];
 export const EXIT: Box = [1274, 292, 1426, 611];
 export const PODIUM: Box = [1345, 556, 1449, 721];
-
-/** Open floor near where Tabby wakes, for the "tap to walk" paw. */
-export const HINT_FLOOR: Pt = [1060, 700];
 
 /** Where Tabby stands, in floor (u, v). */
 export const STAND = {
@@ -96,5 +96,5 @@ export const PROPS: { key: string; art: string; at: Pt; h: number; foot: [number
   { key: 'h:wine-rack', art: 'prop.wine-rack', at: [945, 494], h: 104, foot: [0.05, 0.05] },
   { key: 'h:dessert-trolley', art: 'prop.dessert-trolley', at: [628, 745], h: 118, foot: [0.07, 0.07] },
   { key: 'h:coat-stand', art: 'prop.coat-stand', at: [1226, 598], h: 165, foot: [0.03, 0.03] },
-  { key: 'h:table-meal', art: 'prop.table-meal', at: [494, 971], h: TABLE.h, foot: [0.085, 0.085], stand: [604, 940] }, // beside it, not in front of the plate
+  { key: 'h:table-meal', art: 'prop.table-meal', at: [494, 971], h: TABLE.h, foot: TABLE_FOOT, stand: [604, 940] }, // beside it, not in front of the plate
 ];

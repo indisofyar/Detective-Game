@@ -1,7 +1,7 @@
 import { newGame, type GameState } from '../engine/state';
 
 // Chapter select (title screen and pause menu): jump to any point of the slice
-// with the words, photos and flags a player would have by then. Handy for
+// with the words and flags a player would have by then. Handy for
 // testing a scene without replaying everything before it.
 
 export interface Chapter {
@@ -39,10 +39,8 @@ export const chapters: Chapter[] = [
     sub: 'Every clue found, case page to solve',
     state: () =>
       at('trattoria', {
-        flags: ['entered:trattoria', 'has-camera', 'has-earring'],
+        flags: ['entered:trattoria', 'has-earring'],
         words: [...TRATTORIA_WORDS],
-        photos: ['checklist'],
-        film: 11,
       }),
   },
   {
@@ -51,11 +49,9 @@ export const chapters: Chapter[] = [
     sub: 'The main entrance',
     state: () =>
       at('mall-entrance', {
-        flags: ['entered:trattoria', 'has-camera', 'has-earring'],
+        flags: ['entered:trattoria', 'has-earring'],
         words: [...TRATTORIA_WORDS],
-        photos: ['checklist'],
         solved: ['left-behind'],
-        film: 11,
       }),
   },
   {
@@ -64,11 +60,9 @@ export const chapters: Chapter[] = [
     sub: 'The main entrance, after Gerald',
     state: () =>
       at('mall-entrance', {
-        flags: ['entered:trattoria', 'entered:mall-entrance', 'has-camera', 'has-earring', 'met:gerald'],
+        flags: ['entered:trattoria', 'entered:mall-entrance', 'has-earring', 'met:gerald'],
         words: [...TRATTORIA_WORDS],
-        photos: ['checklist'],
         solved: ['left-behind'],
-        film: 11,
       }),
   },
 ];

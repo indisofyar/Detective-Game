@@ -20,7 +20,6 @@ export interface Condition {
   notFlags?: string[];
   words?: string[];
   solved?: string[];
-  photos?: string[];
 }
 
 export type Speaker = 'tabby' | 'narrator' | string; // or a character id
@@ -69,8 +68,8 @@ export type Action =
   /** The name of the place, over the room, for a moment. */
   | { placeName: string; sub?: string }
   | { closeUp: CloseUp | null }
-  /** Makes a button at the top pulse until it's used. 'camera' also shows Tabby finding it. */
-  | { pulse: 'camera' | 'notebook' }
+  /** Makes the notebook button pulse until it's used. */
+  | { pulse: 'notebook' }
   | { wait: number }
   | { photoReel: ArtKey[] }
   | { title: string; sub?: string }
@@ -99,16 +98,8 @@ export interface Hotspot {
   when?: Condition;
   /** Interacted with normally. */
   look: Action[];
-  /** Interacted with while the camera is out. Leave out if it isn't worth a shot. */
-  photo?: PhotoShot;
-}
-
-export interface PhotoShot {
-  id: string;
-  art: ArtKey;
-  caption: string;
-  /** What happens once the photo has developed. */
-  then: Action[];
+  /** No star on it, though it can still be looked at. */
+  quiet?: boolean;
 }
 
 export interface CharacterPlacement {
@@ -120,7 +111,6 @@ export interface CharacterPlacement {
   facing?: 'left' | 'right';
   when?: Condition;
   conversation: string;
-  photo?: PhotoShot;
 }
 
 export interface Exit {

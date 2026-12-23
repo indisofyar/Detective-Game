@@ -29,6 +29,17 @@ export interface FloorPlan {
 /** A room that fits the screen exactly: the camera stays still. */
 export const SCREEN_FLOOR: FloorPlan = { shape: 'rect', uMax: 1, vMax: 1, bounds: { x0: 0, y0: 0, x1: STAGE_W, y1: STAGE_H } };
 
+/** Tabby's one walking speed, in stage px a second whichever way she goes. */
+export const WALK_SPEED = 215;
+
+/** How far to move in floor units to walk for dt seconds in the direction (du, dv). */
+export function walkStep(du: number, dv: number, dt: number): number {
+  const len = Math.hypot(du, dv);
+  if (!len) return 0;
+  const px = Math.hypot((du - dv) * HALF_W, (du + dv) * HALF_H) / len; // stage px in one floor unit that way
+  return (WALK_SPEED * dt) / px;
+}
+
 /** Floor (u, v) to stage px. */
 export function uvToStage(u: number, v: number): [number, number] {
   return [ORIGIN_X + (u - v) * HALF_W, ORIGIN_Y + (u + v) * HALF_H];

@@ -3,7 +3,7 @@ import { storeScenes } from './stores';
 
 // The opening of the game, following the Script tab of "Locked in at Closing":
 //   Cold open: dinner with Bea, a dropped earring, a bump on the head.
-//   1. La Dolce Notte after dark: look around, photograph the checklist,
+//   1. La Dolce Notte after dark: look around, read the closing checklist,
 //      and fill in the case page (why did everyone leave without me?).
 //   2. The main entrance: Gerald, his Wordwheel, and doors that won't open.
 //      Leaving the entrance ends this part of the game for now.
@@ -17,8 +17,9 @@ export const coldOpen: Action[] = [
   { roomMood: 'dinner' },
   { view: 'room' },
   { placeName: 'La Dolce Notte', sub: 'Starlight Mall' },
+  { wait: 500 },
   { view: 'table' },
-  { wait: 1100 },
+  { wait: 3300 },
   {
     say: [
       { who: 'bea', text: 'So good to see you. It’s been too long.' },
@@ -77,7 +78,6 @@ export const coldOpen: Action[] = [
   },
   { sfx: 'neon' },
   { moment: 'neon-buzz' },
-  // Then a paw shows how to walk and look (Game.updateHint).
 ];
 
 const trattoria: Scene = {
@@ -96,8 +96,6 @@ const trattoria: Scene = {
         { say: { who: 'tabby', text: 'There’s my earring. And there’s the bit of table that hit my head.' } },
         { flag: 'has-earring' },
         { give: ['under-table'] },
-        { flag: 'has-camera' },
-        { pulse: 'camera' },
       ],
     },
     {
@@ -139,23 +137,17 @@ const trattoria: Scene = {
       look: [
         { sfx: 'paper' },
         { closeUp: 'checklist' },
-        { say: { who: 'tabby', text: 'The closing checklist. Lights, ovens, till.' } },
+        { say: [
+          { who: 'tabby', text: 'The closing checklist. Lights, ovens, till.' },
+          { who: 'tabby', mood: 'smug', text: 'All guests out. Signed O. Except one guest was unconscious.' },
+        ] },
         { sfx: 'paper' },
         { closeUp: 'final-notice' },
         { wait: 900 },
         { say: { who: 'tabby', mood: 'worried', text: '“Rent overdue. Premises to be vacated by 9:00 am.” La Dolce Notte is being thrown out?' } },
         { closeUp: null },
-        { give: ['rent-notice'] },
+        { give: ['all-guests-out', 'rent-notice'] },
       ],
-      photo: {
-        id: 'checklist',
-        art: 'photo.checklist',
-        caption: 'Closing checklist',
-        then: [
-          { say: { who: 'tabby', mood: 'smug', text: 'All guests out. Signed O. Except one guest was unconscious.' } },
-          { give: ['all-guests-out'] },
-        ],
-      },
     },
     {
       id: 'staff-photo',
@@ -174,6 +166,7 @@ const trattoria: Scene = {
     {
       id: 'windows',
       label: 'Windows',
+      quiet: true,
       rect: [290, 100, 225, 230],
       look: [
         { closeUp: 'reflection' },

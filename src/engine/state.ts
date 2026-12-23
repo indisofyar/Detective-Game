@@ -7,19 +7,15 @@ export interface GameState {
   flags: string[];
   /** Word ids in the order they were found. */
   words: string[];
-  /** Photo ids in the order they were taken. */
-  photos: string[];
   solved: string[];
   /** Wrong tries per deduction id. */
   tries: Record<string, number>;
   /** Talk cards already played, as "conversationId:cardId". */
   played: string[];
-  film: number;
   /** Where Tabby is standing, so a saved game resumes in the same spot. */
   pos?: [number, number];
 }
 
-export const FILM_PER_ROLL = 12;
 /** Bump when the story changes enough that an old save would no longer make sense. */
 export const SAVE_KEY = 'tabby-slice-save-v3';
 
@@ -29,11 +25,9 @@ export function newGame(startScene: string): GameState {
     scene: startScene,
     flags: [],
     words: [],
-    photos: [],
     solved: [],
     tries: {},
     played: [],
-    film: FILM_PER_ROLL,
   };
 }
 
@@ -44,8 +38,7 @@ export function check(state: GameState, cond: Condition | undefined): boolean {
     has(state.flags, cond.flags) &&
     (cond.notFlags ?? []).every((f) => !state.flags.includes(f)) &&
     has(state.words, cond.words) &&
-    has(state.solved, cond.solved) &&
-    has(state.photos, cond.photos)
+    has(state.solved, cond.solved)
   );
 }
 

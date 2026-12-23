@@ -5,10 +5,10 @@ import { coldOpen, scenes } from '../content/scenes';
 import { voices } from '../content/sounds';
 import { wordById } from '../content/words';
 import { check, clearSave, giveWords, save, setFlag, type GameState } from '../engine/state';
-import type { Action, CharacterPlacement, Effect, Exit, Hotspot, Line, PhotoShot, RoomMood, Scene } from '../engine/types';
+import type { Action, CharacterPlacement, Effect, Exit, Hotspot, Line, RoomMood, Scene } from '../engine/types';
 import { chapterColumns } from './chapters';
 import { h, nextTap, reducedMotion, toStagePoint, wait } from './dom';
-import { clampToFloor, STAGE_W } from './floor';
+import { clampToFloor, STAGE_W, walkStep } from './floor';
 import { paintedClock } from './clock';
 import { roundPortrait } from './portrait';
 import { CloseUpLayer } from './closeup';
@@ -17,7 +17,6 @@ import { Room3D } from './room3d';
 import { sound } from './sound';
 import { Talk } from './talk';
 
-const SPEED_UV = 0.44; // normalized room (u, v) units per second
 const REACH_UV = 0.24; // interaction reach in room (u, v) units
 
 /** Something in the 3D room Tabby can walk up to and use. */
@@ -25,7 +24,8 @@ interface Target {
   key: string;
   label: string;
   verb: 'Look' | 'Talk';
-  photo?: PhotoShot;
+  /** Can be looked at, but has no star on it. */
+  quiet?: boolean;
   use: () => Promise<void>;
 }
 
@@ -44,13 +44,8 @@ export class Game {
   private room: Room3D;
 
   busy = false;
-  cameraMode = false;
   notebookUnseen = false;
-  /** The camera button pulses until it's first used. */
-  private cameraUnseen = false;
   private closeUp = new CloseUpLayer(this.overlayEl);
-  /** The paw that shows a new player where to tap: first the floor, then a sparkle. */
-  private hint: { step: 'walk' | 'look'; from: [number, number]; paw: HTMLElement; ring: HTMLElement } | null = null;
   private talkOpen = false;
   private paused = false;
   onLine: ((line: Line) => void) | null = null;
@@ -128,7 +123,7 @@ export class Game {
       else if ('view' in a) this.room.setView(a.view);
       else if ('placeName' in a) await this.placeName(a.placeName, a.sub);
       else if ('closeUp' in a) this.closeUp.show(a.closeUp);
-      else if ('pulse' in a) await this.pulse(a.pulse);
+      else if ('pulse' in a) this.pulseNotebook();
       else if ('photoReel' in a) await this.photoReel(a.photoReel);
       else if ('title' in a) await this.titleCard(a.title, a.sub);
       else if ('textCard' in a) await this.textCard(a.textCard, a.sub, a.style, a.hold);
@@ -241,7 +236,6 @@ export class Game {
 
   async goto(sceneId: string, fromSide?: 'left' | 'right'): Promise<void> {
     if (!scenes[sceneId]) throw new Error(`No scene "${sceneId}"`);
-    this.cameraMode = false;
     this.goal = null;
     this.keys.clear();
     this.viewport.classList.add('fade');
@@ -318,7 +312,7 @@ export class Game {
     // Little glints on everything Tabby can look at (the tutorial says "tap anything that sparkles").
     this.room.setSparkles(
       this.targets
-        .filter((t) => t.verb === 'Look' && (!this.cameraMode || t.photo)) // with the camera out, only what's worth a photo
+        .filter((t) => t.verb === 'Look' && !t.quiet)
         .map((t) => ({ key: t.key, seen: this.state.flags.includes(`seen:${this.scene.id}:${t.key}`) })),
     );
 
@@ -341,7 +335,6 @@ export class Game {
       });
 
     this.exitLayer.replaceChildren(...exitEls);
-    this.viewport.classList.toggle('camera', this.cameraMode);
   }
 
   private hotspotTarget(hs: Hotspot): Target {
@@ -349,7 +342,7 @@ export class Game {
       key: `h:${hs.id}`,
       label: hs.label,
       verb: 'Look',
-      photo: hs.photo,
+      quiet: hs.quiet,
       use: () => this.run(hs.look),
     };
   }
@@ -360,32 +353,16 @@ export class Game {
       key: `c:${c.character}`,
       label: ch.name,
       verb: 'Talk',
-      photo: c.photo,
       use: () => this.talkTo(c.conversation),
     };
   }
 
   renderHud(): void {
-    const camLabel = this.cameraMode ? 'Put camera away' : 'Camera';
-    const hasCamera = this.state.flags.includes('has-camera');
     this.hudEl.replaceChildren(
       h('div', { class: 'place' }, this.scene.name),
       h(
         'div',
         { class: 'hud-buttons' },
-        h(
-          'button',
-          {
-            class: `hud-btn camera-btn${this.cameraMode ? ' on' : ''}${this.cameraUnseen ? ' unseen' : ''}`,
-            hidden: !hasCamera,
-            'aria-pressed': String(this.cameraMode),
-            'aria-keyshortcuts': 'C',
-            onclick: () => this.toggleCamera(),
-          },
-          cameraIcon(),
-          h('span', {}, camLabel),
-          h('span', { class: 'film' }, `${this.state.film}`),
-        ),
         h(
           'button',
           {
@@ -406,14 +383,6 @@ export class Game {
     );
   }
 
-  private toggleCamera(): void {
-    if (this.busy || !this.state.flags.includes('has-camera')) return;
-    this.cameraMode = !this.cameraMode;
-    this.cameraUnseen = false;
-    this.room.setZoom(this.cameraMode ? 1.08 : 1.0);
-    this.render();
-  }
-
   /** The pause menu: resume, sound, chapters, start again. */
   async pause(): Promise<void> {
     if (this.busy || this.paused) return;
@@ -421,7 +390,6 @@ export class Game {
     this.busy = true;
     this.goal = null;
     this.keys.clear();
-    this.cameraMode = false;
     this.room.setZoom(1.0);
     this.render();
     await new Promise<void>((resolve) => {
@@ -463,7 +431,6 @@ export class Game {
 
   private openNotebook(): void {
     if (this.busy) return;
-    this.cameraMode = false;
     this.room.setZoom(1.0);
     this.notebookUnseen = false;
     this.goal = null;
@@ -482,7 +449,6 @@ export class Game {
     this.room.showSparkles(!this.busy);
     this.room.render(dt, reducedMotion());
     this.updateOverlays();
-    this.updateHint();
     requestAnimationFrame((t) => this.frame(t));
   }
 
@@ -500,7 +466,7 @@ export class Game {
 
       if (sdx || sdy) {
         this.goal = null;
-        this.room.moveByScreenDir(sdx, sdy, SPEED_UV, dt);
+        this.room.moveByScreenDir(sdx, sdy, dt);
         moving = true;
       } else if (this.goal) {
         moving = this.followPath(this.goal, dt);
@@ -551,8 +517,7 @@ export class Game {
     const n = this.near;
     const t3d = n ? this.room.getTarget(n.key) : undefined;
     if (n && t3d && !this.busy) {
-      const verb = this.cameraMode ? (n.photo ? 'Photo' : 'Look') : n.verb;
-      const text = `${verb}: ${n.label}`;
+      const text = `${n.verb}: ${n.label}`;
       if (this.promptEl.textContent !== text) this.promptEl.textContent = text;
       const [sx, sy] = this.room.projectToStage(t3d.anchor);
       this.promptEl.style.left = `${Math.max(110, Math.min(STAGE_W - 110, sx))}px`;
@@ -563,32 +528,6 @@ export class Game {
     } else {
       this.promptEl.hidden = true;
       this.promptKey = null;
-    }
-  }
-
-  /** Shows a new player how to walk and how to look at things, by pointing. Goes once they've done both. */
-  private updateHint(): void {
-    const learnt = this.state.scene !== 'trattoria' || this.state.flags.some((f) => f === 'has-camera' || f.startsWith('seen:trattoria:'));
-    if (this.busy || this.paused || learnt) {
-      this.hint?.paw.remove();
-      this.hint?.ring.remove();
-      if (learnt) this.hint = null;
-      return;
-    }
-    const { x, y } = this.room.pos;
-    this.hint ??= {
-      step: 'walk',
-      from: [x, y],
-      paw: h('div', { class: 'paw', 'aria-hidden': 'true' }, pawIcon()),
-      ring: h('div', { class: 'paw-ring', 'aria-hidden': 'true' }),
-    };
-    const { paw, ring, from } = this.hint;
-    if (Math.hypot(x - from[0], y - from[1]) > 0.12) this.hint.step = 'look';
-    const [px, py] = this.room.hintPoint(this.hint.step === 'look' ? 'h:tablecloth' : undefined);
-    for (const el of [paw, ring]) {
-      if (!el.isConnected) this.viewport.append(el);
-      el.style.left = `${px}px`;
-      el.style.top = `${py}px`;
     }
   }
 
@@ -619,12 +558,9 @@ export class Game {
     if ((e.key === 'e' || e.key === 'E' || e.key === 'Enter' || e.key === ' ') && this.near) {
       e.preventDefault();
       void this.interact(this.near);
-    } else if (e.key === 'Escape' && !this.cameraMode) {
+    } else if (e.key === 'Escape') {
       void this.pause();
-    } else if (e.key === 'Escape' && this.cameraMode) {
-      this.toggleCamera();
-    } else if (e.key === 'c' || e.key === 'C') this.toggleCamera();
-    else if (e.key === 'n' || e.key === 'N') this.openNotebook();
+    } else if (e.key === 'n' || e.key === 'N') this.openNotebook();
     else if (e.key === 'm' || e.key === 'M') sound.setMuted(!sound.muted);
   }
 
@@ -684,7 +620,7 @@ export class Game {
       }
       return goal.path.length > 0;
     }
-    const step = Math.min(dist, SPEED_UV * dt);
+    const step = Math.min(dist, walkStep(gx, gz, dt));
     const before = [this.room.pos.x, this.room.pos.y];
     this.room.moveByWorldDelta((gx / dist) * step, (gz / dist) * step);
     this.room.faceToward(tu, tv);
@@ -729,12 +665,8 @@ export class Game {
     const t3d = this.room.getTarget(t.key);
     if (t3d) this.room.faceStageX(t3d.anchor.x);
 
-    if (!this.cameraMode) sound.play('ui.use');
-    if (this.cameraMode) {
-      if (t.photo) await this.shoot(t.photo);
-      else await this.say([{ who: 'tabby', text: 'Not worth the film.' }]);
-      this.busy = false;
-    } else if (t.verb === 'Talk') {
+    sound.play('ui.use');
+    if (t.verb === 'Talk') {
       this.busy = false;
       await t.use();
     } else {
@@ -774,47 +706,6 @@ export class Game {
     this.talkOpen = false;
     this.busy = false;
     this.render();
-  }
-
-  // ------------------------------------------------------------------ camera
-
-  private async shoot(shot: PhotoShot): Promise<void> {
-    const already = this.state.photos.includes(shot.id);
-    if (!already) {
-      if (this.state.film <= 0) {
-        await this.say([{ who: 'tabby', mood: 'worried', text: "Out of film. I'll have to rely on my eyes." }]);
-        return;
-      }
-      this.state.film -= 1;
-      this.state.photos.push(shot.id);
-      this.persist();
-      await this.effect('flash');
-    }
-    await this.showPhoto(shot.art, shot.caption, !already);
-    if (already) {
-      await this.say([{ who: 'tabby', text: "I've already got that one on film." }]);
-    } else {
-      this.cameraMode = false;
-      this.room.setZoom(1.0);
-      this.render();
-      await this.run(shot.then);
-    }
-  }
-
-  async showPhoto(art: string, caption: string, develop: boolean): Promise<void> {
-    const img = h('img', { src: artUrl(art), alt: caption, 'data-art': art });
-    const polaroid = h(
-      'figure',
-      { class: `polaroid${develop && !reducedMotion() ? ' developing' : ''}` },
-      h('div', { class: 'polaroid-img' }, img),
-      h('figcaption', {}, caption),
-      h('span', { class: 'polaroid-film' }, `FILM ${this.state.film} / 12`),
-    );
-    const layer = h('div', { class: 'photo-layer' }, polaroid, h('div', { class: 'tap-hint' }, 'tap to continue'));
-    this.overlayEl.append(layer);
-    if (develop && !reducedMotion()) await wait(900);
-    await nextTap(this.stage);
-    layer.remove();
   }
 
   // ------------------------------------------------------------------ effects
@@ -898,32 +789,8 @@ export class Game {
     setTimeout(() => el.remove(), 600);
   }
 
-  private async pulse(button: 'camera' | 'notebook'): Promise<void> {
-    if (button === 'notebook') {
-      this.notebookUnseen = true;
-      this.renderHud();
-      return;
-    }
-    // Out of her pocket, held up for a moment, then onto its button.
-    const target = this.room.projectToStage(this.room.tabbyHead());
-    const found = h('div', { class: 'found-camera', role: 'img', 'aria-label': 'Tabby finds her camera' }, cameraIcon());
-    found.style.left = `${target[0]}px`;
-    found.style.top = `${Math.max(100, target[1])}px`;
-    this.overlayEl.append(found);
-    sound.play('clue.react');
-    await Promise.race([wait(1500), nextTap(this.stage)]);
-    this.renderHud();
-    const btn = this.hudEl.querySelector('.camera-btn');
-    if (btn && !reducedMotion()) {
-      const b = btn.getBoundingClientRect();
-      const [x, y] = toStagePoint(this.stage, b.left + b.width / 2, b.top + b.height / 2);
-      found.style.left = `${x}px`;
-      found.style.top = `${y}px`;
-      found.classList.add('stow');
-      await wait(550);
-    }
-    found.remove();
-    this.cameraUnseen = true;
+  private pulseNotebook(): void {
+    this.notebookUnseen = true;
     this.renderHud();
   }
 
@@ -1034,7 +901,7 @@ export class Game {
       { class: 'end-screen' },
       h('div', { class: 'title-big neon-text' }, 'To be continued…'),
       h('p', {}, 'Thanks for playing.'),
-      h('p', { class: 'muted' }, `Words found: ${this.state.words.length}. Photos taken: ${this.state.photos.length}.`),
+      h('p', { class: 'muted' }, `Words found: ${this.state.words.length}.`),
       h(
         'button',
         {
@@ -1061,14 +928,6 @@ const svgIcon = (path: string) => {
   s.innerHTML = path;
   return s;
 };
-const cameraIcon = () =>
-  svgIcon(
-    '<path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/>',
-  );
-const pawIcon = () =>
-  svgIcon(
-    '<g fill="#2b2735" stroke="#fbf5e8" stroke-width="1.1"><ellipse cx="12" cy="8.2" rx="6.2" ry="5.6"/></g><g fill="#f0a3a3"><ellipse cx="12" cy="9.8" rx="2.6" ry="2"/><circle cx="8.4" cy="7.4" r="1.1"/><circle cx="10.7" cy="5.5" r="1.1"/><circle cx="13.3" cy="5.5" r="1.1"/><circle cx="15.6" cy="7.4" r="1.1"/></g>',
-  );
 const pauseIcon = () => svgIcon('<path d="M8 5v14M16 5v14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>');
 const notebookIcon = () =>
   svgIcon('<path d="M6 3h12v18H6z M9 3v18 M11 8h5 M11 12h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>');

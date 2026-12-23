@@ -18,7 +18,7 @@ export const deductions: Deduction[] = [
       ' on the checklist.',
     ],
     hintAfter: 2,
-    hint: 'Nancy Mew always starts with her own two paws: where was I, who wrote to me, and what got signed? The camera helps with the last one.',
+    hint: 'Nancy Mew always starts with her own two paws: where was I, who wrote to me, and what got signed? The checklist helps with the last one.',
     wrong: [
       { blank: 'b3', word: 'ottavio', say: 'Ottavio signed it, I think. But what did he tick?' },
       { blank: 'b3', word: 'rent-notice', say: 'That was under the checklist, not on it.' },

@@ -138,15 +138,6 @@ const use = async (key) => {
   await page.waitForTimeout(300);
   await advance();
 };
-const camera = () => page.locator('.camera-btn').click();
-async function photograph(key) {
-  await camera();
-  await page.waitForTimeout(700); // let the camera zoom settle
-  await tap(key);
-  await page.waitForTimeout(1200);
-  await advance();
-  if (await page.evaluate(() => window.__game.cameraMode)) await camera();
-}
 /** Picks an option on a choice (Leave it / Push it, ...). */
 async function pick(label) {
   const btn = page.locator('.choice-btn', { hasText: label });
@@ -227,14 +218,13 @@ if (part !== 'mall') {
   await shot('04-walking');
   await page.keyboard.up('ArrowLeft');
 
-  // La Dolce Notte: looking under the table turns up the camera
+  // La Dolce Notte
   await use('h:tablecloth');
   await use('h:glass');
   await pick('Push it');
   await use('exit:mall-entrance'); // locked until the case page is solved
   await use('h:phone');
   await use('h:checklist');
-  await photograph('h:checklist');
   await use('h:staff-photo');
   await use('h:windows');
   for (const key of ['oven', 'garlic', 'kitchen-door', 'volcano', 'gondola', 'wine-rack', 'dessert-trolley', 'coat-stand', 'table-meal']) await use(`h:${key}`);

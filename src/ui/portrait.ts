@@ -40,13 +40,13 @@ const FACES: Record<string, Face> = {
   'portrait.marcus.neutral': { eyes: [218, 152], chin: 260 },
   'portrait.marcus.thrilled': { eyes: [155, 105], chin: 250 },
   'portrait.marcus.suspicious': { eyes: [160, 160], chin: 270 },
-  'portrait.montegro.neutral': { eyes: [200, 129], chin: 230 },
-  'portrait.montegro.surprised': { eyes: [147, 129], chin: 225 },
-  'portrait.montegro.sad': { eyes: [140, 152], chin: 240 },
-  'portrait.juce-robot.neutral': { eyes: [222, 129], chin: 230 },
-  'portrait.juce-robot.glitching': { eyes: [179, 136], chin: 230 },
-  // Its hands are up beside its head: measured from the head alone, so they don't shrink its other moods
-  'portrait.juce-robot.delighted': { eyes: [186, 122], chin: 45 },
+  'portrait.montegro.neutral': { eyes: [198, 122], chin: 205 },
+  'portrait.montegro.surprised': { eyes: [195, 115], chin: 210 },
+  'portrait.montegro.sad': { eyes: [183, 148], chin: 222 },
+  // A tablet on a stand: the whole thing is its head
+  'portrait.juce-robot.neutral': { eyes: [202, 105], chin: 300 },
+  'portrait.juce-robot.delighted': { eyes: [202, 105], chin: 300 },
+  'portrait.juce-robot.glitching': { eyes: [202, 105], chin: 300 },
 };
 
 /** The circle, measured from the eyes. */

@@ -28,12 +28,12 @@ export const coldOpen: Action[] = [
     ],
   },
   { dinnerTable: 'both' },
-  { say: { who: 'tabby', mood: 'worried', text: 'I spent all of Tuesday colour-coding a spreadsheet of other spreadsheets. Nothing happens. Nothing has ever happened. Nothing will ever happen.' } },
+  { say: { who: 'tabby', mood: 'worried', text: 'I spent all of Tuesday colour-coding a spreadsheet of other spreadsheets. Nothing ever happens.' } },
   { dinnerTable: 'happy' },
   {
     say: [
       { who: 'bea', text: 'Oh my god, how are you staying sane?' },
-      { who: 'tabby', text: 'Reading obsessively. I’m on my third go through Purrlock Holmes, and I’ve started the Nancy Mew books again. At least in those, someone finds a clue.' },
+      { who: 'tabby', text: 'Well.. I have the Purrlock Holmes series to keep me company, I’m currently reading the Clowns of Baskerville, he’s such a clever cat.' },
       { who: 'bea', text: 'Sigh... Purrlock Holmes is dreamy. I’ll get the bill, my treat.' },
     ],
   },

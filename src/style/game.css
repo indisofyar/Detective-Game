@@ -501,20 +501,11 @@ body:has(#stage.blackout), #stage.blackout { background: #000; transition: backg
 .close-up > * { animation: cu-in .35s cubic-bezier(.2, .9, .3, 1.2); }
 @keyframes cu-in { from { transform: translateY(40px) scale(.92); } }
 
-.cu-podium { position: relative; width: 760px; height: 480px; border-radius: 14px; border: 4px solid #3d2818;
-  background: repeating-linear-gradient(2deg, #7d5233 0 34px, #74492c 34px 37px, #82583a 37px 70px, #6d4529 70px 72px); box-shadow: inset 0 0 90px rgba(30, 14, 6, .6), 0 18px 40px rgba(0, 0, 0, .45); }
-.cu-clipboard { position: absolute; left: 215px; top: 26px; width: 330px; height: 428px; padding: 44px 20px 20px; border-radius: 12px; transform: rotate(-3deg);
-  background: #a9744a; border: 3px solid #5a3a22; box-shadow: 0 10px 18px rgba(20, 8, 2, .5); transition: transform .8s cubic-bezier(.5, 0, .2, 1); }
-.cu-clip { position: absolute; left: 50%; top: -14px; width: 120px; height: 40px; margin-left: -60px; border-radius: 12px 12px 4px 4px; background: linear-gradient(#c9ccd2, #888d98); border: 3px solid #4a4d57; }
-.cu-sheet { height: 100%; padding: 22px 24px; background: #fbf5e8; color: var(--ink); box-shadow: 0 2px 4px rgba(20, 8, 2, .4); }
-.cu-sheet h3 { margin: 0 0 14px; font-family: var(--font-display); font-size: 25px; border-bottom: 2px solid var(--ink); padding-bottom: 8px; }
-.cu-sheet ul { list-style: none; margin: 0; padding: 0; font-family: 'Caveat', var(--font-body); font-size: 31px; line-height: 1.75; }
-.cu-sheet li { display: flex; align-items: center; gap: 14px; }
-.cu-box { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 2.5px solid var(--ink); font: 700 24px/1 sans-serif; color: var(--terracotta); }
-.cu-envelope { position: absolute; left: 215px; top: 128px; width: 400px; height: 250px; border-radius: 6px; transform: rotate(4deg); background: #e9dcc0; border: 3px solid #8d7752; box-shadow: 0 8px 14px rgba(20, 8, 2, .45); overflow: hidden; }
-.cu-flap { position: absolute; left: 0; right: 0; top: 0; height: 130px; background: #dccba8; clip-path: polygon(0 0, 100% 0, 50% 100%); filter: drop-shadow(0 2px 0 #8d7752); }
-.cu-stamp { position: absolute; left: 50%; bottom: 26px; white-space: nowrap; padding: 4px 16px; border: 5px solid #b8322c; border-radius: 6px; color: #b8322c; font-family: var(--font-display); font-weight: 800; font-size: 38px; letter-spacing: .04em; transform: translateX(-50%) rotate(-7deg); }
-.close-up.final-notice .cu-clipboard { transform: translateX(-330px) rotate(-13deg); }
+.cu-podium { position: relative; width: 760px; height: 480px; overflow: hidden; border-radius: 14px; box-shadow: 0 18px 40px rgba(0, 0, 0, .45); }
+.cu-podium img { display: block; width: 100%; }
+.cu-podium .cu-clipboard { position: absolute; left: 219px; top: 14px; width: 322px; transform: rotate(-2deg); filter: drop-shadow(4px 9px 9px rgba(43, 20, 8, .5)); transition: transform .7s cubic-bezier(.3, .8, .3, 1); }
+.cu-podium .cu-envelope { position: absolute; left: 250px; top: 104px; width: 400px; transform: rotate(3deg); filter: drop-shadow(3px 6px 6px rgba(43, 20, 8, .45)); }
+.close-up.final-notice .cu-clipboard { transform: translateX(-300px) rotate(-9deg); }
 
 .cu-portrait { position: relative; }
 .cu-portrait img { display: block; height: 490px; }
@@ -534,12 +525,12 @@ body:has(#stage.blackout), #stage.blackout { background: #000; transition: backg
 .cu-bars { position: absolute; inset: 0; background: linear-gradient(#7a4d2f, #7a4d2f) 50% 0 / 12px 100% no-repeat, linear-gradient(115deg, transparent 30%, rgba(200, 220, 255, .14) 31% 40%, transparent 41% 46%, rgba(200, 220, 255, .1) 47% 50%, transparent 51%); }
 
 /* The restaurant's name over the room as the story opens */
-.place-name { display: grid; justify-items: center; align-content: start; padding-top: 28px; pointer-events: none; animation: fade-in .8s ease-out; transition: opacity .6s; }
+.place-name { display: grid; justify-items: center; align-content: start; padding-top: 12px; pointer-events: none; animation: fade-in .8s ease-out; transition: opacity .6s; }
 .place-name.out { opacity: 0; }
-.plaque { position: relative; display: grid; place-content: center; justify-items: center; width: 776px; height: 236px; padding-bottom: 6px; box-sizing: border-box; }
+.plaque { position: relative; display: grid; place-content: center; justify-items: center; width: 724px; height: 220px; padding-bottom: 6px; box-sizing: border-box; }
 .plaque img { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 10px 12px rgba(43, 20, 8, .45)); }
 .plaque b, .plaque span { position: relative; color: #4a3009; text-shadow: 0 2px 0 #f9e6ae; }
-.plaque b { font-family: var(--font-display); font-weight: 700; font-size: 78px; line-height: 1.1; }
+.plaque b { font-family: var(--font-display); font-weight: 700; font-size: 72px; line-height: 1.1; }
 .plaque span { font-family: var(--font-body); font-weight: 600; font-size: 28px; }
 
 @media (prefers-reduced-motion: reduce) {

@@ -6,16 +6,12 @@ import { h } from './dom';
 // one to a related one (checklist to envelope, reflection to bump) keeps the
 // same picture and animates the difference.
 
-const tick = (label: string) => h('li', {}, h('span', { class: 'cu-box' }, '✓'), label);
-
 const views: Record<CloseUp, () => HTMLElement> = {
   checklist: () =>
     h('div', { class: 'cu-podium' },
-      h('div', { class: 'cu-envelope' }, h('div', { class: 'cu-flap' }), h('div', { class: 'cu-stamp' }, 'FINAL NOTICE')),
-      h('div', { class: 'cu-clipboard' },
-        h('div', { class: 'cu-clip' }),
-        h('div', { class: 'cu-sheet' }, h('h3', {}, 'Closing checklist'), h('ul', {}, tick('Lights'), tick('Ovens'), tick('Till'), tick('All guests out'))),
-      ),
+      h('img', { src: artUrl('closeup.desk'), alt: '' }),
+      h('img', { class: 'cu-envelope', src: artUrl('closeup.envelope'), alt: 'An envelope stamped FINAL NOTICE' }),
+      h('img', { class: 'cu-clipboard', src: artUrl('closeup.clipboard'), alt: 'Closing checklist: lights, ovens, till and all guests out, all ticked and signed with a looping O' }),
     ),
   'final-notice': () => views.checklist(),
   ottavio: () => h('div', { class: 'cu-portrait' },

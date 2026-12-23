@@ -25,12 +25,12 @@ export function wallFoot(x: number): number {
 }
 
 /** The size each table picture is drawn at, chairs and candle included. */
-const TABLE_SCALE = 1;
+const TABLE_SCALE = 1.2;
 export const TABLE = { w: 164 * TABLE_SCALE, h: 154 * TABLE_SCALE };
 /** Half a table's footprint, in floor (u, v). */
 export const TABLE_FOOT: [number, number] = [0.085 * TABLE_SCALE, 0.085 * TABLE_SCALE];
 /** The table Tabby wakes under. */
-export const CLUE_TABLE: Pt = [813, 517];
+export const CLUE_TABLE: Pt = [772, 517];
 /** The other tables, back row first. */
 export const TABLES: Pt[] = [[482, 520], [1069, 582], [133, 885], [816, 967], [1170, 877]];
 
@@ -49,10 +49,10 @@ export const PODIUM: Box = [1345, 556, 1449, 721];
 
 /** Where Tabby stands, in floor (u, v). */
 export const STAND = {
-  wake: stageToUV(905, 610),
-  tablecloth: stageToUV(800, 590),
-  glass: stageToUV(700, 560),
-  phone: stageToUV(930, 560),
+  wake: stageToUV(645, 560),
+  tablecloth: stageToUV(759, 595),
+  glass: stageToUV(650, 560),
+  phone: stageToUV(889, 565),
   windows: stageToUV(645, 500),
   ottavio: stageToUV(1200, 640),
   podium: stageToUV(1330, 740),
@@ -93,7 +93,7 @@ export const PICTURES: { key: string; art: string; corners: Pt[] }[] = [
 
 /** Furniture with a story: front foot, height in px, and half its footprint in floor (u, v). */
 export const PROPS: { key: string; art: string; at: Pt; h: number; foot: [number, number]; stand?: Pt }[] = [
-  { key: 'h:wine-rack', art: 'prop.wine-rack', at: [945, 494], h: 104, foot: [0.05, 0.05] },
+  { key: 'h:wine-rack', art: 'prop.wine-rack', at: [921, 493], h: 104, foot: [0.05, 0.05] },
   { key: 'h:dessert-trolley', art: 'prop.dessert-trolley', at: [628, 745], h: 118, foot: [0.07, 0.07] },
   { key: 'h:coat-stand', art: 'prop.coat-stand', at: [1226, 598], h: 165, foot: [0.03, 0.03] },
   { key: 'h:table-meal', art: 'prop.table-meal', at: [494, 971], h: TABLE.h, foot: TABLE_FOOT, stand: [604, 940] }, // beside it, not in front of the plate

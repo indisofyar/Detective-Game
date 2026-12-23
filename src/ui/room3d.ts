@@ -193,7 +193,8 @@ export class Room3D {
   private emptyTableObj: THREE.Object3D | null = null;
   /** Running animations (see tween) and what they do to Tabby on top of her own. */
   private tweens: { t: number; seconds: number; step: (k: number) => void; done: () => void }[] = [];
-  private pose = { sx: 1, sy: 1, tilt: 0, behind: false, crawling: false };
+  /** Tabby in one drawn pose instead of standing or walking; `squash` softens the change to it. */
+  private pose: { art: string | null; squash: number; behind: boolean } = { art: null, squash: 1, behind: false };
   /** The dialogue card is up, covering the bottom of the screen. */
   captioned = false;
   /** Where the camera looks instead of following Tabby, in stage px. */
@@ -522,57 +523,66 @@ export class Room3D {
     await this.swayCloth(mesh, 1, 6);
   }
 
-  /** Low to the floor, out from behind the cloth, then up on her feet. */
+  /** Changes Tabby's drawn pose (null: back on her feet) with a small settle. */
+  private strike(art: string | null, seconds = 0.2): Promise<void> {
+    this.pose.art = art;
+    return this.tween(seconds, (k) => (this.pose.squash = 1 - 0.07 * (1 - k) * (1 - k)));
+  }
+
+  /** Out from behind the cloth on hands and knees, one pull at a time, then sits down with a sore head. */
   private async crawlOut(): Promise<void> {
-    const [x0, y0] = [layout.CLUE_TABLE[0] + 14, layout.CLUE_TABLE[1] - 4];
+    const [x0, y0] = [layout.CLUE_TABLE[0], layout.CLUE_TABLE[1] - 28]; // far enough back that the cloth hides her
     const [x1, y1] = uvToStage(...layout.STAND.wake);
-    this.tabby.facing = 1;
-    this.tabby.flipScale = 1;
-    this.tabby.group.visible = true;
-    this.pose.crawling = true;
-    void this.swayCloth(this.tableMesh(), 1.2, 6);
-    await this.tween(1.7, (k) => {
-      // Sideways out of the cloth first, then forward into the room.
-      this.pos.set(...stageToUV(x0 + (x1 - x0) * Math.min(1, k * 1.5), y0 + (y1 - y0) * k * k));
-      this.pose.sy = 0.5;
-      this.pose.sx = 1.12;
-      this.pose.behind = k < 0.5;
-    });
-    this.pose.crawling = false;
-    this.moving = false;
-    await this.tween(0.6, (k) => {
-      this.pose.sy = 0.5 + 0.5 * k * (2 - k);
-      this.pose.sx = 1.12 - 0.12 * k;
-    });
+    const at = (k: number) => this.pos.set(...stageToUV(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k * k * k));
+    const pulls = 4;
     this.tabby.facing = -1;
-  }
-
-  /** A long cat stretch: down and forward, a wobble, then tall, then back to normal. */
-  private async stretch(): Promise<void> {
-    const ease = (k: number) => k * k * (3 - 2 * k);
-    const from = { ...this.pose };
-    const to = (sx: number, sy: number, tilt: number, seconds: number, wobble = 0) => {
-      const { sx: ax, sy: ay, tilt: at } = this.pose;
-      return this.tween(seconds, (k) => {
-        const e = ease(k);
-        this.pose.sx = ax + (sx - ax) * e;
-        this.pose.sy = ay + (sy - ay) * e;
-        this.pose.tilt = at + (tilt - at) * e + Math.sin(k * Math.PI * 6) * wobble * (1 - k);
+    this.tabby.flipScale = -1;
+    this.pose.behind = true;
+    at(0);
+    this.tabby.group.visible = true;
+    void this.swayCloth(this.tableMesh(), 1.8, 6);
+    for (let i = 0; i < pulls; i++) {
+      // She reaches, then gathers her legs up under her: nearly all the ground is covered in the gather.
+      this.pose.art = 'sprite.tabby.crawl-1';
+      await this.tween(0.34, (k) => at((i + 0.15 * k) / pulls));
+      this.pose.art = 'sprite.tabby.crawl-2';
+      await this.tween(0.42, (k) => {
+        const done = (i + 0.15 + 0.85 * k * (2 - k)) / pulls;
+        at(done);
+        this.pose.behind = done < 0.74;
       });
-    };
-    await to(1.3, 0.62, 0.1, 0.8);
-    await to(1.36, 0.58, 0.1, 0.9, 0.05);
-    await to(0.9, 1.16, -0.04, 0.5);
-    await to(0.92, 1.13, 0.03, 0.6, 0.05);
-    await to(from.sx, from.sy, 0, 0.4);
+    }
+    this.pose.behind = false;
+    await this.tween(0.25, () => {});
+    await this.strike('sprite.tabby.sit-dazed', 0.3);
   }
 
+  /** A long cat stretch along the floor, then up on her toes with a yawn. */
+  private async stretch(): Promise<void> {
+    await this.strike('sprite.tabby.stretch-down', 0.3);
+    await this.tween(1.1, (k) => (this.pose.squash = 1 - 0.05 * Math.sin(k * Math.PI)));
+    await this.strike('sprite.tabby.stretch-up', 0.3);
+    await this.tween(1.1, (k) => (this.pose.squash = 1 + 0.035 * Math.sin(k * Math.PI)));
+    await this.strike(null, 0.25);
+  }
+
+  /** Shows the drawn pose at the same scale as standing Tabby, feet on the same spot. */
   private applyPose(): void {
-    const { sx, sy, tilt, behind } = this.pose;
-    this.tabby.mesh.scale.x *= sx;
-    this.tabby.mesh.scale.y *= sy;
-    this.tabby.mesh.rotation.z += tilt * Math.sign(this.tabby.flipScale);
-    if (behind) this.tabby.group.position.z = layout.CLUE_TABLE[1] * 0.05 - 0.1;
+    const { art, squash, behind } = this.pose;
+    const { mesh, mat, idleTex, flipScale, group, shadow } = this.tabby;
+    if (behind) group.position.z = layout.CLUE_TABLE[1] * 0.05 - 0.1;
+    if (!art) {
+      mesh.scale.y *= squash;
+      return;
+    }
+    const tex = this.getArtTexture(art);
+    const [drawn, standing] = [tex.image, idleTex.image] as HTMLImageElement[];
+    const [w, h] = [drawn.width / standing.width, drawn.height / standing.height];
+    mat.map = tex;
+    mesh.position.y = 0;
+    mesh.rotation.z = 0;
+    mesh.scale.set(Math.sign(flipScale) * w, h * squash, 1);
+    shadow?.scale.set(Math.max(1, w * 1.1), 1, 1);
   }
 
   spawnForScene(sceneId: string, fromSide?: 'left' | 'right'): [number, number] {
@@ -746,7 +756,6 @@ export class Room3D {
     // 2. Tabby paper-standee position, depth sort, natural walk cycle, grounded idle, and 3D cardstock flip
     if (this.tabby) {
       this.walkToSpin(dt);
-      if (this.pose.crawling) this.moving = true;
       this.animateTabby(dt, reducedMotion);
       this.applyPose();
       this.animateSpin(dt);
@@ -1279,7 +1288,7 @@ export class Room3D {
       this.roomGroup.remove(this.roomGroup.children[0]);
     }
     for (const t of this.tweens.splice(0)) t.done();
-    this.pose = { sx: 1, sy: 1, tilt: 0, behind: false, crawling: false };
+    this.pose = { art: null, squash: 1, behind: false };
     this.focus = null;
     this.camMove = null;
     this.dinner = null;

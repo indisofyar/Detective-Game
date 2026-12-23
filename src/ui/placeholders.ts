@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { getCachedImage } from '../engine/preloader';
 import type { DinnerTable } from '../engine/types';
+import * as room from './restaurant';
 
 /**
  * Placeholder props for the new script, drawn in code so the slice plays before
@@ -180,75 +181,233 @@ export function makeDinnerTableTexture(who: DinnerTable): THREE.CanvasTexture {
   return tex(c);
 }
 
-/** Framed staff photo: Ottavio the heron in a waistcoat, holding a battered cookbook. Drawn face-on, 50 x 72. */
-export function makeStaffPhotoTexture(): THREE.CanvasTexture {
-  const [c, ctx] = canvas(50, 72);
-  poly(ctx, [[1, 1], [49, 1], [49, 71], [1, 71]], '#c79a52', 13, 1.6); // gilt frame
-  poly(ctx, [[5, 5], [45, 5], [45, 58], [5, 58]], '#f3e6cc', 14, 1); // mat
-  poly(ctx, [[8, 8], [42, 8], [42, 55], [8, 55]], '#e9b9a8', 15, 0.8); // photo, blush wall
-  // Heron: long neck, white head, yellow beak, plum waistcoat
-  ctx.fillStyle = '#e8ecf2';
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 0.9;
-  ctx.beginPath();
-  ctx.ellipse(25, 44, 9, 10, 0, 0, Math.PI * 2); // body
-  ctx.fill();
-  ctx.stroke();
-  poly(ctx, [[22, 36], [25, 20], [28, 20], [28, 36]], '#e8ecf2', 16, 0.9); // neck
-  ctx.beginPath();
-  ctx.ellipse(26.5, 18, 4.2, 3.6, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  poly(ctx, [[30, 17], [38, 18.5], [30, 19.6]], '#eab54a', 17, 0.7); // beak
-  ctx.fillStyle = INK;
-  ctx.beginPath();
-  ctx.arc(27.6, 17.2, 0.8, 0, Math.PI * 2);
-  ctx.fill();
-  poly(ctx, [[18, 38], [32, 38], [33, 50], [17, 50]], '#7d4a6a', 18, 0.9); // waistcoat
-  poly(ctx, [[27, 42], [36, 40], [37, 49], [28, 51]], '#9a6b45', 19, 0.9); // the recipe book
-  ctx.strokeStyle = '#eab54a';
-  ctx.lineWidth = 0.6;
-  ctx.beginPath();
-  ctx.moveTo(29, 44);
-  ctx.lineTo(35, 42.5);
-  ctx.stroke();
-  poly(ctx, [[15, 61], [35, 61], [35, 67], [15, 67]], '#e5c27a', 20, 0.8); // brass plaque
-  ctx.fillStyle = INK;
-  ctx.font = 'bold 4px Georgia, serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('OTTAVIO', 25, 65.6);
-  grain(ctx, 50, 72, 21);
-  return tex(c);
-}
+/**
+ * The empty round restaurant until its painting (bg.trattoria-round) lands:
+ * flat brushy shapes at the exact places the game uses. 1920 x 1080.
+ */
+export function makeRestaurantTexture(): THREE.CanvasTexture {
+  const { x0, y0, x1, y1 } = room.RESTAURANT_FLOOR.bounds;
+  const c = document.createElement('canvas');
+  c.width = x1 - x0;
+  c.height = y1 - y0;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#f4eddb';
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.translate(-x0, -y0); // draw in stage px
+  ctx.lineCap = 'round';
+  const { cx, cy, rx, ry } = room.FLOOR_ELLIPSE;
+  const r = rand(77);
 
-/** The kitchen's swing door with a porthole and a CUCINA sign. Face-on, 60 x 180. */
-export function makeKitchenDoorTexture(): THREE.CanvasTexture {
-  const [c, ctx] = canvas(60, 180);
-  poly(ctx, [[2, 18], [58, 18], [58, 179], [2, 179]], '#5d5a7a', 23, 1.6); // frame
-  poly(ctx, [[7, 22], [53, 22], [53, 178], [7, 178]], '#86a7a0', 24, 1.2); // sage door
-  poly(ctx, [[11, 120], [49, 120], [49, 172], [11, 172]], '#7a9a93', 25, 0.8); // kick panel
-  poly(ctx, [[24, 92], [36, 92], [36, 106], [24, 106]], '#c9ccd8', 26, 0.9); // push plate
-  ctx.fillStyle = '#2c3150';
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.6;
+  // Dry brush strokes over whatever shape is set as the clip
+  const strokes = (n: number, colors: string[], len: number, box: room.Box) => {
+    for (let i = 0; i < n; i++) {
+      const x = box[0] + r() * (box[2] - box[0]);
+      const y = box[1] + r() * (box[3] - box[1]);
+      ctx.strokeStyle = colors[Math.floor(r() * colors.length)];
+      ctx.lineWidth = 4 + r() * 16;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + len / 2, y + (r() - 0.5) * 14, x + len * (0.6 + r() * 0.5), y + (r() - 0.5) * 24);
+      ctx.stroke();
+    }
+  };
+  /** The curved back wall between two heights above the floor (or up to its top edge). */
+  const wallTop = (x: number) => 226 - 195 * Math.sqrt(Math.max(0, 1 - ((x - cx) / (rx + 34)) ** 2));
+  const band = (lo: (x: number) => number, hi: (x: number) => number, grow = 0) => {
+    ctx.beginPath();
+    for (let x = cx - rx - grow; x <= cx + rx + grow; x += 9) ctx.lineTo(x, hi(x));
+    for (let x = cx + rx + grow; x >= cx - rx - grow; x -= 9) ctx.lineTo(x, lo(x));
+    ctx.closePath();
+  };
+  const foot = (x: number) => room.wallFoot(x) + 2;
+  const fillBrushed = (fill: string, colors: string[], n: number, box: room.Box, len = 90) => {
+    ctx.save();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.clip();
+    strokes(n, colors, len, box);
+    ctx.restore();
+  };
+  const all: room.Box = [x0, y0, x1, y1];
+
+  // Floor
   ctx.beginPath();
-  ctx.arc(30, 56, 13, 0, Math.PI * 2); // porthole
+  ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+  fillBrushed('#cf8663', ['rgba(221,152,116,0.35)', 'rgba(184,108,80,0.3)', 'rgba(240,190,150,0.18)'], 420, all, 150);
+
+  // Wall: cut edge, blue plaster, wooden panelling
+  band(foot, (x) => wallTop(x) - 16, 30);
+  ctx.fillStyle = '#cfc2a8';
+  ctx.fill();
+  band(foot, wallTop);
+  fillBrushed('#7f9bab', ['rgba(150,178,190,0.3)', 'rgba(98,126,144,0.28)'], 360, all, 120);
+  band(foot, (x) => foot(x) - 104);
+  fillBrushed('#8f6748', ['rgba(120,82,56,0.4)', 'rgba(170,126,88,0.3)'], 260, all, 26);
+  ctx.strokeStyle = '#6d4c35';
+  ctx.lineWidth = 3;
+  for (let x = cx - rx + 14; x < cx + rx; x += 26 * Math.max(0.35, Math.sqrt(1 - ((x - cx) / rx) ** 2))) {
+    ctx.beginPath();
+    ctx.moveTo(x, foot(x) - 100);
+    ctx.lineTo(x, foot(x));
+    ctx.stroke();
+  }
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  for (let x = cx - rx; x <= cx + rx; x += 9) ctx.lineTo(x, foot(x) - 104);
+  ctx.stroke();
+
+  /** A flat panel on the wall, leaning with its curve. */
+  const panel = ([bx0, by0, bx1, by1]: room.Box, fill: string, inset = 0): Pt[] => {
+    const lean = (room.wallFoot(bx1) - room.wallFoot(bx0)) / 2;
+    const at = (x: number, y: number): Pt => [x, y + lean * ((2 * (x - bx0)) / (bx1 - bx0) - 1)];
+    const top = by0 + Math.abs(lean);
+    const bottom = by1 - Math.abs(lean);
+    const pts = [at(bx0 + inset, top + inset), at(bx1 - inset, top + inset), at(bx1 - inset, bottom - inset), at(bx0 + inset, bottom - inset)];
+    poly(ctx, pts, fill, 1, 0);
+    return pts;
+  };
+  /** Stretches a picture over a panel's corners (its sides stay upright). */
+  const picture = (box: room.Box, frame: string, paint: (w: number, h: number) => void) => {
+    panel(box, frame);
+    const [a, b, , d] = panel(box, '#e9d9bb', 9);
+    ctx.save();
+    ctx.transform((b[0] - a[0]) / 100, (b[1] - a[1]) / 100, 0, (d[1] - a[1]) / 100, a[0], a[1]);
+    paint(100, 100);
+    ctx.restore();
+  };
+  const blob = (color: string, ...pts: Pt[]) => poly(ctx, pts, color, 1, 0);
+
+  // Windows
+  for (const [bx0, by0, bx1, by1] of room.WINDOWS) {
+    const w = bx1 - bx0;
+    const arch = (inset: number) => {
+      ctx.beginPath();
+      ctx.moveTo(bx0 + inset, by1 - inset);
+      ctx.lineTo(bx0 + inset, by0 + w / 2);
+      ctx.arc((bx0 + bx1) / 2, by0 + w / 2, w / 2 - inset, Math.PI, 0);
+      ctx.lineTo(bx1 - inset, by1 - inset);
+      ctx.closePath();
+    };
+    ctx.fillStyle = '#8a5d3c';
+    arch(0);
+    ctx.fill();
+    ctx.fillStyle = '#2f456c';
+    arch(11);
+    ctx.fill();
+    ctx.fillStyle = '#8a5d3c';
+    ctx.fillRect((bx0 + bx1) / 2 - 4, by0 + 6, 8, by1 - by0 - 12);
+    for (const k of [0.38, 0.68]) ctx.fillRect(bx0 + 6, by0 + (by1 - by0) * k, w - 12, 8);
+  }
+
+  // Pictures: Vesuvius, a gondola, and Ottavio
+  picture(room.VOLCANO, '#c79a52', () => {
+    blob('#9cc7d8', [0, 0], [100, 0], [100, 62], [0, 62]);
+    blob('#7a5a58', [14, 64], [42, 20], [56, 20], [88, 64]);
+    blob('#d96342', [42, 20], [56, 20], [52, 34], [46, 30]);
+    blob('#3f86a8', [0, 62], [100, 62], [100, 100], [0, 100]);
+  });
+  picture(room.GONDOLA, '#8a5d3c', () => {
+    blob('#f0c795', [0, 0], [100, 0], [100, 50], [0, 50]);
+    blob('#d98f63', [0, 14], [26, 14], [26, 52], [0, 52]);
+    blob('#5fa3a0', [0, 50], [100, 50], [100, 100], [0, 100]);
+    blob('#2b2b3a', [12, 54], [28, 68], [74, 68], [90, 52], [78, 80], [26, 80]);
+  });
+  picture(room.OTTAVIO, '#c79a52', (w, hgt) => {
+    const img = getCachedImage('prop.staff-photo');
+    if (img) ctx.drawImage(img, img.naturalWidth * 0.09, img.naturalHeight * 0.07, img.naturalWidth * 0.82, img.naturalHeight * 0.86, 0, 0, w, hgt);
+  });
+
+  // Garlic, chillies and salami on a rail
+  const rail = (x: number) => 62 + (x - 900) * 0.17;
+  ctx.strokeStyle = '#7b5236';
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.moveTo(890, rail(890));
+  ctx.lineTo(1290, rail(1290));
+  ctx.stroke();
+  for (let i = 0; i < 6; i++) {
+    const x = 940 + i * 62;
+    const kind = i > 3 ? 2 : i % 2;
+    ctx.fillStyle = ['#f2ead6', '#c8372d', '#94423a'][kind];
+    for (let j = 0; j < 5; j++) {
+      ctx.beginPath();
+      if (kind === 2) ctx.ellipse(x, rail(x) + 24 + j * 14, 11, 14, 0, 0, Math.PI * 2);
+      else ctx.ellipse(x + (j % 2 ? 6 : -6), rail(x) + 22 + j * 13, kind ? 6 : 9, kind ? 13 : 9, kind ? 0.5 : 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Kitchen door and the way out
+  panel(room.KITCHEN_DOOR, '#8a5d3c');
+  const kd = panel(room.KITCHEN_DOOR, '#7fa184', 12);
+  ctx.fillStyle = '#2f456c';
+  ctx.strokeStyle = '#cfd3d6';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.ellipse((kd[0][0] + kd[1][0]) / 2, kd[0][1] + 52, 21, 25, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(207,220,255,0.55)';
-  ctx.lineWidth = 1.2;
+  panel(room.EXIT, '#8a5d3c');
+  panel(room.EXIT, '#232b40', 14);
+
+  // Pizza oven under a striped awning, behind a curved brick counter
+  const [ox0, oy0, ox1, oy1] = room.OVEN;
+  const [mx, my] = room.OVEN_MOUTH;
+  ctx.fillStyle = '#a5523c';
   ctx.beginPath();
-  ctx.arc(30, 56, 9, Math.PI * 1.1, Math.PI * 1.45);
+  ctx.ellipse(mx - 30, my + 90, 118, 190, 0, Math.PI, 0);
+  ctx.lineTo(mx + 88, oy1 - 110);
+  ctx.lineTo(mx - 148, oy1 - 110);
+  ctx.closePath();
+  fillBrushed('#a5523c', ['rgba(196,108,80,0.45)', 'rgba(120,56,44,0.35)'], 160, [mx - 160, my - 110, mx + 90, oy1 - 100], 24);
+  ctx.fillStyle = '#c0684c';
+  ctx.beginPath();
+  ctx.ellipse(mx, my + 34, 58, 72, 0, Math.PI, 0);
+  ctx.fill();
+  ctx.fillStyle = '#33222a';
+  ctx.beginPath();
+  ctx.ellipse(mx, my + 34, 40, 52, 0, Math.PI, 0);
+  ctx.fill();
+  ctx.fillStyle = '#e2703a'; // embers
+  ctx.beginPath();
+  ctx.ellipse(mx, my + 30, 26, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const counter = (lift: number) => {
+    ctx.beginPath();
+    ctx.moveTo(ox0 + 24, oy1 - 118 - lift);
+    ctx.bezierCurveTo(ox0 + 180, oy1 - 122 - lift, ox1 - 30, oy1 - 160 - lift, ox1, oy1 - 232 - lift);
+  };
+  counter(0);
+  ctx.lineTo(ox1, oy1 - 146);
+  ctx.bezierCurveTo(ox1 - 20, oy1 - 60, ox0 + 200, oy1, ox0 + 24, oy1 - 4);
+  ctx.closePath();
+  fillBrushed('#a34f3a', ['rgba(190,104,80,0.5)', 'rgba(116,52,42,0.35)'], 170, [ox0, oy1 - 240, ox1, oy1], 30);
+  ctx.strokeStyle = '#cbb491';
+  ctx.lineWidth = 34;
+  counter(4);
   ctx.stroke();
-  poly(ctx, [[8, 2], [52, 2], [52, 14], [8, 14]], '#fbf5e8', 27, 1); // sign
-  ctx.fillStyle = '#d96342';
-  ctx.font = 'bold 8px Georgia, serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('CUCINA', 30, 11);
-  // a thin line of warm light under the door
-  ctx.fillStyle = 'rgba(234,181,74,0.8)';
-  ctx.fillRect(8, 176.5, 44, 1.6);
-  grain(ctx, 60, 180, 28);
+  const stripes = ['#3f7d4d', '#f2ead6', '#c8372d', '#f2ead6'];
+  const slant = (x: number) => (ox1 - x) * 0.3;
+  const n = 8;
+  for (let i = 0; i < n; i++) {
+    const a = ox0 + 10 + ((ox1 - ox0) * i) / n;
+    const b = ox0 + 10 + ((ox1 - ox0) * (i + 1)) / n;
+    ctx.fillStyle = stripes[i % 4];
+    ctx.beginPath();
+    ctx.moveTo(a - 6, oy0 + 6 + slant(a) * 0.9);
+    ctx.lineTo(b - 6, oy0 + 6 + slant(b) * 0.9);
+    ctx.lineTo(b, oy0 + 128 + slant(b));
+    ctx.arc((a + b) / 2, oy0 + 128 + (slant(a) + slant(b)) / 2, (b - a) / 2, 0, Math.PI);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Host podium with the closing checklist
+  const [px0, py0, px1, py1] = room.PODIUM;
+  blob('#8f6748', [px0 + 8, py0 + 44], [px0 + 58, py0 + 62], [px0 + 58, py1], [px0 + 8, py1 - 18]);
+  blob('#765138', [px0 + 58, py0 + 62], [px1 - 6, py0 + 46], [px1 - 6, py1 - 16], [px0 + 58, py1]);
+  blob('#a77a54', [px0, py0 + 34], [px0 + 40, py0 + 6], [px1, py0 + 26], [px0 + 60, py0 + 62]);
+  blob('#fbf5e8', [px0 + 26, py0 + 33], [px0 + 46, py0 + 17], [px0 + 76, py0 + 26], [px0 + 58, py0 + 45]);
   return tex(c);
 }
 

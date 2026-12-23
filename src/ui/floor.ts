@@ -29,13 +29,6 @@ export interface FloorPlan {
 /** A room that fits the screen exactly: the camera stays still. */
 export const SCREEN_FLOOR: FloorPlan = { shape: 'rect', uMax: 1, vMax: 1, bounds: { x0: 0, y0: 0, x1: STAGE_W, y1: STAGE_H } };
 
-/** Rooms that aren't SCREEN_FLOOR, by scene id. */
-const FLOORS: Record<string, FloorPlan> = {};
-
-export function floorFor(sceneId: string): FloorPlan {
-  return FLOORS[sceneId] ?? SCREEN_FLOOR;
-}
-
 /** Floor (u, v) to stage px. */
 export function uvToStage(u: number, v: number): [number, number] {
   return [ORIGIN_X + (u - v) * HALF_W, ORIGIN_Y + (u + v) * HALF_H];
@@ -86,7 +79,7 @@ export function cameraOffset(f: FloorPlan, x: number, y: number, zoom: number): 
     return centre - screen / 2;
   };
   const { x0, y0, x1, y1 } = f.bounds;
-  return [axis(x, x0, x1, STAGE_W), axis(y - 70, y0, y1, STAGE_H)]; // her middle, not her feet
+  return [axis(x, x0, x1, STAGE_W), axis(y - 160, y0, y1, STAGE_H)]; // above her feet, to show the walls
 }
 
 function clamp(v: number, lo: number, hi: number): number {

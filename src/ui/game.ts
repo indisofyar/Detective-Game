@@ -9,7 +9,7 @@ import { wordById } from '../content/words';
 import { check, clearSave, giveWords, save, setFlag, type GameState } from '../engine/state';
 import type { Action, CharacterPlacement, Effect, Exit, Hotspot, Line, PhotoShot, RoomMood, Scene } from '../engine/types';
 import { h, nextTap, reducedMotion, toStagePoint, wait } from './dom';
-import { clampToFloor, floorFor, STAGE_W } from './floor';
+import { clampToFloor, STAGE_W } from './floor';
 import { Notebook } from './notebook';
 import { Room3D } from './room3d';
 import { sound } from './sound';
@@ -89,7 +89,7 @@ export class Game {
   async start(isNewGame: boolean): Promise<void> {
     const savedPos = this.state.pos;
     // Old saves may hold a spot that's no longer on this room's floor.
-    const onFloor = savedPos && Math.hypot(...clampToFloor(floorFor(this.state.scene), ...savedPos).map((c, i) => c - savedPos[i])) < 0.04;
+    const onFloor = savedPos && Math.hypot(...clampToFloor(Room3D.floorFor(this.state.scene), ...savedPos).map((c, i) => c - savedPos[i])) < 0.04;
     const valid3D = onFloor ? savedPos : undefined;
     const initialMood: RoomMood | undefined = isNewGame && this.state.scene === 'trattoria' ? 'dinner' : undefined;
     this.loadCurrentScene(valid3D, initialMood);

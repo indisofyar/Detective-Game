@@ -6,7 +6,6 @@ import {
   cameraOffset,
   clampToFloor,
   EDGE,
-  floorFor,
   type FloorPlan,
   HALF_H,
   HALF_W,
@@ -29,11 +28,11 @@ import {
   DESK,
   makeDinnerTableTexture,
   makeEarringTexture,
-  makeKitchenDoorTexture,
   makeSecurityDeskTexture,
-  makeStaffPhotoTexture,
+  makeRestaurantTexture,
   makeWaterGlassTexture,
 } from './placeholders';
+import * as layout from './restaurant';
 
 export interface RoomTarget3D {
   key: string;
@@ -55,13 +54,13 @@ export interface RoomExit3D {
 }
 
 /**
- * An arched window on the left wall that throws light into the room in some moods.
- * v0..v1 is where it sits along the wall (larger v is further left on screen),
- * sill and top are its heights above the floor in stage pixels.
+ * An arched window that throws light into the room in some moods. left and right
+ * are the floor points under its sides, as seen on screen; sill and top are its
+ * heights above the floor in stage pixels.
  */
 interface WindowLight {
-  v0: number;
-  v1: number;
+  left: [number, number];
+  right: [number, number];
   sill: number;
   top: number;
 }
@@ -127,11 +126,6 @@ const ty = (y: number) => Math.round(STAGE_H / 2 + (y - STAGE_H / 2) * SCALE_Y);
 const PAPER_BG = 0xf4eddb;
 const DINNER_BG = 0xf3dfb8;
 const TRATTORIA_DARK_BG = 0x4f5571;
-
-// The table Tabby wakes under, and where she crawls out. Stand points round it follow it.
-const CLUE_TABLE: [number, number] = [0.62, 0.68];
-const WAKE_SPOT: [number, number] = [0.78, 0.86];
-const nearTable = (du: number, dv: number): [number, number] => [CLUE_TABLE[0] + du, CLUE_TABLE[1] + dv];
 
 /** Smallest tap area, in stage px (about 9 mm on a phone). */
 const MIN_TAP = 64;
@@ -266,6 +260,11 @@ export class Room3D {
     this.scene.add(this.roomGroup);
   }
 
+  /** The floor of a scene's room. */
+  static floorFor(sceneId: string): FloorPlan {
+    return sceneId === 'trattoria' ? layout.RESTAURANT_FLOOR : SCREEN_FLOOR;
+  }
+
   /** The painted art for a key once it's in the art manifest, else a drawn placeholder. */
   private artOr(artKey: string, placeholder: () => THREE.Texture): THREE.Texture {
     return getCachedImage(artKey) ? this.getArtTexture(artKey) : placeholder();
@@ -288,7 +287,7 @@ export class Room3D {
   /** Builds the 2.5D illustrated diorama for the given scene id. */
   loadScene(sc: Scene, opts: { spawn?: [number, number]; lightsOut?: boolean; showGerald?: boolean; mood?: RoomMood } = {}): void {
     this.clearRoom();
-    this.floor = floorFor(sc.id);
+    this.floor = Room3D.floorFor(sc.id);
     this.camSnap = true;
     this.lightsOut = !!opts.lightsOut;
     this.neonActive = false;
@@ -296,7 +295,7 @@ export class Room3D {
 
     if (sc.id === 'trattoria') {
       this.buildTrattoria();
-      this.pos.set(...(opts.spawn ?? WAKE_SPOT));
+      this.pos.set(...(opts.spawn ?? layout.STAND.wake));
     } else {
       this.buildMallEntrance(opts.showGerald ?? true);
       this.pos.set(opts.spawn ? opts.spawn[0] : 0.36, opts.spawn ? opts.spawn[1] : 0.60);
@@ -355,7 +354,7 @@ export class Room3D {
     if (this.tabby) {
       this.tabby.group.visible = !isDinner;
       if (mood === 'dark') {
-        this.pos.set(...WAKE_SPOT);
+        this.pos.set(...layout.STAND.wake);
         this.camSnap = true;
         this.tabby.facing = -1;
         this.tabby.flipScale = -1;
@@ -379,7 +378,7 @@ export class Room3D {
 
   spawnForScene(sceneId: string, fromSide?: 'left' | 'right'): [number, number] {
     if (sceneId === 'trattoria') {
-      return fromSide === 'right' ? [0.84, 0.3] : WAKE_SPOT;
+      return fromSide === 'right' ? layout.STAND.fromMall : layout.STAND.wake;
     }
     return [0.36, 0.60];
   }
@@ -812,24 +811,25 @@ export class Room3D {
   }
 
   /**
-   * Light through windows on the left wall (u = 0): the glass glows, a beam slants
-   * into the room, and a pane-shaped pool lands on the floor. A point at height h
-   * on the window lands h * LIGHT_REACH into the room.
+   * Light through windows: the glass glows, a beam slants into the room, and a
+   * pane-shaped pool lands on the floor. A point at height h on the window lands
+   * h * LIGHT_REACH into the room.
    */
   private addWindowLights(windows: WindowLight[]): void {
-    const wall = (v: number, h: number): [number, number] => {
-      const [x, y] = uvToStage(0, v);
-      return [x, y - h];
-    };
-    const floor = (h: number, v: number): [number, number] => {
-      const u = h * LIGHT_REACH;
-      return [u, v + u * LIGHT_SLANT];
-    };
-
     windows.forEach((w, i) => {
-      // Window corners as the texture sees them: left is the larger v.
-      const glass = [wall(w.v1, w.top), wall(w.v0, w.top), wall(w.v0, w.sill), wall(w.v1, w.sill)];
-      const pool: [number, number][] = [floor(w.top, w.v1), floor(w.top, w.v0), floor(w.sill, w.v0), floor(w.sill, w.v1)];
+      const wall = (p: [number, number], h: number): [number, number] => {
+        const [x, y] = uvToStage(...p);
+        return [x, y - h];
+      };
+      // Into the room, at right angles to the wall.
+      const [du, dv] = [w.right[0] - w.left[0], w.right[1] - w.left[1]];
+      const len = Math.hypot(du, dv);
+      const floor = (p: [number, number], h: number): [number, number] => {
+        const d = (h * LIGHT_REACH) / len;
+        return [p[0] + (-dv + du * LIGHT_SLANT) * d, p[1] + (du + dv * LIGHT_SLANT) * d];
+      };
+      const glass = [wall(w.left, w.top), wall(w.right, w.top), wall(w.right, w.sill), wall(w.left, w.sill)];
+      const pool: [number, number][] = [floor(w.left, w.top), floor(w.right, w.top), floor(w.right, w.sill), floor(w.left, w.sill)];
       // The window's top lands furthest from the wall, so the arch points into the room.
       const poolStage = pool.map(([u, v]) => uvToStage(u, v));
       const beam = [glass[0], glass[1], poolStage[1], poolStage[0]];
@@ -983,8 +983,27 @@ export class Room3D {
       const [cu, cv] = at(i);
       return this.isFree(cu, cv);
     };
-    const s = cell(start[1], m) * n + cell(start[0], n);
-    const g = cell(goal[1], m) * n + cell(goal[0], n);
+    // The closest cell she can walk straight to. The nearest one may be off the
+    // floor, as grid cells don't line up with a curved wall.
+    const snap = (p: [number, number]) => {
+      const i0 = cell(p[0], n);
+      const j0 = cell(p[1], m);
+      let best = j0 * n + i0;
+      let bestD = Infinity;
+      for (let j = Math.max(0, j0 - 3); j <= Math.min(m - 1, j0 + 3); j++) {
+        for (let i = Math.max(0, i0 - 3); i <= Math.min(n - 1, i0 + 3); i++) {
+          const c = at(j * n + i);
+          const d = Math.hypot(c[0] - p[0], c[1] - p[1]);
+          if (d < bestD && this.isFree(...c) && this.clearLine(p, c)) {
+            best = j * n + i;
+            bestD = d;
+          }
+        }
+      }
+      return best;
+    };
+    const s = snap(start);
+    const g = snap(goal);
     const h = (i: number) => Math.hypot(at(i)[0] - at(g)[0], at(i)[1] - at(g)[1]);
     const cost = new Map<number, number>([[s, 0]]);
     const from = new Map<number, number>();
@@ -1028,7 +1047,8 @@ export class Room3D {
 
     const cells: [number, number][] = [];
     for (let i: number | undefined = g; i !== undefined && i !== s; i = from.get(i)) cells.unshift(at(i));
-    cells[cells.length - 1] = goal;
+    cells.unshift(at(s));
+    cells.push(goal);
     // Keep only the corners: skip any waypoint Tabby can walk past in a straight line.
     const path: [number, number][] = [];
     let last = start;
@@ -1079,8 +1099,8 @@ export class Room3D {
   // 2.5D Illustrated Plane & Depth-Sorted Cutout Helpers
   // =========================================================================
 
-  private addBackdrop(artKeyA: string, _artKeyB?: string): void {
-    const texA = this.getArtTexture(artKeyA);
+  private addBackdrop(artKeyA: string, _artKeyB?: string, placeholder?: () => THREE.Texture): void {
+    const texA = placeholder ? this.artOr(artKeyA, placeholder) : this.getArtTexture(artKeyA);
     const mat = new THREE.MeshBasicMaterial({ map: texA });
     this.tintableMats.push(mat);
     const { x0, y0, x1, y1 } = this.floor.bounds;
@@ -1218,27 +1238,6 @@ export class Room3D {
     return mesh;
   }
 
-  /**
-   * A face-on drawing laid flat against the left wall (u = 0): it spans v0..v1
-   * along the wall (v1 is the left edge on screen) and h0..h1 px above the floor.
-   */
-  private addLeftWallDecal(tex: THREE.Texture, v0: number, v1: number, h0: number, h1: number): THREE.Mesh {
-    const at = (v: number, hgt: number): [number, number] => {
-      const [x, y] = uvToStage(0, v);
-      return [x, y - hgt];
-    };
-    const pts = [at(v1, h1), at(v0, h1), at(v0, h0), at(v1, h0)];
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flatMap(([x, y]) => [x, STAGE_H - y, -40]), 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2));
-    g.setIndex([0, 3, 1, 1, 3, 2]);
-    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide });
-    this.tintableMats.push(mat);
-    const mesh = new THREE.Mesh(g, mat);
-    this.roomGroup.add(mesh);
-    return mesh;
-  }
-
   private ownedBy(key: string, ...objs: THREE.Object3D[]): void {
     const list = this.targetObjs.get(key) ?? [];
     list.push(...objs);
@@ -1246,175 +1245,119 @@ export class Room3D {
   }
 
   // =========================================================================
-  // Scene 1: La Dolce Notte (Real B3 Illustrated Trattoria + Depth-Sorted Tables!)
+  // Scene 1: La Dolce Notte (round, bigger than the screen; layout in restaurant.ts)
   // =========================================================================
 
   private buildTrattoria(): void {
-    this.addBackdrop('bg.trattoria', 'bg.trattoria.b');
-
-    // Window light layers: cool silver-blue in 'dark' mood, warm golden in 'dinner' mood (both additive!)
-    this.addWindowLights([
-      { v0: 0.616, v1: 0.827, sill: 44, top: 230 },
-      { v0: 0.199, v1: 0.404, sill: 40, top: 225 },
-    ]);
-
-    // --- Three real B3 depth-sorted dining tables (aligned to the widened 18.5° isometric floor plane!) ---
-    const ISO_SCALE_X = 1.315;
-    // Center table (with candle, receipt & phone — Tabby woke up under this one!)
+    const { STAND, TABLE } = layout;
     const isDinner = this.mood === 'dinner';
-    const [cTx, cTy] = this.addForegroundProp({
-      artKey: 'prop.table-clues',
-      u: CLUE_TABLE[0],
-      v: CLUE_TABLE[1],
-      height: 170,
-      scaleX: ISO_SCALE_X,
-      obstacle: [0.10, 0.10],
-      targetKey: 'h:tablecloth',
-    });
-    // Grab the empty table group we just added so we can swap it cleanly for the dinner table during the cold open
+    this.addBackdrop('bg.trattoria-round', undefined, makeRestaurantTexture);
+
+    // Window light: cool silver-blue in the 'dark' mood, warm gold in 'dinner'
+    this.addWindowLights(
+      layout.WINDOWS.map(([x0, y0, x1, y1]) => {
+        const foot = layout.wallFoot((x0 + x1) / 2);
+        return { left: stageToUV(x0, foot), right: stageToUV(x1, foot), sill: foot - y1, top: foot - y0 };
+      }),
+    );
+
+    // --- The tables, one front foot each ---
+    const table = (artKey: string, at: [number, number], targetKey?: string) => {
+      const [u, v] = stageToUV(...at);
+      const scaleX = TABLE.w / TABLE.h / (aspectOf(this.getArtTexture(artKey)) ?? 1); // whatever shape the picture is
+      return this.addForegroundProp({ artKey, u, v, height: TABLE.h, scaleX, obstacle: [0.085, 0.085], targetKey, walkTo: !targetKey });
+    };
+    layout.TABLES.forEach((at, i) => table(i % 2 ? 'prop.table-shakers' : 'prop.table-candle', at));
+
+    // The table with the candle and phone: Tabby wakes up under this one.
+    const [cTx, cTy] = table('prop.table-clues', layout.CLUE_TABLE, 'h:tablecloth');
     this.emptyTableObj = this.roomGroup.children[this.roomGroup.children.length - 1];
     this.emptyTableObj.visible = !isDinner;
+    // Things on it are placed in px of a 170 px tall table.
+    const k = TABLE.h / 170;
+    const on = (dx: number, dy: number): [number, number] => [cTx + dx * k, cTy + dy * k];
+    const anchor = (dx: number, dy: number) => new THREE.Vector3(...on(dx, dy), 0);
 
     this.targets.set('h:tablecloth', {
       key: 'h:tablecloth',
-      stand: nearTable(0.03, 0.12),
-      // On the hanging cloth, clear of Tabby when she crawls out
-      spark: [cTx - 72, cTy - 44],
-      anchor: new THREE.Vector3(cTx, cTy - 174, 0),
+      stand: STAND.tablecloth,
+      spark: on(-72, -40), // on the hanging cloth, clear of Tabby when she crawls out
+      anchor: anchor(0, -174),
     });
 
-    // --- Tabby and Bea's dinner table (visible ONLY during the warm 'dinner' cold open!) ---
-    // Measured tabletop slope in the dinner pictures is ~0.354 vs floor slope 0.3347 -> scale.x = 1.06
-    const dinnerEnt = this.createSpriteEntity(this.dinnerTexture('both'), null, 238, true);
+    // --- Tabby and Bea's dinner table (only during the 'dinner' cold open) ---
+    const dinnerH = 238 * k;
+    const dinnerEnt = this.createSpriteEntity(this.dinnerTexture('both'), null, dinnerH, true);
     this.dinnerMat = dinnerEnt.mat;
     dinnerEnt.group.scale.x = 1.06;
-    dinnerEnt.group.position.set(cTx + 16, STAGE_H - (cTy + 8), cTy * 0.05);
+    const [dx, dy] = on(16, 8);
+    dinnerEnt.group.position.set(dx, STAGE_H - dy, cTy * 0.05);
     dinnerEnt.group.visible = isDinner;
     this.roomGroup.add(dinnerEnt.group);
     this.dinnerOnlyObjs.push(dinnerEnt.group);
-    this.boilObjects.push({ obj: dinnerEnt.mesh, baseX: 0, baseY: 238 / 2 });
+    this.boilObjects.push({ obj: dinnerEnt.mesh, baseX: 0, baseY: dinnerH / 2 });
 
-    // Additive warm golden candlelight pool over the occupied dinner table & gentle room warmth
-    const tableGlow = new THREE.Mesh(
-      new THREE.PlaneGeometry(520, 320),
-      new THREE.MeshBasicMaterial({
-        map: this.amberGlowTex,
-        transparent: true,
-        opacity: 0.28,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      }),
-    );
-    tableGlow.position.set(cTx, STAGE_H - (cTy - 95), cTy * 0.05 + 0.2);
-    this.roomGroup.add(tableGlow);
-    this.dinnerGlows.push({ mesh: tableGlow, baseOpacity: 0.28 });
-
-    const roomWarmth = new THREE.Mesh(
-      new THREE.PlaneGeometry(1080, 600),
-      new THREE.MeshBasicMaterial({
-        map: this.amberGlowTex,
-        transparent: true,
-        opacity: 0.14,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      }),
-    );
-    roomWarmth.position.set(STAGE_W / 2, STAGE_H / 2 + 20, -1.5);
-    this.roomGroup.add(roomWarmth);
-    this.dinnerGlows.push({ mesh: roomWarmth, baseOpacity: 0.14 });
+    // Warm light at dinner: candlelight on the table, the oven's fire, and the whole room
+    const { x0, y0, x1, y1 } = this.floor.bounds;
+    this.addDinnerGlow(cTx, cTy - 75, 520, 320, cTy * 0.05 + 0.2, 0.28);
+    this.addDinnerGlow(...layout.OVEN_MOUTH, 420, 340, -1.4, 0.4);
+    this.addDinnerGlow((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) * 0.85, (y1 - y0) * 0.85, -1.5, 0.14);
 
     // A full glass of water right on the edge of the table, and Tabby's earring
     // glinting on the floor by the hem of the cloth until she picks it up.
-    const topZ = cTy * 0.05 + 0.02;
-    const glass = this.addFlatSprite(this.artOr('prop.water-glass', makeWaterGlassTexture), cTx - 66, cTy - 80, 18, 28, topZ + 0.02);
-    const earring = this.addFlatSprite(this.artOr('prop.earring', makeEarringTexture), cTx - 82, cTy - 12, 16, 16, topZ + 0.02);
+    const topZ = cTy * 0.05 + 0.04;
+    const glass = this.addFlatSprite(this.artOr('prop.water-glass', makeWaterGlassTexture), ...on(-66, -80), 15, 23, topZ);
+    const earring = this.addFlatSprite(this.artOr('prop.earring', makeEarringTexture), ...on(-82, -8), 16, 16, topZ);
     this.tableDressing.push(glass, earring);
     this.ownedBy('h:glass', glass);
     this.ownedBy('x:earring', earring);
     for (const o of this.tableDressing) o.visible = !isDinner;
 
-    this.clickRects.push({ x0: cTx - 80, y0: cTy - 112, x1: cTx - 52, y1: cTy - 76, targetKey: 'h:glass' });
-    this.targets.set('h:glass', {
-      key: 'h:glass',
-      stand: nearTable(-0.11, 0.18),
-      anchor: new THREE.Vector3(cTx - 66, cTy - 116, 0),
-    });
+    const thing = (key: string, [ax0, ay0]: [number, number], [ax1, ay1]: [number, number], stand: [number, number], label: THREE.Vector3) => {
+      this.clickRects.push({ x0: ax0, y0: ay0, x1: ax1, y1: ay1, targetKey: key });
+      this.targets.set(key, { key, stand, anchor: label });
+    };
+    thing('h:glass', on(-80, -112), on(-52, -76), STAND.glass, anchor(-66, -116));
+    thing('h:phone', on(34, -148), on(96, -100), STAND.phone, anchor(56, -156));
 
-    this.clickRects.push({ x0: cTx + 34, y0: cTy - 148, x1: cTx + 96, y1: cTy - 100, targetKey: 'h:phone' });
-    this.targets.set('h:phone', {
-      key: 'h:phone',
-      stand: nearTable(0.14, 0.0),
-      anchor: new THREE.Vector3(cTx + 56, cTy - 156, 0),
-    });
+    // Window light also lands on the two tables nearest the windows
+    this.addTabletopLight(cTx - 30, cTy - TABLE.h * 0.6, 120, cTy * 0.05 + 0.01);
+    const [lTx, lTy] = layout.TABLES[0];
+    this.addTabletopLight(lTx + 8, lTy - TABLE.h * 0.6, 135, lTy * 0.05 + 0.01);
 
-    // Front-left dining table (candle) — balanced near the arched windows
-    const [lTx, lTy] = this.addForegroundProp({
-      artKey: 'prop.table-candle',
-      u: 0.26,
-      v: 0.72,
-      height: 158,
-      scaleX: ISO_SCALE_X,
-      obstacle: [0.09, 0.09],
-      walkTo: true,
-    });
+    // --- Things painted into the room ---
+    for (const [u0, v0, u1, v1] of layout.SOLID) {
+      this.obstacles.push({ u: (u0 + u1) / 2, v: (v0 + v1) / 2, ru: (u1 - u0) / 2, rv: (v1 - v0) / 2 });
+    }
+    const wallThing = (key: string, [bx0, by0, bx1, by1]: layout.Box, stand: [number, number]) =>
+      thing(key, [bx0, by0], [bx1, by1], stand, new THREE.Vector3((bx0 + bx1) / 2, by0 - 6, 0));
+    wallThing('h:checklist', layout.PODIUM, STAND.podium);
+    wallThing('h:staff-photo', layout.OTTAVIO, STAND.ottavio);
+    wallThing('h:windows', layout.WINDOWS[1], STAND.windows);
+    const [wx0, wy0, wx1, wy1] = layout.WINDOWS[0];
+    this.clickRects.push({ x0: wx0, y0: wy0, x1: wx1, y1: wy1, targetKey: 'h:windows' });
 
-    // Window light also lands on the tops of the two tables nearest the windows
-    this.addTabletopLight(cTx - 40, cTy - 170 * 0.6, 150, cTy * 0.05 + 0.01);
-    this.addTabletopLight(lTx + 10, lTy - 158 * 0.6, 170, lTy * 0.05 + 0.01);
-
-    // Right dining table (salt & pepper) — balanced opposite the left table, clear of EXIT doorway
-    this.addForegroundProp({
-      artKey: 'prop.table-shakers',
-      u: 0.66,
-      v: 0.3,
-      height: 158,
-      scaleX: ISO_SCALE_X,
-      obstacle: [0.09, 0.09],
-      walkTo: true,
-    });
-
-    // --- Background wall props baked cleanly into the widened B3 room plate ---
-    // Host podium & closing checklist (back corner)
-    this.obstacles.push({ u: 0.18, v: 0.18, ru: 0.06, rv: 0.06 });
-    this.clickRects.push({ x0: tx(600), y0: ty(270), x1: tx(682), y1: ty(368), targetKey: 'h:checklist' });
-    this.targets.set('h:checklist', {
-      key: 'h:checklist',
-      stand: [0.34, 0.25],
-      anchor: new THREE.Vector3(tx(642), ty(265), 0),
-    });
-
-    // Arched glowing windows on back-left wall
-    this.clickRects.push({ x0: tx(330), y0: ty(150), x1: tx(586), y1: ty(410), targetKey: 'h:windows' });
-    this.targets.set('h:windows', {
-      key: 'h:windows',
-      spark: [285, 300],
-      stand: [0.14, 0.42],
-      anchor: new THREE.Vector3(tx(460), ty(210), 0),
-    });
-
-    // Staff photo of Ottavio, on the left wall by the podium
-    this.addLeftWallDecal(this.artOr('prop.staff-photo', makeStaffPhotoTexture), 0.035, 0.135, 138, 214);
-    const [sp0x, sp0y] = uvToStage(0, 0.135);
-    const [sp1x, sp1y] = uvToStage(0, 0.035);
-    this.clickRects.push({ x0: sp0x - 2, y0: sp1y - 218, x1: sp1x + 2, y1: sp0y - 134, targetKey: 'h:staff-photo' });
-    this.targets.set('h:staff-photo', {
-      key: 'h:staff-photo',
-      stand: [0.14, 0.3],
-      anchor: new THREE.Vector3((sp0x + sp1x) / 2, sp1y - 222, 0),
-    });
-
-    // Kitchen swing door, at the front end of the left wall (scenery for now)
-    this.addLeftWallDecal(this.artOr('prop.kitchen-door', makeKitchenDoorTexture), 0.855, 0.975, 0, 178);
-
-    // Exit doorway into Starlight Mall (far-right of back-right wall)
-    this.clickRects.push({ x0: tx(882), y0: ty(260), x1: tx(985), y1: ty(470), exitTo: 'mall-entrance' });
+    // The way out into the mall
+    const [ex0, ey0, ex1, ey1] = layout.EXIT;
+    this.clickRects.push({ x0: ex0, y0: ey0, x1: ex1, y1: ey1, exitTo: 'mall-entrance' });
     this.exits.push({
       to: 'mall-entrance',
       side: 'right',
-      pos: [0.88, 0.14],
+      pos: STAND.exit,
       radius: 0.12,
-      anchor: new THREE.Vector3(tx(958), ty(222), 0),
+      anchor: new THREE.Vector3((ex0 + ex1) / 2, ey0 - 10, 0),
     });
+  }
+
+  /** A soft warm glow, shown only during dinner. */
+  private addDinnerGlow(x: number, y: number, w: number, hgt: number, z: number, opacity: number): void {
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, hgt),
+      new THREE.MeshBasicMaterial({ map: this.amberGlowTex, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending }),
+    );
+    mesh.position.set(x, STAGE_H - y, z);
+    this.roomGroup.add(mesh);
+    this.dinnerGlows.push({ mesh, baseOpacity: opacity });
   }
 
   // =========================================================================

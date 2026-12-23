@@ -82,9 +82,34 @@ async function watchUses() {
   });
 }
 
+/** In a room bigger than the screen, walks toward a thing until the camera shows it. */
+async function bringOnScreen(key) {
+  const offScreen = () =>
+    page.evaluate((key) => {
+      const room = window.__game.room;
+      const r = room.clickRects.find((c) => (c.targetKey ?? `exit:${c.exitTo}`) === key);
+      if (!r) return false;
+      const [x, y] = room.projectToStage({ x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2 });
+      return x < 40 || x > 1240 || y < 90 || y > 690;
+    }, key);
+  if (!(await offScreen())) return;
+  await page.evaluate((key) => {
+    const g = window.__game;
+    const to = g.room.getTarget(key)?.stand ?? g.room.allExits().find((e) => `exit:${e.to}` === key).pos;
+    g.walkTo(to);
+  }, key);
+  const end = Date.now() + 15000;
+  while (Date.now() < end && (await offScreen())) await page.waitForTimeout(50);
+  // Stop there: walking all the way to an exit uses it.
+  await page.evaluate(() => (window.__game.goal = null));
+  await page.waitForTimeout(1500); // let the camera settle
+  if (await offScreen()) fail(`${key} is off screen even from where Tabby uses it`);
+}
+
 /** Taps the middle of a thing in the room (`h:phone`, `c:gerald`, `exit:trattoria`) and waits until Tabby uses it. */
 async function tap(key, { wait = true } = {}) {
   await watchUses();
+  await bringOnScreen(key);
   const point = await page.evaluate((key) => {
     const r = window.__game.room.clickRects.find((c) => (c.targetKey ?? `exit:${c.exitTo}`) === key);
     if (!r) return null;

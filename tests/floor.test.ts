@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cameraOffset, clampToFloor, onFloor, SCREEN_FLOOR, STAGE_H, STAGE_W, stageToUV, uvToStage, type FloorPlan } from '../src/ui/floor';
+import { CLUE_TABLE, EXIT, FLOOR_ELLIPSE, GONDOLA, KITCHEN_DOOR, OTTAVIO, OVEN, PODIUM, RESTAURANT_FLOOR, STAND, TABLES, VOLCANO, WINDOWS } from '../src/ui/restaurant';
 
 const bounds = { x0: -300, y0: -20, x1: 1900, y1: 1000 };
 const big: FloorPlan[] = [
@@ -47,6 +48,24 @@ describe('the camera', () => {
         expect(Math.abs(x - cx)).toBeLessThan(halfW);
         expect(Math.abs(y - cy)).toBeLessThan(halfH);
       }
+    }
+  });
+});
+
+describe('the round restaurant', () => {
+  it('has every table and stand point on the floor', () => {
+    for (const [name, [u, v]] of Object.entries(STAND)) {
+      const [cu, cv] = clampToFloor(RESTAURANT_FLOOR, u, v);
+      expect(Math.hypot(cu - u, cv - v), name).toBeLessThan(0.05);
+    }
+    for (const [x, y] of [CLUE_TABLE, ...TABLES]) {
+      expect(Math.hypot((x - FLOOR_ELLIPSE.cx) / FLOOR_ELLIPSE.rx, (y - FLOOR_ELLIPSE.cy) / FLOOR_ELLIPSE.ry)).toBeLessThan(1);
+    }
+  });
+  it('keeps everything inside the painting', () => {
+    const b = RESTAURANT_FLOOR.bounds;
+    for (const [x0, y0, x1, y1] of [...WINDOWS, KITCHEN_DOOR, OVEN, VOLCANO, GONDOLA, OTTAVIO, EXIT, PODIUM]) {
+      expect(x0 >= b.x0 && y0 >= b.y0 && x1 <= b.x1 && y1 <= b.y1).toBe(true);
     }
   });
 });

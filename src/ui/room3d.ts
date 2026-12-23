@@ -100,6 +100,9 @@ const TABBY_IN_RESTAURANT = 136;
 /** Things below this are hidden by the dialogue card, in stage px. */
 const CAPTION_TOP = 470;
 
+/** Height of the dinner pictures: 600 px of table and chairs, and room above for Tabby's ears. */
+const DINNER_PX = 624;
+
 /** How close the camera is during dinner. */
 const DINNER_ZOOM = 1.9;
 
@@ -460,8 +463,8 @@ export class Room3D {
   private async dropEarring(): Promise<void> {
     if (!this.dinner) return;
     const { group, height } = this.dinner;
-    // Points in px of the 640 x 600 dinner picture, whose floor is its bottom edge.
-    const k = height / 600;
+    // Points in px of the dinner picture, whose floor is its bottom edge.
+    const k = height / DINNER_PX;
     const earring = new THREE.Mesh(
       new THREE.PlaneGeometry(13, 13),
       new THREE.MeshBasicMaterial({ map: this.getArtTexture('prop.earring'), transparent: true, depthWrite: false }),
@@ -471,14 +474,14 @@ export class Room3D {
       this.tween(seconds, (t) => {
         const x = x0 + (x1 - x0) * t;
         const y = y0 + (y1 - y0) * t * t - up * 4 * t * (1 - t);
-        earring.position.set((x - 320) * k, (600 - y) * k, 0.03);
+        earring.position.set((x - 320) * k, (DINNER_PX - y) * k, 0.03);
         earring.rotation.z -= 0.12;
       });
-    await hop(0.4, [232, 82], [178, 222], 0);
-    await hop(0.55, [178, 222], [66, 520], 70);
-    await hop(0.25, [66, 520], [84, 526], 26);
+    await hop(0.4, [232, 104], [178, 246], 0);
+    await hop(0.55, [178, 246], [66, 544], 70);
+    await hop(0.25, [66, 544], [84, 550], 26);
     await this.tween(0.7, (t) => {
-      earring.position.set((84 + 150 * t - 320) * k, (600 - 526 + 6 * t) * k, t < 0.25 ? 0.03 : -0.01); // behind the cloth
+      earring.position.set((84 + 150 * t - 320) * k, (DINNER_PX - 550 + 6 * t) * k, t < 0.25 ? 0.03 : -0.01); // behind the cloth
       earring.rotation.z = -t * 12;
     });
     group.remove(earring);
@@ -488,11 +491,11 @@ export class Room3D {
   private async duckUnder(): Promise<void> {
     if (!this.dinner) return;
     const { group, mesh, mat, height } = this.dinner;
-    const k = height / 600;
-    const world = (x: number, y: number): layout.Pt => [group.position.x + (x - 320) * k, group.position.y + (600 - y) * k];
+    const k = height / DINNER_PX;
+    const world = (x: number, y: number): layout.Pt => [group.position.x + (x - 320) * k, group.position.y + (DINNER_PX - y) * k];
     // Only what's above the table's back left edge shows.
-    const [ax, ay] = world(85, 215);
-    const [bx, by] = world(320, 130);
+    const [ax, ay] = world(85, 239);
+    const [bx, by] = world(320, 154);
     const up = new THREE.Vector3(ay - by, bx - ax, 0).normalize();
     const edge = new THREE.Plane(up, -(up.x * ax + up.y * ay));
     const seat = new THREE.Mesh(
@@ -1479,7 +1482,7 @@ export class Room3D {
     });
 
     // --- Tabby and Bea's dinner table (only during the 'dinner' cold open) ---
-    const dinnerH = TABLE.h * 0.935; // its table is then the same size as the empty one
+    const dinnerH = TABLE.h * 0.935 * (DINNER_PX / 600); // its table is then the same size as the empty one
     const dinnerEnt = this.createSpriteEntity(this.dinnerTexture('happy'), null, dinnerH, true);
     this.dinner = dinnerEnt;
     dinnerEnt.mesh.geometry = new THREE.PlaneGeometry(dinnerH * (aspectOf(dinnerEnt.idleTex) ?? 1), dinnerH, 16, 16); // enough points for the cloth to sway

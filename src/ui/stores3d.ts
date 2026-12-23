@@ -472,13 +472,13 @@ function buildTechCrazee(kit: StoreKit): StoreRoom {
 function buildJuce(kit: StoreKit): StoreRoom {
   const r = room(kit, 'juce');
   // The arm that makes the smoothies is bolted down behind the bar
-  const [ax, ay] = [818, 460];
-  const armW = 262;
+  const [ax, ay] = [770, 455];
+  const armW = 208;
   const armTex = kit.texture('prop.juice-arm');
   const armImg = armTex.image as { width: number; height: number };
   const armH = (armW * armImg.height) / armImg.width;
   kit.sprite(armTex, ax, ay, armW, armH, depth(ay));
-  const [au, av] = stageToUV(ax - 25, ay - 10);
+  const [au, av] = stageToUV(ax - 20, ay - 10);
   kit.obstacle({ u: [au - 0.12, au + 0.12], v: [av - 0.12, av + 0.12] });
 
   const bar = r.props.place('prop.smoothie-bar', 800, 545, 330);
@@ -489,8 +489,8 @@ function buildJuce(kit: StoreKit): StoreRoom {
   kit.tap([tx - 42, ty - tabletH, tx + 42, ty + 4], 'c:juce-robot');
   kit.target('c:juce-robot', stageToUV(700, 600), [tx, ty - tabletH - 8]);
 
-  kit.tap([ax - 120, ay - armH, ax + 128, ty - tabletH - 2], 'h:juice-arm');
-  kit.target('h:juice-arm', stageToUV(600, 545), [ax - 20, ay - armH - 6], [ax - 40, ay - armH + 60], () => depth(ay));
+  kit.tap([ax - 104, ay - armH, ax + 104, ty - tabletH - 2], 'h:juice-arm');
+  kit.target('h:juice-arm', stageToUV(600, 545), [ax - 20, ay - armH - 6], [ax - 72, ay - 160], () => depth(ay));
   r.thing('blenders', bar, [650, 590], [0.12, 0, 0.4, 0.45]);
   r.painted('fruit-jars', [965, 212, 1085, 320], [1010, 440]);
   r.props.place('prop.bar-stool', 850, 612, 62);

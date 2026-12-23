@@ -119,26 +119,38 @@ button:disabled { cursor: default; }
 .notebook-btn.unseen { border-color: var(--terracotta); box-shadow: 0 0 0 3px rgba(234, 180, 69, 0.45), var(--sticker-shadow); animation: pulse 1.8s ease-in-out infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(234, 180, 69, 0.25), var(--sticker-shadow); } }
 
-/* ------------------------------------------------------------- dialogue card (Editorial Storybook) */
+/* ------------------------------------------------------------- the paper box people talk in (src/ui/paper.ts) */
+.sheet { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.sheet-holder { position: absolute; inset: 0; pointer-events: none; filter: drop-shadow(0 10px 14px rgba(20, 14, 32, .42)); }
+.sheet polygon { stroke-width: 3.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.sheet .second-line { fill: none; stroke-width: 1.3; opacity: .6; }
+.sheet-box polygon { fill: var(--paper-bright); stroke: var(--ink); }
+.sheet-plate polygon { fill: var(--ink); stroke: var(--paper-bright); }
+.sheet .second-line { fill: none; }
+
+.plate { position: absolute; left: 26px; top: -46px; min-width: 210px; padding: 11px 38px 13px 32px; color: var(--paper-bright); }
+.say-name, .plate-role { position: relative; white-space: nowrap; }
+.say-name { font-family: var(--font-display); font-weight: 700; font-size: 38px; line-height: 1.05; }
+.plate-role { font-family: var(--font-chip); font-weight: 600; font-size: 20px; line-height: 1.25; }
+
 .say {
-  position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%);
-  width: 1040px; min-height: 152px; display: flex; gap: 22px; align-items: stretch;
-  padding: 22px 28px;
-  background: var(--ink); color: var(--paper-bright);
-  border: 3px solid var(--paper-bright); border-radius: 8px;
-  box-shadow: 0 0 0 2px var(--ink), var(--card-shadow);
-  cursor: pointer; z-index: 30;
+  position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 30;
+  width: 1100px; min-height: 168px; display: flex; gap: 26px; align-items: center;
+  padding: 50px 70px 30px 52px; color: var(--ink); cursor: pointer; --say-size: 27px;
 }
+/* Outside a conversation, just the name. */
+#stage:not(.talking) .say .plate { top: -30px; padding: 9px 36px 11px 30px; min-width: 0; }
+#stage:not(.talking) .say .plate-role { display: none; }
+.say.narrator { padding-top: 34px; min-height: 120px; }
 .say-portrait {
-  width: 116px; height: 116px; border-radius: 50%;
-  flex: none; align-self: center;
-  border: 3px solid var(--paper-bright); background: #bccac8;
+  position: relative; width: 116px; height: 116px; border-radius: 50%; margin-top: -4px;
+  flex: none; border: 3px solid var(--ink); background: #bccac8;
 }
-.say-body { flex: 1; position: relative; }
-.say-name { font-family: var(--font-display); font-weight: 700; font-size: 24px; margin-bottom: 6px; letter-spacing: 0.01em; }
-.say-text { margin: 0; font-family: var(--font-body); font-size: 24px; line-height: 1.48; color: var(--paper-bright); }
-.say.narrator .say-text { font-style: italic; color: #dfd7ea; }
-.say-next { position: absolute; right: 0; bottom: -4px; color: var(--ochre); font-size: 22px; animation: bob 1s ease-in-out infinite; }
+.say-body { flex: 1; min-width: 0; position: relative; display: grid; }
+.say-text, .say-room { grid-area: 1 / 1; margin: 0; font-family: var(--font-body); font-weight: 500; font-size: var(--say-size); line-height: 1.38; }
+.say-room { visibility: hidden; }
+.say.narrator p { font-style: italic; }
+.say-next { position: absolute; right: 30px; bottom: 16px; color: var(--terracotta); font-size: 28px; line-height: 1; animation: bob 1s ease-in-out infinite; }
 @keyframes bob { 50% { transform: translateY(-4px); } }
 
 /* ------------------------------------------------------------- toasts */
@@ -175,48 +187,64 @@ button.chip:hover:not(:disabled) { transform: translateY(-2px); }
 /* ------------------------------------------------------------- overlays */
 .overlays > * { position: absolute; inset: 0; z-index: 20; }
 
-/* talk view */
-.talk { isolation: isolate; }
+/* ---- a conversation: whoever is talking stands beside the box (src/ui/talk.ts) ----
+   The layer covers the whole screen. --talk-in is where the speaker's eyes are, and
+   --box-near and --box-far the box's edges, all measured in from the speaker's side. */
+#stage.talking {
+  --talk-in: calc(280px + .36 * var(--bleed-x) + .4 * var(--safe-left));
+  --box-near: calc(480px + .43 * var(--bleed-x) + .4 * var(--safe-left));
+  --box-far: calc(max(48px, var(--safe-left), var(--safe-right)) + .15 * var(--bleed-x));
+}
+#stage.talking .hud { opacity: 0; pointer-events: none; }
+.overlays > .talk { inset: calc(-1 * var(--bleed-y)) calc(-1 * var(--bleed-x)); isolation: isolate; overflow: hidden; }
 .talk::before {
-  /* The shade behind a conversation, carried past the stage to the screen's edges. */
-  content: ''; position: absolute; inset: -600px -1000px; z-index: -1;
-  background: linear-gradient(to top, rgba(49, 42, 66, 0.92) 800px, rgba(49, 42, 66, 0.48) calc(100% - 600px));
+  /* The room stays in view, darker round the edges and behind the box. */
+  content: ''; position: absolute; inset: 0; z-index: -1; animation: fade-in .3s ease-out;
+  background: radial-gradient(ellipse 80% 90% at 62% 26%, rgba(36, 31, 51, .25), rgba(36, 31, 51, .84));
 }
-.talk-portrait {
-  position: absolute; left: 50%; top: 14px; height: 460px; width: auto; max-width: 540px;
-  transform: translateX(-50%); object-fit: contain;
-  filter: drop-shadow(0 0 6px #fbf5e8) drop-shadow(0 12px 24px rgba(36, 31, 51, 0.45));
+.talk.from-right::before { background: radial-gradient(ellipse 80% 90% at 38% 26%, rgba(36, 31, 51, .25), rgba(36, 31, 51, .84)); }
+.talk-speaker { position: absolute; left: var(--talk-in); bottom: 0; }
+.talk.from-right .talk-speaker { left: auto; right: var(--talk-in); }
+.talk-speaker::before {
+  content: ''; position: absolute; left: -450px; bottom: -110px; width: 900px; height: 900px; opacity: .36;
+  background: radial-gradient(closest-side, var(--glow), transparent);
 }
-.talk-name {
-  position: absolute; left: 50%; top: 462px; transform: translateX(-50%);
-  font-family: var(--font-display); font-weight: 700; font-size: 32px;
-  text-shadow: 0 2px 10px rgba(36, 31, 51, 0.7);
+.talk.nobody .talk-speaker { display: none; }
+.talk-portrait { position: absolute; max-width: none; filter: drop-shadow(0 0 5px #fbf5e8) drop-shadow(0 12px 20px rgba(20, 14, 32, .5)); }
+.talk-speaker.enter { animation: from-left .28s ease-out; }
+.talk.from-right .talk-speaker.enter { animation-name: from-right; }
+@keyframes from-left { from { transform: translateX(-60px); opacity: 0; } }
+@keyframes from-right { from { transform: translateX(60px); opacity: 0; } }
+
+#stage.talking .say {
+  left: calc(var(--box-near) - var(--bleed-x)); right: calc(var(--box-far) - var(--bleed-x)); bottom: calc(40px - var(--bleed-y));
+  width: auto; transform: none; min-height: 250px; padding: 62px 68px 48px 58px; align-items: flex-start; --say-size: 28px;
 }
-.talk-tray {
-  position: absolute; left: 32px; right: 32px; bottom: 20px; padding: 14px 20px;
-  background: var(--ink); color: var(--paper-bright);
-  border: 2.5px solid var(--paper-bright); border-radius: 8px;
-  box-shadow: var(--card-shadow);
-}
+#stage.talking .say.from-right { left: calc(var(--box-far) - var(--bleed-x)); right: calc(var(--box-near) - var(--bleed-x)); }
+#stage.talking .say.from-right .plate { left: auto; right: 26px; }
+#stage.talking .say.narrator { left: 200px; right: 200px; min-height: 170px; padding-top: 46px; }
+
+.talk-tray { position: absolute; left: var(--box-near); right: var(--box-far); bottom: 40px; min-height: 250px; padding: 58px 50px 40px 54px; color: var(--ink); }
+.tray-body { position: relative; }
 .tray-tabs { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
 .tray-tab {
   min-height: 44px; padding: 6px 16px; font-family: var(--font-display); font-weight: 600; font-size: 19px;
-  background: transparent; border: 0; border-bottom: 3px solid transparent; color: #c7bfd6;
+  background: transparent; border: 0; border-bottom: 4px solid transparent; color: var(--ink-muted);
 }
-.tray-tab[aria-selected='true'] { color: var(--paper-bright); border-bottom-color: var(--ochre); }
+.tray-tab[aria-selected='true'] { color: var(--ink); border-bottom-color: var(--terracotta); }
 .tray-leave {
   margin-left: auto; min-height: 44px; padding: 6px 18px;
   font-family: var(--font-display); font-weight: 600; font-size: 18px;
-  background: transparent; color: var(--paper-bright);
-  border: 2px solid rgba(251, 245, 232, 0.5); border-radius: 8px;
+  background: transparent; color: var(--ink);
+  border: 2px solid rgba(49, 42, 66, 0.5); border-radius: 8px;
 }
-.cards { display: flex; gap: 12px; flex-wrap: wrap; max-height: 170px; overflow-y: auto; }
+.cards { display: flex; gap: 12px; flex-wrap: wrap; max-height: calc(290px + 2 * var(--bleed-y)); overflow-y: auto; padding: 4px 4px 8px; }
 .card {
   min-height: 58px; min-width: 150px; max-width: 280px; padding: 10px 16px; text-align: left;
   font-family: var(--font-chip); font-weight: 600; font-size: 19px; line-height: 1.25;
-  background: var(--paper-bright); color: var(--ink);
-  border: 2px solid var(--ink-deep); border-radius: 6px;
-  box-shadow: 0 4px 0 rgba(20, 16, 30, 0.45); transition: transform .12s;
+  background: #fffdf8; color: var(--ink);
+  border: 2.5px solid var(--ink); border-radius: 8px;
+  box-shadow: 0 4px 0 rgba(49, 42, 66, 0.35); transition: transform .12s;
 }
 .card:hover { transform: translateY(-4px) rotate(-1deg); }
 .card.topic { font-family: var(--font-display); font-weight: 600; font-size: 20px; }
@@ -417,7 +445,7 @@ body.trattoria-dark, #stage.trattoria-dark { background: #4f5571; }
 @media (prefers-reduced-motion: reduce) {
   .notebook-btn.unseen, .say-next { animation: none; }
   .card, .viewport, .exit, .hud-btn, .fade-black, .hud { transition: none; }
-  .prompt { animation: none; }
+  .prompt, .talk::before, #stage .talk-speaker.enter { animation: none; }
 }
 
 /* ---- script rewrite: text cards, the clock, choices, the case spine ---- */
@@ -508,7 +536,9 @@ body.trattoria-dark, #stage.trattoria-dark { background: #4f5571; }
   .hud-btn.pause-btn { min-width: 76px; justify-content: center; padding: 10px 18px; }
   .exit { min-height: 68px; padding: 8px 22px; font-size: 22px; }
   .tray-tab, .tray-leave, .nb-tab, .nb-close { min-height: 68px; font-size: 23px; padding: 8px 22px; }
-  .card { min-height: 80px; font-size: 22px; }
+  .card { min-height: 80px; font-size: 24px; }
+  .say, #stage.talking .say { --say-size: 32px; }
+  .say { width: 1200px; }
   .chip { min-height: 60px; padding: 6px 18px; font-size: 22px; }
   .chips { gap: 12px; }
   .blank { min-height: 60px; min-width: 160px; font-size: 22px; }
@@ -536,7 +566,7 @@ body:has(#stage.blackout), #stage.blackout { background: #000; transition: backg
 
 /* ------------------------------------------------------------- close-ups (src/ui/closeup.ts) */
 .close-up {
-  display: grid; place-items: center; padding-bottom: 180px; overflow: visible;
+  display: grid; place-items: center; padding-bottom: 210px; overflow: visible;
   background: rgba(20, 18, 34, 0.72); box-shadow: 0 0 0 1000px rgba(20, 18, 34, 0.72);
   animation: fade-in .25s ease-out; transition: opacity .25s;
 }
@@ -551,7 +581,7 @@ body:has(#stage.blackout), #stage.blackout { background: #000; transition: backg
 .close-up.final-notice .cu-clipboard { transform: translateX(-300px) rotate(-9deg); }
 
 .cu-portrait { position: relative; }
-.cu-portrait img { display: block; height: 490px; }
+.cu-portrait img { display: block; height: 456px; }
 .cu-plaque { position: absolute; left: 50%; bottom: -14px; transform: translateX(-50%); padding: 3px 26px; background: linear-gradient(#e7bd5a, #b98a2f); border: 3px solid #5a3f12; border-radius: 6px; font-family: var(--font-display); font-weight: 700; font-size: 26px; color: #33230a; }
 .cu-portrait { filter: drop-shadow(0 16px 24px rgba(0, 0, 0, .5)); }
 

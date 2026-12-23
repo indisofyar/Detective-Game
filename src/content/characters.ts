@@ -4,6 +4,7 @@ export const characters: Record<string, Character> = {
   tabby: {
     id: 'tabby',
     name: 'Tabby',
+    role: 'Amateur detective',
     portraits: {
       neutral: 'portrait.tabby.neutral',
       happy: 'portrait.tabby.happy',
@@ -36,6 +37,7 @@ export const characters: Record<string, Character> = {
   gerald: {
     id: 'gerald',
     name: 'Gerald',
+    role: 'Night security',
     portraits: {
       neutral: 'portrait.gerald.neutral',
       sleepy: 'portrait.gerald.sleepy',
@@ -48,6 +50,7 @@ export const characters: Record<string, Character> = {
   bea: {
     id: 'bea',
     name: 'Bea',
+    role: 'Tabby’s friend',
     portraits: {
       neutral: 'portrait.bea.neutral',
     },
@@ -58,6 +61,7 @@ export const characters: Record<string, Character> = {
   roz: {
     id: 'roz',
     name: 'Roz',
+    role: 'Mall guest',
     portraits: {
       neutral: 'portrait.roz.neutral',
     },
@@ -68,6 +72,7 @@ export const characters: Record<string, Character> = {
   dot: {
     id: 'dot',
     name: 'Dot',
+    role: 'Mall guest',
     portraits: {
       neutral: 'portrait.dot.neutral',
     },
@@ -78,6 +83,7 @@ export const characters: Record<string, Character> = {
   zoe: {
     id: 'zoe',
     name: 'Zoe',
+    role: 'Runs Dead Cute',
     portraits: {
       neutral: 'portrait.zoe.neutral',
       excited: 'portrait.zoe.excited',
@@ -90,6 +96,7 @@ export const characters: Record<string, Character> = {
   freya: {
     id: 'freya',
     name: 'Freya',
+    role: 'Runs DeKittyLon',
     portraits: {
       neutral: 'portrait.freya.neutral',
       startled: 'portrait.freya.startled',
@@ -102,6 +109,7 @@ export const characters: Record<string, Character> = {
   alvin: {
     id: 'alvin',
     name: 'Alvin',
+    role: 'Runs BRUSH',
     portraits: {
       neutral: 'portrait.alvin.neutral',
       dreamy: 'portrait.alvin.dreamy',
@@ -114,6 +122,7 @@ export const characters: Record<string, Character> = {
   marcus: {
     id: 'marcus',
     name: 'Marcus',
+    role: 'Runs TechCrazee',
     portraits: {
       neutral: 'portrait.marcus.neutral',
       thrilled: 'portrait.marcus.thrilled',
@@ -126,6 +135,7 @@ export const characters: Record<string, Character> = {
   'juce-robot': {
     id: 'juce-robot',
     name: 'JUCE-BOT',
+    role: 'Runs JUCE',
     portraits: {
       neutral: 'portrait.juce-robot.neutral',
       delighted: 'portrait.juce-robot.delighted',
@@ -138,6 +148,7 @@ export const characters: Record<string, Character> = {
   montegro: {
     id: 'montegro',
     name: 'Montegro',
+    role: 'Mall manager',
     portraits: {
       neutral: 'portrait.montegro.neutral',
       surprised: 'portrait.montegro.surprised',
@@ -150,6 +161,7 @@ export const characters: Record<string, Character> = {
   alex: {
     id: 'alex',
     name: 'Alex',
+    role: 'Janitor',
     portraits: {
       neutral: 'portrait.alex.neutral',
       performing: 'portrait.alex.performing',

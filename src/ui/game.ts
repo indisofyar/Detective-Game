@@ -12,6 +12,7 @@ import { h, nextTap, reducedMotion, toStagePoint, wait } from './dom';
 import { clampToFloor, STAGE_H, STAGE_W, walkStep } from './floor';
 import { view } from './view';
 import { paintedClock } from './clock';
+import { namePlate, paperSheet } from './paper';
 import { roundPortrait } from './portrait';
 import { CloseUpLayer } from './closeup';
 import { Notebook, photoPrint } from './notebook';
@@ -183,14 +184,19 @@ export class Game {
       const portraitKey = ch ? (ch.portraits[line.mood ?? 'neutral'] ?? ch.portraits.neutral) : null;
       const textEl = h('p', { class: 'say-text' });
       this.sayEl.replaceChildren(
-        portraitKey && (line.who === 'tabby' || !this.talkOpen) ? roundPortrait(portraitKey) : '',
+        paperSheet(),
+        ch ? namePlate(ch) : '',
+        // In a conversation the speaker stands beside the box instead (talk.ts).
+        portraitKey && !this.talkOpen ? roundPortrait(portraitKey) : '',
         h('div', { class: 'say-body' },
-          ch ? h('div', { class: 'say-name', style: `color:${ch.color}` }, ch.name) : '',
+          // The whole line, unseen, so the box is its full size before the words are typed in.
+          h('p', { class: 'say-room', 'aria-hidden': 'true' }, line.text),
           textEl,
-          h('div', { class: 'say-next', 'aria-hidden': 'true' }, '▸'),
         ),
+        h('div', { class: 'say-next', 'aria-hidden': 'true' }, '▸'),
       );
       this.sayEl.classList.toggle('narrator', !ch);
+      this.sayEl.classList.toggle('from-right', line.who === 'tabby');
       if (line.sfx) sound.play(line.sfx);
       const voice = voices[line.who];
       const stopVoice = voice && !reducedMotion() ? sound.play(voice, 0.55) : null;

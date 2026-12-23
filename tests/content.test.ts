@@ -46,7 +46,8 @@ for (const s of Object.values(scenes)) {
   }
   for (const e of s.exits) {
     walkActions(e.locked?.then, refs);
-    if (e.then) walkActions(e.then, refs);
+    if (e.shut) refs.lines.push(...e.shut);
+    else if (e.then) walkActions(e.then, refs);
     else refs.scenes.push(e.to);
   }
 }
@@ -143,13 +144,12 @@ describe('contained scenes', () => {
   it('are all on the chapter screen', () => {
     expect(rooms.map((r) => r.scene)).toEqual(contained.map((s) => s.id));
   });
-  it('have no way in from the story, and no way out', () => {
+  it('are only joined to the mall', () => {
     const ids = new Set(contained.map((s) => s.id));
-    // refs.scenes holds every exit and every goto in the content
-    expect(refs.scenes.filter((s) => ids.has(s))).toEqual([]);
     expect(ids.has(START_SCENE)).toBe(false);
     expect(chapters.filter((c) => ids.has(c.state().scene))).toEqual([]);
-    for (const s of contained) expect(s.exits, s.id).toEqual([]);
+    for (const s of contained) expect(s.exits.filter((e) => e.to !== 'mall'), s.id).toEqual([]);
+    for (const s of Object.values(scenes)) if (s.id !== 'mall') expect(s.exits.filter((e) => ids.has(e.to)), s.id).toEqual([]);
   });
 });
 

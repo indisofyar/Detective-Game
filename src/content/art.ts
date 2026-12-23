@@ -12,6 +12,16 @@ export const art = {
   'bg.mall-entrance.b': 'art/backgrounds/mall-entrance-b.jpg',
   'bg.mall-entrance-dark': 'art/backgrounds/mall-entrance-dark.jpg',
 
+  // The mall's main hall in two halves, and what stands in it (layout in src/ui/mall.ts)
+  'bg.mall-left': 'art/backgrounds/mall-left.jpg',
+  'bg.mall-right': 'art/backgrounds/mall-right.jpg',
+  'prop.mall-hall-fountain': 'art/mall/fountain.png',
+  'prop.mall-hall-painting': 'art/mall/painting-covered.png',
+  'prop.mall-hall-palm': 'art/mall/palm.png',
+  'prop.mall-hall-bench': 'art/mall/bench.png',
+  'prop.mall-hall-directory': 'art/mall/directory.png',
+  'prop.mall-hall-bin': 'art/mall/bin.png',
+
   // B3 depth-sorted isometric foreground prop cutouts (transparent PNG)
   'prop.table-clues': 'art/b3/table-clues.png',
   'prop.table-stir-1': 'art/b3/stir-1.png',

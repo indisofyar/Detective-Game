@@ -71,6 +71,7 @@ button:disabled { cursor: default; }
   box-shadow: 0 4px 12px rgba(49, 42, 66, 0.28);
   transition: transform .12s;
 }
+.exit[hidden] { display: none; }
 .exit:hover { transform: translate(-50%, -54%) scale(1.03); }
 .exit span { white-space: nowrap; }
 .exit .arrow { font-size: 20px; color: var(--ochre); }

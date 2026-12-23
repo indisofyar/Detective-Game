@@ -189,6 +189,7 @@ async function explain(id, chips, wrongFirst) {
   if (!(await visible('.print.explained'))) fail(`"${id}" did not accept the right sentence`);
   await shot(`photo-${id}`);
 }
+const inMall = () => page.evaluate(() => window.__game.scene.id === 'mall');
 const closeNotebook = () => page.locator('.nb-close').click();
 async function talkCard(label) {
   const card = page.locator('.card.topic', { hasText: label });
@@ -292,16 +293,17 @@ if (part !== 'restaurant') {
   await showClue('Ottavio');
   await leave();
 
-  // Leaving the entrance ends this part
+  // Leaving the entrance opens up the mall
   await page.locator('[data-exit="mall"]').click();
-  for (let i = 0; i < 15 && !(await visible('.end-screen')); i++) {
+  for (let i = 0; i < 15 && !(await inMall()); i++) {
     await advance();
     await page.waitForTimeout(700);
   }
-  await shot('08-end');
+  await advance();
+  await shot('08-mall');
 }
 
-const ended = part === 'restaurant' || (await visible('.end-screen'));
+const ended = part === 'restaurant' || (await inMall());
 console.log(JSON.stringify({ ended, errors }, null, 2));
 
 // Phones: landscape, and held upright (the game turns itself sideways)

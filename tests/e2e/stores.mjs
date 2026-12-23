@@ -11,6 +11,8 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const url = process.argv[2] ?? 'http://localhost:4173/';
+// A third argument runs one part, so that the parts can run side by side: 'stores' or 'rooms-0' to 'rooms-2'.
+const part = process.argv[3];
 const out = 'test-results';
 mkdirSync(out, { recursive: true });
 const SAVE = 'tabby-slice-save-v3';
@@ -34,6 +36,7 @@ async function advance() {
     await page.waitForTimeout(80);
     if (await visible('.say')) {
       await page.locator('.say').click({ timeout: 1000 }).catch(() => {}); // finish typing
+      await page.waitForTimeout(40);
       const text = await page.locator('.say-text').textContent({ timeout: 1000 }).catch(() => null);
       if (text && lines.at(-1) !== text) lines.push(text);
       await page.waitForTimeout(40);
@@ -83,6 +86,7 @@ await page.goto(url);
 const save = JSON.stringify({ version: 2, scene: 'trattoria', flags: ['entered:trattoria'], words: ['bea'], photos: [], solved: [], tries: {}, played: [], film: 12 });
 await page.evaluate(([k, v]) => localStorage.setItem(k, v), [SAVE, save]);
 
+if (!part || part === 'stores') {
 // ---- Dead Cute, from the title screen's chapter list
 await page.goto(url);
 await page.getByRole('button', { name: 'Chapters' }).click({ timeout: 15000 });
@@ -157,6 +161,8 @@ await page.getByRole('button', { name: 'Title screen' }).click();
 await page.locator('.title-screen').waitFor({ timeout: 15000 });
 if ((await page.evaluate((k) => localStorage.getItem(k), SAVE)) !== save) fail('going back to the title screen changed the player’s save');
 
+}
+
 // ---- The other rooms, each from the chapter list: everybody, every topic and every thing in them
 const others = {
   brush: { who: 'alvin', topics: { 'Where were you at nine?': 'pale square', 'The Moaning Lizard': 'a Monday feels' }, things: { 'alvin-computer': 'steal a painting', easel: 'Because I Was Interrupted', 'paint-shelf': 'Regret' } },
@@ -166,7 +172,8 @@ const others = {
   luxe: { who: 'montegro', topics: { 'The Moaning Lizard': 'pin code', 'The boats': 'seasick', Alvin: 'at school' }, things: { 'luxe-desk': 'not one piece of paper', 'model-boats': 'rigging', 'round-window': 'moon', armchair: 'cocoa' } },
   'security-room': { topics: {}, things: { screens: 'fuzz', 'guard-desk': 'Wordwheel', 'cork-board': 'Gerald', 'guard-chair': 'dent' } },
 };
-for (const [id, { who, topics, things }] of Object.entries(others)) {
+const chosen = Object.entries(others).filter((_, i) => !part || part === `rooms-${i % 3}`);
+for (const [id, { who, topics, things }] of chosen) {
   await page.goto(`${url}?scene=${id}`);
   await page.waitForFunction((id) => window.__game?.scene.id === id, id, { timeout: 15000 });
   await page.waitForTimeout(500);

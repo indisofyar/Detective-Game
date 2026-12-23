@@ -292,10 +292,19 @@ const juce: Scene = {
   floor: { top: 505, bottom: 700 },
   spawn: [500, 600],
   onFirstEnter: [
-    { say: { who: 'narrator', text: 'A smoothie bar with a floor like half an orange. Behind the counter, a robot with a belly full of smoothie swivels round and lights up.' } },
+    { say: { who: 'narrator', text: 'A smoothie bar with a floor like half an orange. There’s nobody behind the counter, just a big robot arm holding a smoothie very carefully. A tablet on the bar lights up and smiles.' } },
     { talk: 'juce-robot' },
   ],
   hotspots: [
+    {
+      id: 'juice-arm',
+      label: 'Robot arm',
+      rect: [900, 200, 220, 200],
+      look: [{ say: [
+        { who: 'tabby', text: 'It’s taller than me, and it hasn’t spilled a drop.' },
+        { who: 'juce-robot', mood: 'delighted', text: 'THAT IS MY ARM. I ONLY NEED THE ONE.' },
+      ] }],
+    },
     {
       id: 'blenders',
       label: 'Blenders',
@@ -312,7 +321,7 @@ const juce: Scene = {
       ] }],
     },
   ],
-  characters: [{ character: 'juce-robot', at: [930, 560], height: 185, facing: 'right', conversation: 'juce-robot' }],
+  characters: [{ character: 'juce-robot', at: [930, 560], height: 70, facing: 'right', conversation: 'juce-robot' }],
   exits: [toMall('left')],
 };
 

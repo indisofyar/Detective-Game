@@ -417,7 +417,7 @@ const luxe: Scene = {
       look: [{ say: { who: 'tabby', mood: 'happy', text: 'I’d like to be reading Nancy Mew in that chair. With a cocoa. Forever.' } }],
     },
   ],
-  characters: [{ character: 'montegro', at: [980, 560], height: 205, facing: 'right', conversation: 'montegro' }],
+  characters: [{ character: 'montegro', at: [980, 560], height: 182, facing: 'right', conversation: 'montegro' }],
   exits: [{ to: 'luxe-hallway', label: 'Hallway', side: 'left', spawn: [840, 640] }],
 };
 

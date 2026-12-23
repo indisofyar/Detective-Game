@@ -491,7 +491,7 @@ function buildCloset(kit: StoreKit): StoreRoom {
 
 function buildLuxe(kit: StoreKit): StoreRoom {
   const r = room(kit, 'luxe');
-  r.person('montegro', 640, 492, 205, [545, 560], 430);
+  r.person('montegro', 640, 492, 182, [545, 560], 430);
   const desk = r.props.place('prop.luxe-desk', 745, 615, 300, 0.32);
   const chair = r.props.place('prop.luxe-armchair', 1010, 595, 165, 0.45);
   r.thing('luxe-desk', desk, [600, 630], [0, 0.35, 1, 1]);

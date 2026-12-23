@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import type { Effect } from '../engine/types';
+import { HALF_W, stageToUV } from './floor';
 
-// The two contained stores: Dead Cute (Zoe) and the sports store (Freya).
-// Room3D hands over a small kit of its own helpers; each builder places the
-// store's pictures and returns the parts that move.
+// The rooms off the mall: the stores, the janitor's closet, Montegro's office and
+// the security room. Room3D hands over a small kit of its own helpers; each builder
+// places the room's pictures and returns the parts that move. The shape of each
+// floor is in store-floors.ts.
 //
-// Every prop fills its picture edge to edge, so it is placed by its footprint on
-// the floor (u0..u1, v0..v1) and any picture with the same proportions fits.
+// Every prop fills its picture edge to edge. It is placed by its footprint on the
+// floor (u0..u1, v0..v1), or by where its picture stands on the stage.
 
 type UV = [number, number];
 type XY = [number, number];
@@ -38,9 +40,9 @@ export interface StoreKit {
 
 export interface StoreRoom {
   spawn: UV;
-  /** The side its door to the mall is on, once it has one. */
+  /** The side its doorway is on: the side Tabby comes in from. */
   doorSide?: 'left' | 'right';
-  /** Where Tabby uses the door, if not the usual spot by the back corner of a square room. */
+  /** Where Tabby uses the doorway. */
   door?: UV;
   /** Runs every frame. `tabby` is where she stands. */
   update(dt: number, time: number, reducedMotion: boolean, tabby: { x: number; y: number }): void;
@@ -83,6 +85,11 @@ class Clip {
   }
 }
 
+interface Placed {
+  rect: [number, number, number, number];
+  z: () => number;
+}
+
 /** Props with a long footprint: which side of one Tabby is on decides who is drawn in front. */
 class Props {
   private list: { mesh: THREE.Mesh; f: Footprint; z: number }[] = [];
@@ -111,6 +118,26 @@ class Props {
     return [x0, y1 - h, x1, y1];
   }
 
+  /**
+   * Stands a picture with its bottom middle at stage (x, y), `w` wide. `corner` is how
+   * far along the picture its front corner is (0 left, 1 right), which gives the
+   * footprint. Returns its stage rectangle and what's needed to use it.
+   */
+  place(artKey: string, x: number, y: number, w: number, corner = 0.5): Placed {
+    const { kit } = this;
+    const tex = kit.texture(artKey);
+    const img = tex.image as { width: number; height: number };
+    const h = (w * img.height) / img.width;
+    const [u1, v1] = stageToUV(x + (corner - 0.5) * w, y);
+    const f: Footprint = { u: [u1 - (corner * w) / HALF_W, u1], v: [v1 - ((1 - corner) * w) / HALF_W, v1] };
+    const z = depth(kit.toStage((f.u[0] + f.u[1]) / 2, (f.v[0] + f.v[1]) / 2)[1]);
+    const mesh = kit.sprite(tex, x, y, w, h, z);
+    kit.obstacle(f);
+    const entry = { mesh, f, z };
+    this.list.push(entry);
+    return { rect: [x - w / 2, y - h, x + w / 2, y], z: () => entry.mesh.position.z };
+  }
+
   /** The current depth of the nth prop added. */
   zOf(i: number): number {
     return this.list[i].mesh.position.z;
@@ -125,10 +152,19 @@ class Props {
 }
 
 export function buildStore(id: string, kit: StoreKit): StoreRoom | null {
-  if (id === 'dead-cute') return buildDeadCute(kit);
-  if (id === 'sports-store') return buildSportsStore(kit);
-  return null;
+  return builders[id]?.(kit) ?? null;
 }
+
+const builders: Record<string, (kit: StoreKit) => StoreRoom> = {
+  'dead-cute': buildDeadCute,
+  'sports-store': buildSportsStore,
+  brush: buildBrush,
+  techcrazee: buildTechCrazee,
+  juce: buildJuce,
+  'janitor-closet': buildCloset,
+  luxe: buildLuxe,
+  'security-room': buildSecurityRoom,
+};
 
 // =========================================================================
 // Dead Cute: Zoe behind her decks, a lit dance floor, racks of black clothes
@@ -140,7 +176,7 @@ function buildDeadCute(kit: StoreKit): StoreRoom {
   const S = kit.toStage;
 
   // The dance floor lies flat, so Tabby walks over it. Each square has its own light.
-  const floor: Footprint = { u: [0.1, 0.46], v: [0.42, 0.78] };
+  const floor: Footprint = { u: [0.27, 0.63], v: [0.31, 0.67] };
   const fl = kit.texture('prop.dance-floor');
   const [fx0] = S(floor.u[0], floor.v[1]);
   const [fx1] = S(floor.u[1], floor.v[0]);
@@ -163,37 +199,39 @@ function buildDeadCute(kit: StoreKit): StoreRoom {
       squares.push({ mat: mesh.material as THREE.MeshBasicMaterial, phase: (i * 5 + j * 3) % 7 });
     }
   }
-  const [cx, cy] = S(0.28, 0.6);
+  const [cx, cy] = S(0.45, 0.49);
   kit.tap([cx - 120, cy - 42, cx + 120, cy + 42], 'h:dance-floor');
-  kit.target('h:dance-floor', [0.28, 0.6], [cx, cy - 178], [cx, cy]);
+  kit.target('h:dance-floor', [0.45, 0.49], [cx, cy - 178], [cx, cy]);
 
-  // Purple light: off the neon sign, and washing up from the dance floor
-  const neon = kit.light(violet, [[670, 62], [955, 128], [955, 250], [670, 184]], -18, 0.5);
+  // Purple light: off the neon heart, and washing up from the dance floor
+  const neon = kit.light(pink, [[540, 110], [665, 110], [665, 250], [540, 250]], -18, 0.5);
   const wash = kit.light(violet, [[fx0 - 60, fy0 - 170], [fx1 + 60, fy0 - 170], [fx1 + 60, fy1 + 30], [fx0 - 60, fy1 + 30]], -17, 0.1);
 
   // Zoe behind the deck
-  const [zx, zy] = S(0.26, 0.13);
+  const [zx, zy] = S(-0.17, 0.5);
   kit.actor('zoe', zx, zy, 178, depth(zy));
-  const deck = props.add('prop.dj-deck', { u: [0.13, 0.45], v: [0.2, 0.32] });
-  kit.obstacle({ u: [0.1, 0.45], v: [0.05, 0.2] }); // nobody squeezes in behind the deck with her
+  const deck = props.add('prop.dj-deck', { u: [-0.3, 0.02], v: [0.57, 0.69] });
+  kit.obstacle({ u: [-0.35, 0.02], v: [0.4, 0.57] }); // nobody squeezes in behind the deck with her
   kit.tap([zx - 62, zy - 176, zx + 62, deck[1] + 26], 'c:zoe');
-  kit.target('c:zoe', [0.52, 0.3], [zx, zy - 186]);
+  kit.target('c:zoe', [0.13, 0.5], [zx, zy - 186]);
   kit.tap([deck[0], deck[1] + 26, deck[2], deck[3]], 'h:dj-deck');
-  kit.target('h:dj-deck', [0.36, 0.4], [(deck[0] + deck[2]) / 2, deck[1] + 10], [(deck[0] + deck[2]) / 2 + 30, deck[1] + 96], () => props.zOf(0));
+  kit.target('h:dj-deck', [-0.06, 0.8], [(deck[0] + deck[2]) / 2, deck[1] + 10], [(deck[0] + deck[2]) / 2 + 30, deck[1] + 96], () => props.zOf(0));
 
-  // One rack along the right wall, and its mirror image along the front-right edge
-  const rackA = props.add('prop.clothes-rack', { u: [0.53, 0.79], v: [0.1, 0.2] });
-  const rackB = props.add('prop.clothes-rack', { u: [0.82, 0.92], v: [0.52, 0.78] }, { mirror: true });
+  // One rack along the back wall, and one along the front edge
+  const rackA = props.add('prop.clothes-rack', { u: [0.0, 0.26], v: [0.0, 0.1] });
+  const rackB = props.add('prop.clothes-rack', { u: [0.94, 1.2], v: [0.6, 0.7] });
   kit.tap(rackA, 'h:clothes-racks');
   kit.tap(rackB, 'h:clothes-racks');
-  kit.target('h:clothes-racks', [0.7, 0.34], [(rackA[0] + rackA[2]) / 2, rackA[1] - 6], [(rackA[0] + rackA[2]) / 2, (rackA[1] + rackA[3]) / 2], () => props.zOf(1));
+  kit.target('h:clothes-racks', [0.14, 0.22], [(rackA[0] + rackA[2]) / 2, rackA[1] - 6], [(rackA[0] + rackA[2]) / 2, (rackA[1] + rackA[3]) / 2], () => props.zOf(1));
 
   // Dial spun: the whole floor swells purple, twice, slowly enough to be easy on the eyes.
   let flash = 0;
   const flashClip = new Clip((k) => (flash = k < 1 ? Math.sin(k * Math.PI * 2) ** 2 : 0));
 
   return {
-    spawn: [0.8, 0.36],
+    doorSide: 'right',
+    door: stageToUV(1015, 515),
+    spawn: stageToUV(975, 565),
     update(dt, time, reduced, tabby) {
       flashClip.update(dt);
       for (const s of squares) {
@@ -213,7 +251,7 @@ function buildDeadCute(kit: StoreKit): StoreRoom {
 }
 
 // =========================================================================
-// The sports store: a perfect pyramid, and Freya halfway up a ladder
+// DeKittyLon: a perfect pyramid, and Freya halfway up a ladder
 // =========================================================================
 
 /** How far up the ladder Freya's feet are, in stage px. */
@@ -226,7 +264,7 @@ function buildSportsStore(kit: StoreKit): StoreRoom {
   const S = kit.toStage;
 
   // The pyramid, with the top box as its own picture so it can be nudged
-  const base: Footprint = { u: [0.16, 0.46], v: [0.34, 0.64] };
+  const base: Footprint = { u: [0.3, 0.6], v: [0.33, 0.63] };
   const pyr = props.add('prop.shoe-pyramid', base);
   const boxTex = kit.texture('prop.shoe-box');
   const boxImg = boxTex.image as { width: number; height: number };
@@ -242,25 +280,26 @@ function buildSportsStore(kit: StoreKit): StoreRoom {
   const midY = (pyr[1] + pyr[3]) / 2;
   kit.tap([pyr[0] + 20, midY - 14, pyr[2] - 20, pyr[3]], 'h:shoe-pyramid');
   kit.tap([bx - 70, boxY - boxH, bx + 70, midY - 14], 'h:shoe-pyramid');
-  kit.target('h:shoe-pyramid', [0.4, 0.73], [bx, boxY - boxH - 8], [bx, midY + 6], () => props.zOf(0));
+  kit.target('h:shoe-pyramid', [0.52, 0.73], [bx, boxY - boxH - 8], [bx, midY + 6], () => props.zOf(0));
 
-  // The ladder stands against the shelves; its picture is upright, not on a footprint
-  const [lx, ly] = S(0.55, 0.16);
+  // The ladder stands against the wall by the shoe shelf; its picture is upright, not on a footprint
+  const [lx, ly] = [805, 408];
+  const [lu, lv] = stageToUV(lx, ly);
   const ladderTex = kit.texture('prop.store-ladder');
   const ladderImg = ladderTex.image as { width: number; height: number };
   const ladderH = 222;
   const ladderW = (ladderH * ladderImg.width) / ladderImg.height;
   kit.sprite(ladderTex, lx, ly + 7, ladderW, ladderH, depth(ly - 6));
-  kit.obstacle({ u: [0.47, 0.63], v: [0.06, 0.19] });
+  kit.obstacle({ u: [lu - 0.08, lu + 0.08], v: [lv - 0.1, lv + 0.03] });
   const perch: XY = [lx - 24, ly - FREYA_STEP];
   const freya = kit.actor('freya', perch[0], perch[1], FREYA_HEIGHT, depth(ly));
   kit.tap([lx - 62, perch[1] - FREYA_HEIGHT, lx + 62, perch[1]], 'c:freya');
-  kit.target('c:freya', [0.6, 0.3], [perch[0], perch[1] - FREYA_HEIGHT + 4]);
+  kit.target('c:freya', [lu + 0.05, lv + 0.17], [perch[0], perch[1] - FREYA_HEIGHT + 4]);
   kit.tap([lx - ladderW / 2, perch[1] + 2, lx + ladderW / 2, ly + 8], 'h:ladder');
-  kit.target('h:ladder', [0.52, 0.28], [lx, perch[1] - 6], [lx, ly - 34], () => depth(ly - 6));
+  kit.target('h:ladder', [lu - 0.03, lv + 0.15], [lx, perch[1] - 6], [lx, ly - 34], () => depth(ly - 6));
 
-  const baskets = props.add('prop.ball-baskets', { u: [0.79, 0.92], v: [0.5, 0.8] });
-  kit.tap(baskets, undefined, [0.72, 0.66]);
+  const baskets = props.add('prop.ball-baskets', { u: [-0.11, 0.02], v: [0.6, 0.9] });
+  kit.tap(baskets, undefined, [0.14, 0.78]);
 
   const placeBox = () => {
     topBox.position.set(home.x + nudged * 13, home.y - nudged * 2, topBox.position.z);
@@ -290,7 +329,9 @@ function buildSportsStore(kit: StoreKit): StoreRoom {
   const clips = [nudgeClip, down, fix, back];
 
   return {
-    spawn: [0.8, 0.34],
+    doorSide: 'right',
+    door: stageToUV(985, 480),
+    spawn: stageToUV(925, 545),
     update(dt, _time, _reduced, tabby) {
       for (const c of clips) c.update(dt);
       const tz = depth(S(tabby.x, tabby.y)[1]);
@@ -311,4 +352,136 @@ function buildSportsStore(kit: StoreKit): StoreRoom {
       }
     },
   };
+}
+
+// =========================================================================
+// The rooms where only the people (and one robo vacuum) move
+// =========================================================================
+
+/** The parts these rooms share: a backdrop, props that sort, people and things painted on the walls. */
+function room(kit: StoreKit, id: string) {
+  kit.backdrop(`bg.${id}`);
+  const props = new Props(kit);
+  const at = ([x, y]: XY): UV => stageToUV(x, y);
+  return {
+    props,
+    /** Someone with their feet at stage (x, y). Tabby talks to them from `stand`. Their tap area ends at `bottom`, the top of anything in front of them. */
+    person(who: string, x: number, y: number, height: number, stand: XY, bottom = y): void {
+      kit.actor(who, x, y, height, depth(y));
+      const [u, v] = at([x, y]);
+      kit.obstacle({ u: [u - 0.06, u + 0.06], v: [v - 0.06, v + 0.06] });
+      kit.tap([x - height * 0.33, y - height, x + height * 0.33, bottom], `c:${who}`);
+      kit.target(`c:${who}`, at(stand), [x, y - height - 8]);
+    },
+    /** A thing to look at that stands in the room. `part` narrows its tap area to part of the picture. */
+    thing(key: string, p: Placed, stand: XY, part: [number, number, number, number] = [0, 0, 1, 1]): void {
+      const [x0, y0, x1, y1] = p.rect;
+      const [w, h] = [x1 - x0, y1 - y0];
+      const r: [number, number, number, number] = [x0 + part[0] * w, y0 + part[1] * h, x0 + part[2] * w, y0 + part[3] * h];
+      kit.tap(r, `h:${key}`);
+      kit.target(`h:${key}`, at(stand), [(r[0] + r[2]) / 2, r[1] - 6], [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2], p.z);
+    },
+    /** A thing to look at that is part of the room's painting. */
+    painted(key: string, r: [number, number, number, number], stand: XY): void {
+      kit.tap(r, `h:${key}`);
+      kit.target(`h:${key}`, at(stand), [(r[0] + r[2]) / 2, r[1] - 6]);
+    },
+    /** What every one of these rooms returns. */
+    done(doorSide: 'left' | 'right', door: XY, spawn: XY, update: StoreRoom['update'] = () => {}): StoreRoom {
+      return {
+        spawn: at(spawn),
+        doorSide,
+        door: at(door),
+        update(dt, time, reduced, tabby) {
+          props.sort(tabby, depth(kit.toStage(tabby.x, tabby.y)[1]));
+          update(dt, time, reduced, tabby);
+        },
+        play: async () => {},
+      };
+    },
+  };
+}
+
+function buildBrush(kit: StoreKit): StoreRoom {
+  const r = room(kit, 'brush');
+  const easel = r.props.place('prop.easel', 470, 425, 108);
+  r.person('alvin', 640, 420, 205, [600, 500]);
+  const counter = r.props.place('prop.art-counter', 935, 490, 290, 0.22);
+  r.thing('easel', easel, [480, 480]);
+  r.thing('alvin-computer', counter, [800, 530], [0, 0.1, 0.55, 0.6]);
+  r.painted('paint-shelf', [905, 135, 1090, 310], [1085, 470]);
+  return r.done('left', [235, 440], [320, 510]);
+}
+
+function buildTechCrazee(kit: StoreKit): StoreRoom {
+  const r = room(kit, 'techcrazee');
+  r.person('marcus', 760, 480, 165, [690, 545]);
+  const bench = r.props.place('prop.tech-bench', 945, 585, 260, 0.6);
+  r.thing('workbench', bench, [790, 580]);
+  r.painted('old-tvs', [830, 262, 1130, 405], [1030, 490]);
+
+  // The robo vacuum goes round and round a small patch of floor, a little too fast at the corners.
+  const [cx, cy] = [530, 545];
+  const tex = kit.texture('prop.robo-vacuum');
+  const img = tex.image as { width: number; height: number };
+  const w = 96;
+  const vacuum = kit.sprite(tex, cx, cy, w, (w * img.height) / img.width, depth(cy));
+  const home = vacuum.position.clone();
+  let vz = depth(cy);
+  kit.tap([cx - 90, cy - 85, cx + 90, cy + 25], 'h:robo-vacuum');
+  kit.target('h:robo-vacuum', stageToUV(cx + 10, cy + 65), [cx, cy - 92], [cx, cy - 30], () => vz);
+  const [vu, vv] = stageToUV(cx, cy - 12);
+  kit.obstacle({ u: [vu - 0.1, vu + 0.1], v: [vv - 0.1, vv + 0.1] });
+  return r.done('left', [255, 480], [310, 535], (_dt, time, reduced) => {
+    const a = reduced ? 0 : time * 0.9 + Math.sin(time * 1.8) * 0.25;
+    const y = Math.sin(a) * 15;
+    vacuum.position.x = home.x + Math.cos(a) * 45;
+    vacuum.position.y = home.y - y;
+    vacuum.position.z = vz = depth(cy + y);
+  });
+}
+
+function buildJuce(kit: StoreKit): StoreRoom {
+  const r = room(kit, 'juce');
+  r.person('juce-robot', 790, 440, 185, [600, 545], 345);
+  const bar = r.props.place('prop.smoothie-bar', 800, 545, 330);
+  r.thing('blenders', bar, [705, 590], [0.12, 0, 0.5, 0.45]);
+  r.painted('fruit-jars', [930, 212, 1085, 320], [1010, 440]);
+  r.props.place('prop.bar-stool', 850, 612, 62);
+  r.props.place('prop.bar-stool', 960, 585, 62);
+  return r.done('left', [420, 520], [470, 575]);
+}
+
+function buildCloset(kit: StoreKit): StoreRoom {
+  const r = room(kit, 'janitor-closet');
+  const bucket = r.props.place('prop.mop-bucket', 610, 560, 92);
+  const boxes = r.props.place('prop.box-stack', 890, 585, 92);
+  r.painted('smudge', [672, 290, 762, 390], [715, 535]);
+  r.thing('mop-bucket', bucket, [660, 600]);
+  r.thing('boxes', boxes, [800, 590]);
+  r.painted('closet-floor', [640, 612, 750, 654], [600, 640]);
+  return r.done('left', [410, 580], [480, 602]);
+}
+
+function buildLuxe(kit: StoreKit): StoreRoom {
+  const r = room(kit, 'luxe');
+  r.person('montegro', 640, 492, 205, [545, 560], 430);
+  const desk = r.props.place('prop.luxe-desk', 745, 615, 300, 0.32);
+  const chair = r.props.place('prop.luxe-armchair', 1010, 595, 165, 0.45);
+  r.thing('luxe-desk', desk, [600, 630], [0, 0.35, 1, 1]);
+  r.thing('armchair', chair, [930, 630]);
+  r.painted('model-boats', [850, 262, 1095, 395], [900, 495]);
+  r.painted('round-window', [500, 130, 750, 345], [520, 480]);
+  return r.done('left', [270, 530], [345, 590]);
+}
+
+function buildSecurityRoom(kit: StoreKit): StoreRoom {
+  const r = room(kit, 'security-room');
+  const desk = r.props.place('prop.guard-desk', 470, 585, 280, 0.66);
+  const chair = r.props.place('prop.guard-chair', 670, 535, 100);
+  r.painted('screens', [160, 150, 740, 400], [600, 500]);
+  r.thing('guard-desk', desk, [560, 610]);
+  r.thing('guard-chair', chair, [740, 570]);
+  r.painted('cork-board', [775, 222, 915, 338], [840, 495]);
+  return r.done('right', [985, 520], [900, 560]);
 }

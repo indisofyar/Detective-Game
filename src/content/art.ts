@@ -2,6 +2,9 @@
 // Every entry is preloaded and decoded upfront before the game starts.
 
 export const art = {
+  // The round restaurant (1920 x 1080; layout in src/ui/restaurant.ts)
+  'bg.trattoria-round': 'art/backgrounds/trattoria-round.jpg',
+
   // Empty B3 torn-paper isometric diorama room plates (16:9, A/B hand-drawn boil frames)
   'bg.trattoria': 'art/backgrounds/trattoria.jpg',
   'bg.trattoria.b': 'art/backgrounds/trattoria-b.jpg',
@@ -13,6 +16,11 @@ export const art = {
   'prop.table-clues': 'art/b3/table-clues.png',
   'prop.table-candle': 'art/b3/table-candle.png',
   'prop.table-shakers': 'art/b3/table-shakers.png',
+  // Tabby and Bea's dinner in the cold open: the same table three times, so it can be swapped
+  'prop.dinner-both': 'art/b3/dinner-both.png',
+  'prop.dinner-tabby': 'art/b3/dinner-tabby.png',
+  'prop.dinner-under': 'art/b3/dinner-under.png',
+  'prop.earring': 'art/b3/earring.png',
   'prop.mall-bench': 'art/b3/mall-bench.png',
   'prop.mall-palm': 'art/b3/mall-palm.png',
   'prop.water-glass': 'art/b3/water-glass.png',
@@ -67,8 +75,7 @@ export const art = {
   'photo.dinner-2': 'art/photos/dinner-2.jpg',
   'photo.dinner-3': 'art/photos/dinner-3.jpg',
 
-  // The contained stores (src/content/stores.ts). Stand-ins drawn by
-  // tools/make-store-placeholders.mjs until the paintings are saved over them.
+  // The contained stores (src/content/stores.ts).
   'bg.dead-cute': 'art/backgrounds/dead-cute.jpg',
   'prop.dj-deck': 'art/b3/dj-deck.png',
   'prop.dance-floor': 'art/b3/dance-floor.png',

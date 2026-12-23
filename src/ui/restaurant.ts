@@ -24,22 +24,22 @@ export function wallFoot(x: number): number {
   return FLOOR_ELLIPSE.cy - FLOOR_ELLIPSE.ry * Math.sqrt(Math.max(0, 1 - t * t));
 }
 
-/** The size each table picture is drawn at, chairs included. */
-export const TABLE = { w: 200, h: 134 };
+/** The size each table picture is drawn at, chairs and candle included. */
+export const TABLE = { w: 164, h: 154 };
 /** The table Tabby wakes under. */
 export const CLUE_TABLE: Pt = [813, 517];
 /** The other tables, back row first. */
 export const TABLES: Pt[] = [[482, 520], [1069, 582], [133, 885], [494, 971], [816, 967], [1170, 877]];
 
-export const WINDOWS: Box[] = [[403, 115, 524, 308], [612, 110, 732, 303]];
-export const KITCHEN_DOOR: Box = [184, 207, 327, 500];
-export const OVEN: Box = [-215, 98, 177, 707];
-export const OVEN_MOUTH: Pt = [-10, 455];
-export const VOLCANO: Box = [782, 152, 890, 236];
-export const GONDOLA: Box = [950, 222, 1062, 322];
-export const OTTAVIO: Box = [1106, 240, 1200, 372];
-export const EXIT: Box = [1282, 281, 1425, 594];
-export const PODIUM: Box = [1349, 553, 1448, 716];
+export const WINDOWS: Box[] = [[396, 126, 521, 321], [605, 118, 731, 311]];
+export const KITCHEN_DOOR: Box = [178, 219, 324, 511];
+export const OVEN: Box = [-221, 110, 180, 706];
+export const OVEN_MOUTH: Pt = [5, 468];
+export const VOLCANO: Box = [794, 209, 915, 304];
+export const GONDOLA: Box = [961, 235, 1073, 342];
+export const OTTAVIO: Box = [1114, 264, 1207, 388];
+export const EXIT: Box = [1274, 292, 1426, 611];
+export const PODIUM: Box = [1345, 556, 1449, 721];
 
 /** Where Tabby stands, in floor (u, v). */
 export const STAND = {

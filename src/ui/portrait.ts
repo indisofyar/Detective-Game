@@ -31,6 +31,22 @@ const FACES: Record<string, Face> = {
   'portrait.zoe.neutral': { eyes: [135, 158], chin: 240 },
   'portrait.zoe.excited': { eyes: [137, 133], chin: 215 },
   'portrait.zoe.sheepish': { eyes: [133, 170], chin: 250 },
+  'portrait.alvin.neutral': { eyes: [211, 67], chin: 225 },
+  'portrait.alvin.dreamy': { eyes: [217, 55], chin: 235 },
+  'portrait.alvin.worried': { eyes: [192, 74], chin: 235 },
+  'portrait.alex.neutral': { eyes: [187, 95], chin: 265 },
+  'portrait.alex.performing': { eyes: [172, 52], chin: 245 },
+  'portrait.alex.worried': { eyes: [139, 93], chin: 275 },
+  'portrait.marcus.neutral': { eyes: [218, 152], chin: 260 },
+  'portrait.marcus.thrilled': { eyes: [155, 105], chin: 250 },
+  'portrait.marcus.suspicious': { eyes: [160, 160], chin: 270 },
+  'portrait.montegro.neutral': { eyes: [200, 129], chin: 230 },
+  'portrait.montegro.surprised': { eyes: [147, 129], chin: 225 },
+  'portrait.montegro.sad': { eyes: [140, 152], chin: 240 },
+  'portrait.juce-robot.neutral': { eyes: [222, 129], chin: 230 },
+  'portrait.juce-robot.glitching': { eyes: [179, 136], chin: 230 },
+  // Its hands are up beside its head: measured from the head alone, so they don't shrink its other moods
+  'portrait.juce-robot.delighted': { eyes: [186, 122], chin: 45 },
 };
 
 /** The circle, measured from the eyes. */

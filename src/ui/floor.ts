@@ -19,9 +19,14 @@ export const EDGE = 0.1;
 const FAR_EDGE = 0.09;
 
 export interface FloorPlan {
-  shape: 'rect' | 'round';
+  shape: 'rect' | 'round' | 'poly';
   uMax: number;
   vMax: number;
+  /** Where the floor starts, for a room that reaches past the back corner. 0 if left out. */
+  uMin?: number;
+  vMin?: number;
+  /** The corners of a 'poly' floor in order, within uMin..uMax and vMin..vMax. Dents are fine. */
+  points?: [number, number][];
   /** Everything the room painting covers, in stage px. The camera never shows past it. */
   bounds: { x0: number; y0: number; x1: number; y1: number };
 }
@@ -55,6 +60,7 @@ export function stageToUV(sx: number, sy: number): [number, number] {
 /** True if (u, v) is far enough inside the walls to stand on. A round floor is the ellipse that fills uMax by vMax. */
 export function onFloor(f: FloorPlan, u: number, v: number): boolean {
   if (f.shape === 'round') return roundness(f, u, v) <= 1 + 1e-9;
+  if (f.shape === 'poly') return inPoly(f.points!, u, v) && polyEdges(f.points!, u, v).every((e) => e.d >= EDGE - 1e-9);
   return u >= EDGE && u <= f.uMax - FAR_EDGE && v >= EDGE && v <= f.vMax - FAR_EDGE;
 }
 
@@ -65,7 +71,67 @@ export function clampToFloor(f: FloorPlan, u: number, v: number): [number, numbe
     if (k <= 1) return [u, v];
     return [f.uMax / 2 + (u - f.uMax / 2) / k, f.vMax / 2 + (v - f.vMax / 2) / k];
   }
+  if (f.shape === 'poly') return onFloor(f, u, v) ? [u, v] : nearestInPoly(f, u, v);
   return [clamp(u, EDGE, f.uMax - FAR_EDGE), clamp(v, EDGE, f.vMax - FAR_EDGE)];
+}
+
+function inPoly(pts: [number, number][], u: number, v: number): boolean {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [au, av] = pts[i];
+    const [bu, bv] = pts[j];
+    if (av > v !== bv > v && u < ((bu - au) * (v - av)) / (bv - av) + au) inside = !inside;
+  }
+  return inside;
+}
+
+/** The nearest point of every wall to (u, v), and how far off it is. */
+function polyEdges(pts: [number, number][], u: number, v: number): { d: number; at: [number, number]; n: [number, number] }[] {
+  return pts.map(([au, av], i) => {
+    const [bu, bv] = pts[(i + 1) % pts.length];
+    const len = Math.hypot(bu - au, bv - av);
+    const t = clamp(((u - au) * (bu - au) + (v - av) * (bv - av)) / (len * len), 0, 1);
+    const at: [number, number] = [au + (bu - au) * t, av + (bv - av) * t];
+    return { d: Math.hypot(u - at[0], v - at[1]), at, n: [-(bv - av) / len, (bu - au) / len] };
+  });
+}
+
+/** The nearest spot to stand: just inside a wall, in a corner between two, or round the tip of a dent. */
+function nearestInPoly(f: FloorPlan, u: number, v: number): [number, number] {
+  const pts = f.points!;
+  const spots: [number, number][] = [];
+  const gap = EDGE + 1e-6;
+  const edges = polyEdges(pts, u, v);
+  for (const { at, n } of edges) {
+    spots.push([at[0] + n[0] * gap, at[1] + n[1] * gap], [at[0] - n[0] * gap, at[1] - n[1] * gap]);
+    const d = Math.hypot(u - at[0], v - at[1]);
+    if (d > 1e-9) spots.push([at[0] + ((u - at[0]) / d) * gap, at[1] + ((v - at[1]) / d) * gap]);
+  }
+  // Where the lines just inside any two walls cross
+  for (const side of [1, -1]) {
+    const lines = edges.map(({ n }, i) => ({ n, c: n[0] * pts[i][0] + n[1] * pts[i][1] + side * gap }));
+    lines.forEach((a, i) => {
+      for (const b of lines.slice(i + 1)) {
+        const det = a.n[0] * b.n[1] - a.n[1] * b.n[0];
+        if (Math.abs(det) > 1e-6) spots.push([(a.c * b.n[1] - b.c * a.n[1]) / det, (a.n[0] * b.c - b.n[0] * a.c) / det]);
+      }
+    });
+  }
+  let best: [number, number] = [((f.uMin ?? 0) + f.uMax) / 2, ((f.vMin ?? 0) + f.vMax) / 2];
+  let bestD = Infinity;
+  for (const p of spots) {
+    const d = Math.hypot(p[0] - u, p[1] - v);
+    if (d < bestD && onFloor(f, ...p)) {
+      best = p;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+/** True if the room is no bigger than the screen, so the camera has nowhere to go. */
+export function fitsScreen({ bounds: { x0, y0, x1, y1 } }: FloorPlan): boolean {
+  return x1 - x0 <= STAGE_W && y1 - y0 <= STAGE_H;
 }
 
 /** 0 at the middle of a round floor, 1 as near the wall as Tabby can stand. */
@@ -78,7 +144,7 @@ function roundness(f: FloorPlan, u: number, v: number): number {
  * stage px x, y) in view, without showing anything past the room painting.
  */
 export function cameraOffset(f: FloorPlan, x: number, y: number, zoom: number): [number, number] {
-  if (f === SCREEN_FLOOR) {
+  if (fitsScreen(f)) {
     // Only leans toward her when zoomed in.
     if (zoom <= 1.01) return [0, 0];
     return [clamp((x - STAGE_W / 2) * 0.35, -140, 140), clamp((y - STAGE_H / 2) * 0.35, -80, 80)];

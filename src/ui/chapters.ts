@@ -15,9 +15,11 @@ export function chapterColumns(onChapter: (c: Chapter) => void, onRoom: (r: Room
     ),
     h('div', { class: 'chapter-col' },
       h('h3', { class: 'chapter-col-head' }, 'Other rooms'),
-      ...rooms.map((r) =>
-        h('button', { class: 'chapter-btn room-btn', onclick: () => onRoom(r) },
-          h('span', { class: 'chapter-text' }, h('b', {}, r.title), h('small', {}, r.sub)),
+      h('div', { class: 'room-grid' },
+        ...rooms.map((r) =>
+          h('button', { class: 'chapter-btn room-btn', onclick: () => onRoom(r) },
+            h('span', { class: 'chapter-text' }, h('b', {}, r.title), h('small', {}, r.sub)),
+          ),
         ),
       ),
     ),

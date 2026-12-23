@@ -9,6 +9,7 @@ import {
   type FloorPlan,
   HALF_H,
   HALF_W,
+  fitsScreen,
   onFloor,
   SCREEN_FLOOR,
   STAGE_H,
@@ -18,6 +19,7 @@ import {
   WALK_SPEED,
   walkStep,
 } from './floor';
+import { storeFloors } from './store-floors';
 import { buildStore, type StoreKit, type StoreRoom } from './stores3d';
 import {
   makeDoorwayLightTexture,
@@ -277,7 +279,7 @@ export class Room3D {
 
   /** The floor of a scene's room. */
   static floorFor(sceneId: string): FloorPlan {
-    return sceneId === 'trattoria' ? layout.RESTAURANT_FLOOR : SCREEN_FLOOR;
+    return sceneId === 'trattoria' ? layout.RESTAURANT_FLOOR : (storeFloors[sceneId] ?? SCREEN_FLOOR);
   }
 
   private getArtTexture(artKey: string): THREE.Texture {
@@ -942,9 +944,9 @@ export class Room3D {
     const [px, py] = uvToStage(this.pos.x, this.pos.y);
     let [offX, offY] = cameraOffset(this.floor, ...(this.focus ?? [px, py]), this.camZoom);
     // At the front of a big room she'd be behind the dialogue card: look lower, past the edge of the floor.
-    if (this.captioned && !this.focus && this.floor !== SCREEN_FLOOR) offY += Math.max(0, py - offY - CAPTION_TOP);
+    if (this.captioned && !this.focus && !fitsScreen(this.floor)) offY += Math.max(0, py - offY - CAPTION_TOP);
     // A new room starts on Tabby instead of sliding over to her.
-    const follow = this.camSnap || reducedMotion ? 1 : this.floor === SCREEN_FLOOR ? k : Math.min(1, dt * 4);
+    const follow = this.camSnap || reducedMotion ? 1 : fitsScreen(this.floor) ? k : Math.min(1, dt * 4);
     this.camSnap = false;
     if (move) {
       this.camOffsetX = move.x + (offX - move.x) * move.k;
@@ -1317,10 +1319,12 @@ export class Room3D {
     if (this.clearLine(start, goal)) return [goal];
 
     // n columns along u by m rows along v
-    const n = Math.floor((this.floor.uMax - 2 * EDGE) / GRID + 1e-6) + 1;
-    const m = Math.floor((this.floor.vMax - 2 * EDGE) / GRID + 1e-6) + 1;
-    const cell = (x: number, count: number) => Math.max(0, Math.min(count - 1, Math.round((x - EDGE) / GRID)));
-    const at = (i: number): [number, number] => [EDGE + (i % n) * GRID, EDGE + Math.floor(i / n) * GRID];
+    const u0 = (this.floor.uMin ?? 0) + EDGE;
+    const v0 = (this.floor.vMin ?? 0) + EDGE;
+    const n = Math.floor((this.floor.uMax - EDGE - u0) / GRID + 1e-6) + 1;
+    const m = Math.floor((this.floor.vMax - EDGE - v0) / GRID + 1e-6) + 1;
+    const cell = (x: number, from: number, count: number) => Math.max(0, Math.min(count - 1, Math.round((x - from) / GRID)));
+    const at = (i: number): [number, number] => [u0 + (i % n) * GRID, v0 + Math.floor(i / n) * GRID];
     const free = (i: number) => {
       const [cu, cv] = at(i);
       return this.isFree(cu, cv);
@@ -1328,8 +1332,8 @@ export class Room3D {
     // The closest cell she can walk straight to. The nearest one may be off the
     // floor, as grid cells don't line up with a curved wall.
     const snap = (p: [number, number]) => {
-      const i0 = cell(p[0], n);
-      const j0 = cell(p[1], m);
+      const i0 = cell(p[0], u0, n);
+      const j0 = cell(p[1], v0, m);
       let best = j0 * n + i0;
       let bestD = Infinity;
       for (let j = Math.max(0, j0 - 3); j <= Math.min(m - 1, j0 + 3); j++) {
@@ -1964,7 +1968,7 @@ export class Room3D {
   }
 
   // =========================================================================
-  // Contained stores (Dead Cute, the sports store): built in stores3d.ts
+  // Contained rooms (the stores, the closet, the offices): built in stores3d.ts
   // =========================================================================
 
   private storeKit(): StoreKit {

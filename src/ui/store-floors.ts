@@ -1,0 +1,61 @@
+import { STAGE_H, STAGE_W, stageToUV, type FloorPlan } from './floor';
+
+// The shape of each room's floor, traced from its painting in stage px (the same
+// px as the 1280 x 720 screen), going round the edge. See the mall's floor plan.
+
+const outlines: Record<string, [number, number][]> = {
+  // A blob of paint
+  brush: [
+    [75, 509], [86, 453], [140, 400], [232, 355], [356, 320], [502, 299], [659, 293], [814, 303], [956, 328],
+    [1073, 365], [1156, 413], [1199, 467], [1198, 523], [1141, 575], [1005, 605], [848, 606], [761, 629],
+    [657, 675], [505, 688], [357, 670], [232, 636], [140, 590], [86, 537],
+  ],
+  // A diamond with a bite out of the back
+  techcrazee: [
+    [75, 499], [446, 375], [640, 439], [834, 375], [1205, 499], [640, 688],
+  ],
+  // Half an orange, flat side to the mall
+  juce: [
+    [75, 592], [918, 310], [1073, 376], [1173, 449], [1205, 522], [1168, 589], [1066, 641], [908, 676],
+    [709, 688], [490, 677], [271, 644],
+  ],
+  // A squeezed-in wedge
+  'janitor-closet': [
+    [260, 593], [583, 485], [811, 485], [1020, 554], [545, 688],
+  ],
+  // A long six-sided room
+  luxe: [
+    [75, 562], [452, 436], [828, 436], [1205, 562], [828, 688], [452, 688],
+  ],
+  // A fan, with the screens round its curve
+  'security-room': [
+    [130, 517], [190, 499], [256, 484], [327, 470], [402, 460], [480, 453], [559, 448], [640, 447],
+    [721, 448], [800, 453], [878, 460], [953, 470], [1024, 484], [1090, 499], [1150, 517], [640, 688],
+  ],
+  // A lopsided six-sided room
+  'dead-cute': [
+    [75, 383], [292, 310], [727, 339], [1205, 586], [901, 688], [162, 528],
+  ],
+  // A running track
+  'sports-store': [
+    [75, 422], [131, 369], [251, 328], [411, 310], [579, 316], [723, 346], [1149, 493], [1205, 547],
+    [1186, 604], [1096, 652], [953, 682], [784, 688], [624, 669], [184, 527], [94, 479],
+  ],
+};
+
+function floorOf(outline: [number, number][]): FloorPlan {
+  const points = outline.map(([x, y]) => stageToUV(x, y));
+  const us = points.map((p) => p[0]);
+  const vs = points.map((p) => p[1]);
+  return {
+    shape: 'poly',
+    points,
+    uMin: Math.min(...us),
+    vMin: Math.min(...vs),
+    uMax: Math.max(...us),
+    vMax: Math.max(...vs),
+    bounds: { x0: 0, y0: 0, x1: STAGE_W, y1: STAGE_H },
+  };
+}
+
+export const storeFloors: Record<string, FloorPlan> = Object.fromEntries(Object.entries(outlines).map(([id, o]) => [id, floorOf(o)]));

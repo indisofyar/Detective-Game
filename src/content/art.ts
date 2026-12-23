@@ -17,6 +17,7 @@ export const art = {
   'prop.table-stir-1': 'art/b3/stir-1.png',
   'prop.table-stir-2': 'art/b3/stir-2.png',
   'prop.table-stir-3': 'art/b3/stir-3.png',
+  'prop.table-stir-3-front': 'art/b3/stir-3-front.png', // the same, with the gap under the cloth cut out
   'prop.table-candle': 'art/b3/table-candle.png',
   'prop.table-shakers': 'art/b3/table-shakers.png',
   'prop.table-meal': 'art/b3/table-meal.png',

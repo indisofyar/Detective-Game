@@ -638,30 +638,47 @@ export class Room3D {
     return this.tween(seconds, (k) => (this.pose.squash = 1 - 0.07 * (1 - k) * (1 - k)));
   }
 
-  /** Out from behind the cloth on hands and knees, one pull at a time, then sits down with a sore head. */
+  /** Out through the lifted cloth on hands and knees, one pull at a time, then sits down with a sore head. */
   private async crawlOut(): Promise<void> {
-    const [x0, y0] = [layout.CLUE_TABLE[0], layout.CLUE_TABLE[1] - 28]; // far enough back that the cloth hides her
-    const [x1, y1] = uvToStage(...layout.STAND.wake);
-    const at = (k: number) => this.pos.set(...stageToUV(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k * k * k));
-    const pulls = 4;
+    const table = this.tableMesh();
+    const { group, mat } = this.tabby;
+    const [tx, ty] = layout.CLUE_TABLE;
+    const path = [[28, -4], [4, 7], [-15, 14], [-39, 24], [-82, 36]].map(([dx, dy]): layout.Pt => [tx + dx, ty + dy]);
+    path.push(uvToStage(...layout.STAND.wake));
+
+    await this.flip(table, [['prop.table-stir-2', 0.3], ['prop.table-stir-3', 0]]);
+    // While she's in the gap, the cloth hangs in front of her and she's cut off along its right edge.
+    const cloth = new THREE.Mesh(table.geometry, (table.material as THREE.MeshBasicMaterial).clone());
+    cloth.material.map = this.getArtTexture('prop.table-stir-3-front');
+    cloth.position.set(table.position.x, table.position.y, 0.03);
+    table.parent!.add(cloth);
+    const edge = new THREE.Vector3(-41, -16.4, 0).normalize(); // points out of the cloth, to the left
+    mat.clippingPlanes = [new THREE.Plane(edge, -edge.dot(new THREE.Vector3(tx - 28.7, STAGE_H - ty + 49.6, 0)))];
+    mat.needsUpdate = true;
     this.tabby.facing = -1;
     this.tabby.flipScale = -1;
     this.pose.behind = true;
-    at(0);
-    this.tabby.group.visible = true;
-    void this.flip(this.tableMesh(), [['prop.table-stir-2', 0.3], ['prop.table-stir-3', 1.7], ['prop.table-clues', 0]]);
-    for (let i = 0; i < pulls; i++) {
+    this.pos.set(...stageToUV(...path[0]));
+    group.visible = true;
+
+    for (let i = 0; i + 1 < path.length; i++) {
+      if (i === 2) {
+        // Her shoulders are through: the cloth drops shut behind her.
+        this.pose.behind = false;
+        mat.clippingPlanes = null;
+        mat.needsUpdate = true;
+        cloth.removeFromParent();
+        cloth.material.dispose();
+        void this.flip(table, [['prop.table-clues', 0]]);
+      }
+      const [[x0, y0], [x1, y1]] = [path[i], path[i + 1]];
+      const at = (k: number) => this.pos.set(...stageToUV(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k));
       // She reaches, then gathers her legs up under her: nearly all the ground is covered in the gather.
       this.pose.art = 'sprite.tabby.crawl-1';
-      await this.tween(0.34, (k) => at((i + 0.15 * k) / pulls));
+      await this.tween(0.34, (k) => at(0.15 * k));
       this.pose.art = 'sprite.tabby.crawl-2';
-      await this.tween(0.42, (k) => {
-        const done = (i + 0.15 + 0.85 * k * (2 - k)) / pulls;
-        at(done);
-        this.pose.behind = done < 0.74;
-      });
+      await this.tween(0.42, (k) => at(0.15 + 0.85 * k * (2 - k)));
     }
-    this.pose.behind = false;
     await this.tween(0.25, () => {});
     await this.strike('sprite.tabby.sit-dazed', 0.3);
   }
@@ -680,7 +697,7 @@ export class Room3D {
     const { art, squash, lean, behind } = this.pose;
     const { mesh, mat, idleTex, flipScale, group, shadow } = this.tabby;
     mesh.position.x = lean * 60 * Math.sign(flipScale);
-    if (behind) group.position.z = layout.CLUE_TABLE[1] * 0.05 - 0.1;
+    if (behind) group.position.z = layout.CLUE_TABLE[1] * 0.05 + 0.015;
     if (!art) {
       mesh.scale.y *= squash;
       mesh.rotation.z -= lean * Math.sign(flipScale);

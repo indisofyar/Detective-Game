@@ -1,4 +1,3 @@
-import { artUrl } from '../content/art';
 import { characters } from '../content/characters';
 import { conversations } from '../content/conversations';
 import { wordById } from '../content/words';
@@ -6,11 +5,14 @@ import { check, setFlag } from '../engine/state';
 import type { Conversation, Line } from '../engine/types';
 import { h } from './dom';
 import type { Game } from './game';
+import { namePlate, paperSheet } from './paper';
+import { tallPortrait } from './portrait';
 import { sound } from './sound';
 
 /**
- * Card conversations: the character's portrait fills the screen, and Tabby
- * plays topic cards, or any word from her notebook, to question them.
+ * Card conversations. Whoever is talking stands tall beside the paper box: the
+ * character on the left, Tabby on the right. Tabby plays topic cards, or any
+ * word from her notebook, to question them, and the cards come up in the same box.
  */
 export class Talk {
   constructor(private game: Game) {}
@@ -21,18 +23,36 @@ export class Talk {
     const ch = characters[conv.character];
     const state = this.game.state;
 
-    const portrait = h('img', { class: 'talk-portrait', src: artUrl(ch.portraits.neutral), alt: ch.name, 'data-art': ch.portraits.neutral });
-    const tray = h('div', { class: 'talk-tray', hidden: true });
-    const view = h('div', { class: 'talk' }, h('div', { class: 'talk-name', style: `color:${ch.color}` }, ch.name), portrait, tray);
+    const speaker = h('div', { class: 'talk-speaker' });
+    const cards = h('div', { class: 'tray-body' });
+    const tray = h('div', { class: 'talk-tray', hidden: true }, paperSheet(), namePlate(ch), cards);
+    const view = h('div', { class: 'talk' }, speaker, tray);
     this.game.overlayEl.append(view);
+    this.game.stage.classList.add('talking');
+
+    /** Puts one of them beside the box. They slide in when it's their turn, not when their mood changes. */
+    let shown = '';
+    const show = (who: string, mood = 'neutral') => {
+      const { portraits, color } = characters[who];
+      const right = who === 'tabby';
+      speaker.replaceChildren(tallPortrait(who, portraits[mood] ?? portraits.neutral, right ? 'left' : 'right'));
+      speaker.style.setProperty('--glow', color);
+      view.classList.toggle('from-right', right);
+      if (who !== shown) {
+        speaker.classList.remove('enter');
+        void speaker.offsetWidth; // so that the slide starts again
+        speaker.classList.add('enter');
+      }
+      shown = who;
+    };
+    let mood: string | undefined; // the character's, for when they come back to hear the next question
+    show(conv.character);
 
     const prevOnLine = this.game.onLine;
     this.game.onLine = (line: Line) => {
-      if (line.who === conv.character) {
-        const key = ch.portraits[line.mood ?? 'neutral'] ?? ch.portraits.neutral;
-        portrait.src = artUrl(key);
-        portrait.dataset.art = key;
-      }
+      view.classList.toggle('nobody', !characters[line.who]);
+      if (line.who === conv.character) mood = line.mood;
+      if (characters[line.who]) show(line.who, line.mood);
     };
 
     const metFlag = `met:${conv.id}`;
@@ -48,7 +68,10 @@ export class Talk {
     // The card loop: wait for a card, play it, repeat until Leave.
     let tab: 'topics' | 'words' = 'topics';
     while (!(firstTalk && conv.introEnds)) {
-      const choice = await this.pickCard(conv, tray, tab, (t) => (tab = t));
+      view.classList.remove('nobody');
+      show(conv.character, mood);
+      tray.hidden = false;
+      const choice = await this.pickCard(conv, cards, tab, (t) => (tab = t));
       if (choice === 'leave') break;
       tray.hidden = true;
       if (choice.kind === 'card') {
@@ -75,11 +98,12 @@ export class Talk {
 
     this.game.onLine = prevOnLine;
     view.remove();
+    this.game.stage.classList.remove('talking');
   }
 
   private pickCard(
     conv: Conversation,
-    tray: HTMLElement,
+    body: HTMLElement,
     tab: 'topics' | 'words',
     setTab: (t: 'topics' | 'words') => void,
   ): Promise<'leave' | { kind: 'card' | 'word'; id: string }> {
@@ -100,7 +124,7 @@ export class Talk {
                 const played = state.played.includes(`${conv.id}:w:${id}`);
                 return h('button', { class: `card word kind-${w?.kind}${played ? ' played' : ''}`, onclick: () => { sound.play('talk.card'); resolve({ kind: 'word', id }); } }, w?.text ?? id);
               });
-        tray.replaceChildren(
+        body.replaceChildren(
           h('div', { class: 'tray-tabs', role: 'tablist' },
             h('button', { role: 'tab', 'aria-selected': String(current === 'topics'), class: 'tray-tab', onclick: () => draw('topics') }, 'Ask about'),
             h('button', { role: 'tab', 'aria-selected': String(current === 'words'), class: 'tray-tab', onclick: () => draw('words') }, `Show a clue (${state.words.length})`),
@@ -108,7 +132,6 @@ export class Talk {
           ),
           h('div', { class: 'cards' }, ...(cards.length ? cards : [h('p', { class: 'muted' }, 'Nothing in the notebook yet.')])),
         );
-        tray.hidden = false;
       };
       draw(tab);
     });

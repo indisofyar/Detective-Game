@@ -38,7 +38,8 @@ async function advance() {
     await page.waitForTimeout(80);
     if (await visible('.say')) {
       await page.locator('.say').click({ timeout: 1000 }).catch(() => {}); // finish typing
-      await page.waitForTimeout(40);
+      // .say-room holds the whole line, so this waits until it's all typed in, however slow the machine.
+      await page.waitForFunction(() => document.querySelector('.say-text')?.textContent === document.querySelector('.say-room')?.textContent, null, { timeout: 2000 }).catch(() => {});
       const text = await page.locator('.say-text').textContent({ timeout: 1000 }).catch(() => null);
       if (text && lines.at(-1) !== text) lines.push(text);
       await page.waitForTimeout(40);

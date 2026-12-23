@@ -162,6 +162,8 @@ export interface Scene {
 export interface Character {
   id: string;
   name: string;
+  /** What they do, under their name when they talk. */
+  role: string;
   /** mood -> art key. Must include 'neutral'. */
   portraits: Record<string, ArtKey>;
   sprite: ArtKey;
@@ -178,7 +180,7 @@ export interface Character {
   };
   /** Which way the sprite art faces. Used to flip it when they turn. */
   spriteFaces?: 'left' | 'right';
-  /** The colour of their name in the dialogue box. */
+  /** The colour of their role on their name plate, and of the light behind them when they talk. */
   color: string;
 }
 

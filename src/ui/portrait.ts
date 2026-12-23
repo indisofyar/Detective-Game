@@ -1,6 +1,12 @@
+import { artUrl } from '../content/art';
+import { characters } from '../content/characters';
 import { getCachedImage } from '../engine/preloader';
 
-// The round portraits in the dialogue card. Every mood of a character is drawn
+// The portraits of whoever is talking: tall ones beside the box in a conversation
+// (at the end of this file), and round ones in the captions anywhere else. In both,
+// the eyes stay in one place when the mood changes.
+//
+// The round ones: every mood of a character is drawn
 // at one size with the eyes in one place, so only the face changes between
 // lines. The whole head stays clear of the circle's edge, and the shoulders,
 // which stop in a ragged edge in the paintings, are carried on until they leave it.
@@ -14,39 +20,41 @@ interface Face {
   chin: number;
   /** Brings this mood's eyes to the same size as the others'. */
   scale?: number;
+  /** Which way they look, if not straight out. The big portrait is flipped to look at the words. */
+  faces?: 'left' | 'right';
 }
 
 const FACES: Record<string, Face> = {
-  'portrait.tabby.neutral': { eyes: [135, 155], chin: 225 },
-  'portrait.tabby.happy': { eyes: [135, 155], chin: 225 },
-  'portrait.tabby.worried': { eyes: [178, 126], chin: 215, scale: 0.9 },
-  'portrait.tabby.smug': { eyes: [135, 155], chin: 225 },
+  'portrait.tabby.neutral': { eyes: [203, 233], chin: 338 },
+  'portrait.tabby.happy': { eyes: [203, 233], chin: 338 },
+  'portrait.tabby.worried': { eyes: [267, 189], chin: 323, scale: 0.9 },
+  'portrait.tabby.smug': { eyes: [203, 233], chin: 338 },
   'portrait.bea.neutral': { eyes: [147, 89], chin: 150 },
-  'portrait.gerald.neutral': { eyes: [215, 142], chin: 300 },
-  'portrait.gerald.sleepy': { eyes: [168, 151], chin: 300 },
-  'portrait.gerald.nervous': { eyes: [166, 146], chin: 260 },
-  'portrait.freya.neutral': { eyes: [161, 104], chin: 180 },
-  'portrait.freya.startled': { eyes: [165, 123], chin: 235 },
-  'portrait.freya.distressed': { eyes: [126, 144], chin: 260 },
-  'portrait.zoe.neutral': { eyes: [135, 158], chin: 240 },
-  'portrait.zoe.excited': { eyes: [137, 133], chin: 215 },
-  'portrait.zoe.sheepish': { eyes: [133, 170], chin: 250 },
-  'portrait.alvin.neutral': { eyes: [211, 67], chin: 225 },
-  'portrait.alvin.dreamy': { eyes: [217, 55], chin: 235 },
-  'portrait.alvin.worried': { eyes: [192, 74], chin: 235 },
-  'portrait.alex.neutral': { eyes: [187, 95], chin: 265 },
-  'portrait.alex.performing': { eyes: [172, 52], chin: 245 },
-  'portrait.alex.worried': { eyes: [139, 93], chin: 275 },
-  'portrait.marcus.neutral': { eyes: [218, 152], chin: 260 },
-  'portrait.marcus.thrilled': { eyes: [155, 105], chin: 250 },
-  'portrait.marcus.suspicious': { eyes: [160, 160], chin: 270 },
-  'portrait.montegro.neutral': { eyes: [198, 122], chin: 205 },
-  'portrait.montegro.surprised': { eyes: [195, 115], chin: 210 },
-  'portrait.montegro.sad': { eyes: [183, 148], chin: 222 },
+  'portrait.gerald.neutral': { eyes: [323, 213], chin: 450, faces: 'right' },
+  'portrait.gerald.sleepy': { eyes: [252, 227], chin: 450, faces: 'left' },
+  'portrait.gerald.nervous': { eyes: [249, 219], chin: 390, faces: 'left' },
+  'portrait.freya.neutral': { eyes: [242, 156], chin: 270, faces: 'left' },
+  'portrait.freya.startled': { eyes: [248, 185], chin: 353, faces: 'left' },
+  'portrait.freya.distressed': { eyes: [189, 216], chin: 390, faces: 'left' },
+  'portrait.zoe.neutral': { eyes: [203, 237], chin: 360, faces: 'left' },
+  'portrait.zoe.excited': { eyes: [206, 200], chin: 323, faces: 'left' },
+  'portrait.zoe.sheepish': { eyes: [200, 255], chin: 375, faces: 'left' },
+  'portrait.alvin.neutral': { eyes: [317, 101], chin: 338, faces: 'left' },
+  'portrait.alvin.dreamy': { eyes: [326, 83], chin: 353, faces: 'left' },
+  'portrait.alvin.worried': { eyes: [288, 111], chin: 353, faces: 'left' },
+  'portrait.alex.neutral': { eyes: [281, 143], chin: 398, faces: 'right' },
+  'portrait.alex.performing': { eyes: [258, 78], chin: 368, faces: 'left' },
+  'portrait.alex.worried': { eyes: [209, 140], chin: 413, faces: 'left' },
+  'portrait.marcus.neutral': { eyes: [327, 228], chin: 390 },
+  'portrait.marcus.thrilled': { eyes: [233, 158], chin: 375 },
+  'portrait.marcus.suspicious': { eyes: [240, 240], chin: 405 },
+  'portrait.montegro.neutral': { eyes: [297, 183], chin: 308 },
+  'portrait.montegro.surprised': { eyes: [293, 173], chin: 315 },
+  'portrait.montegro.sad': { eyes: [275, 222], chin: 333 },
   // A tablet on a stand: the whole thing is its head
-  'portrait.juce-robot.neutral': { eyes: [202, 105], chin: 300 },
-  'portrait.juce-robot.delighted': { eyes: [202, 105], chin: 300 },
-  'portrait.juce-robot.glitching': { eyes: [202, 105], chin: 300 },
+  'portrait.juce-robot.neutral': { eyes: [303, 158], chin: 450 },
+  'portrait.juce-robot.delighted': { eyes: [303, 158], chin: 450 },
+  'portrait.juce-robot.glitching': { eyes: [303, 158], chin: 450 },
 };
 
 /** The circle, measured from the eyes. */
@@ -178,4 +186,47 @@ function draw(key: string): HTMLCanvasElement {
     ctx.drawImage(src, 0, from + (hem - from) * t, w, 1, mid - mid * wide, y, w * wide, step * 1.6);
   }
   return out;
+}
+
+/** Picture px to stage px in a conversation. */
+const TALL = 1.15;
+/** Some are drawn wider than a head and shoulders, so they're shown smaller. */
+const SMALLER: Record<string, number> = { 'juce-robot': 0.72 };
+/** The ragged edge the paintings end in, in picture px, which stays below the screen. */
+const HEM = 39;
+/** Alvin's jumper starts to fray higher up. */
+const DEEPER_HEM: Record<string, number> = { alvin: 90 };
+
+/** How far above the bottom of the screen the eyes go, so that no mood shows its ragged hem. */
+export function eyeHeight(moods: { height: number; eyes: number; scale: number }[], size: number, hem = HEM): number {
+  return size * Math.min(...moods.map((m) => (m.height - m.eyes) * m.scale - hem));
+}
+
+/**
+ * Head and shoulders of whoever is talking, standing on the bottom of the screen.
+ * It hangs off a point between the eyes, so its parent only sets where that is
+ * across the screen. `look` is the side the words are on.
+ */
+export function tallPortrait(who: string, key: string, look: 'left' | 'right'): HTMLImageElement {
+  const img = document.createElement('img');
+  img.className = 'talk-portrait';
+  img.src = artUrl(key);
+  img.alt = '';
+  img.dataset.art = key;
+  const pic = getCachedImage(key);
+  if (!pic) return img;
+  const size = TALL * (SMALLER[who] ?? 1);
+  const { eyes, scale = 1, faces } = faceOf(key, pic);
+  const moods = Object.values(characters[who].portraits).flatMap((k) => {
+    const mood = getCachedImage(k);
+    const face = mood && faceOf(k, mood);
+    return face ? [{ height: mood.naturalHeight, eyes: face.eyes[1], scale: face.scale ?? 1 }] : [];
+  });
+  const k = size * scale;
+  const flip = !!faces && faces !== look;
+  img.style.width = `${pic.naturalWidth * k}px`;
+  img.style.left = `${-(flip ? pic.naturalWidth - eyes[0] : eyes[0]) * k}px`;
+  img.style.bottom = `${eyeHeight(moods, size, DEEPER_HEM[who]) - (pic.naturalHeight - eyes[1]) * k}px`;
+  if (flip) img.style.transform = 'scaleX(-1)';
+  return img;
 }

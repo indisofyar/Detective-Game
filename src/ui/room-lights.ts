@@ -201,15 +201,8 @@ void room(inout vec3 E,inout vec3 A,inout vec3 amb,inout vec3 around){
   E+=lamp(L,430.,mix(warm,green,.25)*2.6*f)*(isSprite&&!desk?mix(.25,1.25,below):.35+.65*below)*shTabby(P,L);
   if(him)E+=warm*f*.75*exp(-P.z/85.)*exp(-pow((S.x-670.)/60.,2.))+green*f*.12;
   if(isSprite)E+=green*1.5*f*rect(S,vec2(690,430),vec2(30,16),5.); A+=green*f*.14*halo(vec2(690,432),34.)+warm*f*.07*halo(vec2(690,460),90.);
-  // The model boats' shadows, thrown up the wall from a low light
-  if(!isSprite&&!isFloor&&S.x>835.){
-    float drift=sin(uTime*.22)*46.,dark=0.; vec2 boats[3]=vec2[3](vec2(899,322),vec2(979,335),vec2(1043,358));
-    for(int i=0;i<3;i++){
-      vec2 k=(S-boats[i]-vec2(drift+float(i-1)*34.,-58.-float(i)*4.))/2.5; k.y+=sin(uTime*.9+float(i))*1.2-k.x*.12;
-      float sails=band(k.x,-1.,(k.y+27.)*.52,1.2)*band(k.y,-27.,4.,1.)+band(k.x,-(k.y+22.)*.5,-3.,1.2)*band(k.y,-22.,3.,1.);
-      float hull=band(k.y,7.,15.,1.2)*band(k.x,-19.+(k.y-7.)*.7,21.-(k.y-7.)*.8,1.5),mast=band(k.x,-2.6,-1.2,.6)*band(k.y,-30.,8.,.8);
-      dark=max(dark,min(1.,sails+hull+mast)); }
-    E+=vec3(1.,.66,.36)*exp(-pow(length((S-vec2(970,290))*vec2(1.,1.35))/190.,2.))*1.05*(1.-.88*dark*smoothstep(430.,380.,S.y)); }
+  // A warm light on the wall behind the model boats
+  if(!isSprite&&!isFloor)E+=vec3(1.,.66,.36)*1.05*smoothstep(802.,810.,S.x)*exp(-pow(length((S-vec2(970,290))*vec2(1.,1.35))/190.,2.));
 }`;
 
 /** Nobody is watching the screens, so they watch the room. */

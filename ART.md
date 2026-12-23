@@ -26,7 +26,7 @@ walk in. `stand` is where Tabby walks to before using a hotspot.
 | --- | --- | --- | --- |
 | Room backgrounds | `bg.*` | 1584×672 or wider, about 2.36:1 | Scaled to 720 px tall (1697 px wide), the camera scrolls across. |
 | Walking sprites | `sprite.*` | transparent PNG, about 720 px tall | Feet at the bottom edge. Tabby has a front (idle) and side (walk) pose; `spriteFaces` says which way the art faces. |
-| Dialogue portraits | `portrait.<who>.<mood>` | transparent PNG, about 520 px tall | Waist up. Every character needs `neutral`. |
+| Dialogue portraits | `portrait.<who>.<mood>` | transparent PNG, 600 px tall (Tabby 540) | Head and shoulders, ending in a ragged hem. Every character needs `neutral`. In a conversation they stand taller than the screen's height, so keep them sharp. Where the eyes are, and which way they look, is in `src/ui/portrait.ts`: add a line there for a new one. |
 | Flash photos | `photo.*` | JPG up to 800 px | Shown inside the instant-photo frame. The dinner photos are meant to be blurry. |
 | Props | `prop.*` | SVG or PNG | Small things laid on the background (the bill, the phone). |
 
@@ -41,7 +41,7 @@ Image models draw characters on a flat green background. Cut them out with:
 python3 tools/key-green.py source.png public/art/characters/out.png 720
 ```
 
-The third argument is the height to scale to (720 for sprites, 520 for
+The third argument is the height to scale to (720 for sprites, 600 for
 portraits). Add `sig` as a fourth argument to clear a signature in the bottom
 corner. The dark mall entrance (`bg.mall-entrance-dark`) is the normal one at
 about 38% brightness.

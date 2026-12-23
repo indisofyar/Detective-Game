@@ -48,9 +48,9 @@ const FACES: Record<string, Face> = {
   'portrait.marcus.neutral': { eyes: [327, 228], chin: 390 },
   'portrait.marcus.thrilled': { eyes: [233, 158], chin: 375 },
   'portrait.marcus.suspicious': { eyes: [240, 240], chin: 405 },
-  'portrait.montegro.neutral': { eyes: [297, 183], chin: 308 },
-  'portrait.montegro.surprised': { eyes: [293, 173], chin: 315 },
-  'portrait.montegro.sad': { eyes: [275, 222], chin: 333 },
+  'portrait.montegro.neutral': { eyes: [311, 226], chin: 405, faces: 'right' },
+  'portrait.montegro.surprised': { eyes: [304, 226], chin: 405, faces: 'right' },
+  'portrait.montegro.sad': { eyes: [308, 226], chin: 405, faces: 'right' },
   // A tablet on a stand: the whole thing is its head
   'portrait.juce-robot.neutral': { eyes: [303, 158], chin: 450 },
   'portrait.juce-robot.delighted': { eyes: [303, 158], chin: 450 },
@@ -191,11 +191,11 @@ function draw(key: string): HTMLCanvasElement {
 /** Picture px to stage px in a conversation. */
 const TALL = 1.15;
 /** Some are drawn wider than a head and shoulders, so they're shown smaller. */
-const SMALLER: Record<string, number> = { 'juce-robot': 0.72 };
+const SMALLER: Record<string, number> = { 'juce-robot': 0.72, montegro: 0.86 };
 /** The ragged edge the paintings end in, in picture px, which stays below the screen. */
 const HEM = 39;
-/** Alvin's jumper starts to fray higher up. */
-const DEEPER_HEM: Record<string, number> = { alvin: 90 };
+/** Alvin's jumper starts to fray higher up, and Montegro's coat curves up at the sides. */
+const DEEPER_HEM: Record<string, number> = { alvin: 90, montegro: 62 };
 
 /** How far above the bottom of the screen the eyes go, so that no mood shows its ragged hem. */
 export function eyeHeight(moods: { height: number; eyes: number; scale: number }[], size: number, hem = HEM): number {

@@ -3,6 +3,21 @@ import { characters } from '../content/characters';
 import { getCachedImage } from '../engine/preloader';
 import type { DinnerTable, RoomMood, Scene } from '../engine/types';
 import {
+  cameraOffset,
+  clampToFloor,
+  EDGE,
+  floorFor,
+  type FloorPlan,
+  HALF_H,
+  HALF_W,
+  onFloor,
+  SCREEN_FLOOR,
+  STAGE_H,
+  STAGE_W,
+  stageToUV,
+  uvToStage,
+} from './floor';
+import {
   makeDoorwayLightTexture,
   makeLampConeLightTexture,
   makeLightPoolTexture,
@@ -97,8 +112,6 @@ interface SpriteEntity {
   facing: 1 | -1;
 }
 
-const STAGE_W = 1280;
-const STAGE_H = 720;
 
 // Mobile-first wider rectangular isometric floor diamond (widened 1.34x horizontally):
 //   (u=0, v=0) -> back corner (640, 325)
@@ -107,10 +120,6 @@ const STAGE_H = 720;
 //   (u=1, v=1) -> front-bottom corner (640, 655)
 const SCALE_X = 1.34;
 const SCALE_Y = 1.02;
-const ORIGIN_X = 640;
-const ORIGIN_Y = 325;
-const HALF_W = 493;
-const HALF_H = 165;
 
 const tx = (x: number) => Math.round(STAGE_W / 2 + (x - STAGE_W / 2) * SCALE_X);
 const ty = (y: number) => Math.round(STAGE_H / 2 + (y - STAGE_H / 2) * SCALE_Y);
@@ -119,7 +128,6 @@ const PAPER_BG = 0xf4eddb;
 const DINNER_BG = 0xf3dfb8;
 const TRATTORIA_DARK_BG = 0x4f5571;
 
-// Walkable floor bounds in (u, v), and the pathfinding grid step.
 // The table Tabby wakes under, and where she crawls out. Stand points round it follow it.
 const CLUE_TABLE: [number, number] = [0.62, 0.68];
 const WAKE_SPOT: [number, number] = [0.78, 0.86];
@@ -127,8 +135,6 @@ const nearTable = (du: number, dv: number): [number, number] => [CLUE_TABLE[0] +
 
 /** Smallest tap area, in stage px (about 9 mm on a phone). */
 const MIN_TAP = 64;
-const U_MIN = 0.1;
-const U_MAX = 0.91;
 const GRID = 0.02;
 const NORMAL_TINT = new THREE.Color(0xffffff);
 const DINNER_TINT = new THREE.Color(0xffe7be);
@@ -146,18 +152,6 @@ const LIT_TINT = new THREE.Color(0xb4bfe6);
 // much it slants toward the front as it goes (room units).
 const LIGHT_REACH = 0.0024;
 const LIGHT_SLANT = 0.3;
-
-/** Converts normalized room floor coords (u, v) in [0..1] to 1280x720 stage coords. */
-function uvToStage(u: number, v: number): [number, number] {
-  return [ORIGIN_X + (u - v) * HALF_W, ORIGIN_Y + (u + v) * HALF_H];
-}
-
-/** Converts 1280x720 stage coords back to room floor coords (u, v). */
-function stageToUV(sx: number, sy: number): [number, number] {
-  const dx = (sx - ORIGIN_X) / HALF_W;
-  const dy = (sy - ORIGIN_Y) / HALF_H;
-  return [(dx + dy) / 2, (dy - dx) / 2];
-}
 
 /**
  * 2.5D Illustrated Three.js Diorama Renderer.
@@ -233,7 +227,11 @@ export class Room3D {
   private lightsOut = false;
   private neonActive = false;
 
-  // Camera zoom & subtle breathing pan
+  /** This room's floor shape and size (src/ui/floor.ts). */
+  private floor: FloorPlan = SCREEN_FLOOR;
+
+  // Camera zoom & pan. It follows Tabby in rooms bigger than the screen.
+  private camSnap = true;
   private camZoom = 1.0;
   private targetZoom = 1.0;
   private camOffsetX = 0;
@@ -290,6 +288,8 @@ export class Room3D {
   /** Builds the 2.5D illustrated diorama for the given scene id. */
   loadScene(sc: Scene, opts: { spawn?: [number, number]; lightsOut?: boolean; showGerald?: boolean; mood?: RoomMood } = {}): void {
     this.clearRoom();
+    this.floor = floorFor(sc.id);
+    this.camSnap = true;
     this.lightsOut = !!opts.lightsOut;
     this.neonActive = false;
     this.mood = opts.mood ?? (sc.id === 'trattoria' ? 'dark' : 'normal');
@@ -356,6 +356,7 @@ export class Room3D {
       this.tabby.group.visible = !isDinner;
       if (mood === 'dark') {
         this.pos.set(...WAKE_SPOT);
+        this.camSnap = true;
         this.tabby.facing = -1;
         this.tabby.flipScale = -1;
         this.prevStagePos = null;
@@ -447,10 +448,11 @@ export class Room3D {
   }
 
   moveByWorldDelta(du: number, dv: number): void {
-    const nextU = clamp(this.pos.x + du, U_MIN, U_MAX);
-    if (!this.collides(nextU, this.pos.y)) this.pos.x = nextU;
-    const nextV = clamp(this.pos.y + dv, U_MIN, U_MAX);
-    if (!this.collides(this.pos.x, nextV)) this.pos.y = nextV;
+    // One axis at a time, so she slides along walls and furniture.
+    const [u, u2] = clampToFloor(this.floor, this.pos.x + du, this.pos.y);
+    if (!this.collides(u, u2)) this.pos.set(u, u2);
+    const [v2, v] = clampToFloor(this.floor, this.pos.x, this.pos.y + dv);
+    if (!this.collides(v2, v)) this.pos.set(v2, v);
   }
 
   faceToward(targetU: number, targetV: number): void {
@@ -498,9 +500,9 @@ export class Room3D {
     if (hit?.walk) return { floor: hit.walk };
 
     const [u, v] = stageToUV(wx, wy);
-    if (u >= -0.06 && u <= 1.06 && v >= -0.06 && v <= 1.06) {
-      return { floor: [clamp(u, 0.1, 0.91), clamp(v, 0.1, 0.91)] };
-    }
+    const floor = clampToFloor(this.floor, u, v);
+    // A tap just past the edge still counts as the floor.
+    if (Math.max(Math.abs(u - floor[0]), Math.abs(v - floor[1])) <= 0.16) return { floor };
     return {};
   }
 
@@ -568,10 +570,12 @@ export class Room3D {
     const k = reducedMotion ? 1 : Math.min(1, dt * 6);
     this.camZoom += (this.targetZoom - this.camZoom) * k;
     const [px, py] = uvToStage(this.pos.x, this.pos.y);
-    const desiredOffX = this.camZoom > 1.01 ? clamp((px - STAGE_W / 2) * 0.35, -140, 140) : 0;
-    const desiredOffY = this.camZoom > 1.01 ? clamp((py - STAGE_H / 2) * 0.35, -80, 80) : 0;
-    this.camOffsetX += (desiredOffX - this.camOffsetX) * k;
-    this.camOffsetY += (desiredOffY - this.camOffsetY) * k;
+    const [offX, offY] = cameraOffset(this.floor, px, py, this.camZoom);
+    // A new room starts on Tabby instead of sliding over to her.
+    const follow = this.camSnap || reducedMotion ? 1 : this.floor === SCREEN_FLOOR ? k : Math.min(1, dt * 4);
+    this.camSnap = false;
+    this.camOffsetX += (offX - this.camOffsetX) * follow;
+    this.camOffsetY += (offY - this.camOffsetY) * follow;
 
     this.camera.zoom = this.camZoom;
     this.camera.position.x = this.camOffsetX;
@@ -924,11 +928,12 @@ export class Room3D {
 
   /** True if Tabby can stand at (u, v): inside the floor and clear of furniture. */
   isFree(u: number, v: number): boolean {
-    return u >= U_MIN && u <= U_MAX && v >= U_MIN && v <= U_MAX && !this.collides(u, v);
+    return onFloor(this.floor, u, v) && !this.collides(u, v);
   }
 
   /** The free spot nearest to (u, v), so a target whose stand point sits in furniture is still reachable. */
   nearestFree(u: number, v: number): [number, number] {
+    [u, v] = clampToFloor(this.floor, u, v);
     if (this.isFree(u, v)) return [u, v];
     for (let r = GRID; r < 0.4; r += GRID) {
       let best: [number, number] | null = null;
@@ -969,15 +974,17 @@ export class Room3D {
     const goal = this.nearestFree(u, v);
     if (this.clearLine(start, goal)) return [goal];
 
-    const n = Math.round((U_MAX - U_MIN) / GRID) + 1;
-    const cell = (x: number) => Math.max(0, Math.min(n - 1, Math.round((x - U_MIN) / GRID)));
-    const at = (i: number): [number, number] => [U_MIN + (i % n) * GRID, U_MIN + Math.floor(i / n) * GRID];
+    // n columns along u by m rows along v
+    const n = Math.floor((this.floor.uMax - 2 * EDGE) / GRID + 1e-6) + 1;
+    const m = Math.floor((this.floor.vMax - 2 * EDGE) / GRID + 1e-6) + 1;
+    const cell = (x: number, count: number) => Math.max(0, Math.min(count - 1, Math.round((x - EDGE) / GRID)));
+    const at = (i: number): [number, number] => [EDGE + (i % n) * GRID, EDGE + Math.floor(i / n) * GRID];
     const free = (i: number) => {
       const [cu, cv] = at(i);
       return this.isFree(cu, cv);
     };
-    const s = cell(start[1]) * n + cell(start[0]);
-    const g = cell(goal[1]) * n + cell(goal[0]);
+    const s = cell(start[1], m) * n + cell(start[0], n);
+    const g = cell(goal[1], m) * n + cell(goal[0], n);
     const h = (i: number) => Math.hypot(at(i)[0] - at(g)[0], at(i)[1] - at(g)[1]);
     const cost = new Map<number, number>([[s, 0]]);
     const from = new Map<number, number>();
@@ -1005,7 +1012,7 @@ export class Room3D {
           if (!dx && !dy) continue;
           const nx = cx + dx;
           const ny = cy + dy;
-          if (nx < 0 || ny < 0 || nx >= n || ny >= n) continue;
+          if (nx < 0 || ny < 0 || nx >= n || ny >= m) continue;
           const ni = ny * n + nx;
           if (ni !== g && !free(ni)) continue;
           const c = (cost.get(cur) ?? 0) + Math.hypot(dx, dy) * GRID;
@@ -1076,8 +1083,9 @@ export class Room3D {
     const texA = this.getArtTexture(artKeyA);
     const mat = new THREE.MeshBasicMaterial({ map: texA });
     this.tintableMats.push(mat);
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(STAGE_W, STAGE_H), mat);
-    mesh.position.set(STAGE_W / 2, STAGE_H / 2, -50);
+    const { x0, y0, x1, y1 } = this.floor.bounds;
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0), mat);
+    mesh.position.set((x0 + x1) / 2, STAGE_H - (y0 + y1) / 2, -50);
     this.roomGroup.add(mesh);
   }
 
@@ -1194,7 +1202,7 @@ export class Room3D {
         x1: sx + w * 0.45,
         y1: sy,
         targetKey: opts.targetKey,
-        walk: opts.targetKey ? undefined : [clamp(opts.u + 0.05, U_MIN, U_MAX), clamp(opts.v + 0.05, U_MIN, U_MAX)],
+        walk: opts.targetKey ? undefined : clampToFloor(this.floor, opts.u + 0.05, opts.v + 0.05),
       });
     }
     return [sx, sy];
@@ -1643,6 +1651,3 @@ function aspectOf(tex: THREE.Texture): number | undefined {
   return w && h ? w / h : undefined;
 }
 
-function clamp(v: number, lo: number, hi: number): number {
-  return Math.max(lo, Math.min(hi, v));
-}

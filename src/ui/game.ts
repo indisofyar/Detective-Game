@@ -9,12 +9,12 @@ import { wordById } from '../content/words';
 import { check, clearSave, giveWords, save, setFlag, type GameState } from '../engine/state';
 import type { Action, CharacterPlacement, Effect, Exit, Hotspot, Line, PhotoShot, RoomMood, Scene } from '../engine/types';
 import { h, nextTap, reducedMotion, toStagePoint, wait } from './dom';
+import { clampToFloor, floorFor, STAGE_W } from './floor';
 import { Notebook } from './notebook';
 import { Room3D } from './room3d';
 import { sound } from './sound';
 import { Talk } from './talk';
 
-const STAGE_W = 1280;
 const SPEED_UV = 0.44; // normalized room (u, v) units per second
 const REACH_UV = 0.24; // interaction reach in room (u, v) units
 
@@ -88,8 +88,9 @@ export class Game {
 
   async start(isNewGame: boolean): Promise<void> {
     const savedPos = this.state.pos;
-    // Guard against legacy pixel / old 3D coordinates in older localStorage saves
-    const valid3D = savedPos && savedPos[0] >= 0.06 && savedPos[0] <= 0.94 && savedPos[1] >= 0.06 && savedPos[1] <= 0.94 ? savedPos : undefined;
+    // Old saves may hold a spot that's no longer on this room's floor.
+    const onFloor = savedPos && Math.hypot(...clampToFloor(floorFor(this.state.scene), ...savedPos).map((c, i) => c - savedPos[i])) < 0.04;
+    const valid3D = onFloor ? savedPos : undefined;
     const initialMood: RoomMood | undefined = isNewGame && this.state.scene === 'trattoria' ? 'dinner' : undefined;
     this.loadCurrentScene(valid3D, initialMood);
     requestAnimationFrame((t) => this.frame(t));

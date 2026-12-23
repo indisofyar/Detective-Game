@@ -29,6 +29,7 @@ import {
   makeShadowBlobTexture,
   makeSparkleTexture,
   makeWindowLightTexture,
+  makeWindowShaftTexture,
 } from './textures';
 import * as layout from './restaurant';
 
@@ -190,6 +191,7 @@ export class Room3D {
   private dustTex = makeLightPoolTexture('#ffffff');
   private coolPoolTex = makeLightPoolTexture(WINDOW_LIGHT, false);
   private windowLightTex = makeWindowLightTexture(WINDOW_LIGHT);
+  private windowShaftTex = makeWindowShaftTexture(WINDOW_LIGHT);
 
   private tintableMats: THREE.MeshBasicMaterial[] = [];
   private boilObjects: { obj: THREE.Object3D; baseX: number; baseY: number }[] = [];
@@ -1280,6 +1282,8 @@ export class Room3D {
       const far: [number, number][] = [[x0 - 46, foot + 150], [x1 + 46, foot + 150]];
       const near: [number, number][] = [[x1 + 8, foot + 12], [x0 - 8, foot + 12]];
       this.addLightQuad(this.windowLightTex, [...far, ...near], -1.1, 0.2);
+      // The light in the air between the two, over everything it crosses; only what stands nearer than the pool is in front.
+      this.addLightQuad(this.windowShaftTex, [[x0 + 8, y0 + 30], [x1 - 8, y0 + 30], [x1 + 46, foot + 150], [x0 - 46, foot + 150]], (foot + 150) * 0.05, 0.3);
       this.nightLight.pools.push([...far, ...near].map(([x, y]) => stageToUV(x, y)));
     }
   }

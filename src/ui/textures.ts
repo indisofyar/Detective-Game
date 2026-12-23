@@ -1099,3 +1099,32 @@ export function makeSparkleTexture(): THREE.CanvasTexture {
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
+
+/**
+ * The shaft of light hanging in the air between a window and its pool on the
+ * floor: soft long streaks, faint at the glass, strongest below the sill, and
+ * gone by the far edge of the pool.
+ */
+export function makeWindowShaftTexture(hex: string): THREE.CanvasTexture {
+  const [W, H] = [256, 256];
+  const [c, ctx] = makeCanvas(W, H);
+  const { r, g, b } = new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace);
+  const rand = seededRand(229);
+  const waves = Array.from({ length: 5 }, (_, i) => ({ f: 5 + i * 6 + rand() * 4, p: rand() * 6.28, a: 0.2 / (1 + i * 0.35) }));
+  const ease = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
+  const img = ctx.createImageData(W, H);
+  for (let y = 0; y < H; y++) {
+    const v = y / (H - 1);
+    const down = ease(v / 0.42) * (1 - ease((v - 0.55) / 0.42));
+    for (let x = 0; x < W; x++) {
+      const u = x / (W - 1);
+      const side = ease(Math.min(u, 1 - u) / 0.12);
+      const bar = 1 - 0.3 * Math.exp(-(((u - 0.49) / 0.03) ** 2)); // the shadow of the window's middle bar
+      const streak = 0.72 + waves.reduce((t, w) => t + w.a * Math.sin(u * w.f + w.p), 0);
+      const i = (y * W + x) * 4;
+      img.data.set([r * 255, g * 255, b * 255, 255 * Math.min(1, Math.max(0, side * down * bar * streak))], i);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return toTexture(c);
+}

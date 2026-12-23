@@ -782,7 +782,9 @@ export class Game {
 
   /** The name of the place, over the room. */
   private async placeName(name: string, sub?: string): Promise<void> {
-    const el = h('div', { class: 'place-name' }, h('b', {}, name), sub ? h('span', {}, sub) : '');
+    const plaque = h('img', { src: artUrl('plaque')!, alt: '' }) as HTMLImageElement;
+    await plaque.decode().catch(() => undefined);
+    const el = h('div', { class: 'place-name' }, h('div', { class: 'plaque' }, plaque, h('b', {}, name), sub ? h('span', {}, sub) : ''));
     this.overlayEl.append(el);
     await Promise.race([wait(2600), nextTap(this.stage)]);
     el.classList.add('out');

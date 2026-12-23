@@ -534,10 +534,13 @@ body:has(#stage.blackout), #stage.blackout { background: #000; transition: backg
 .cu-bars { position: absolute; inset: 0; background: linear-gradient(#7a4d2f, #7a4d2f) 50% 0 / 12px 100% no-repeat, linear-gradient(115deg, transparent 30%, rgba(200, 220, 255, .14) 31% 40%, transparent 41% 46%, rgba(200, 220, 255, .1) 47% 50%, transparent 51%); }
 
 /* The restaurant's name over the room as the story opens */
-.place-name { display: grid; place-content: center; text-align: center; padding-bottom: 120px; pointer-events: none; animation: fade-in .8s ease-out; transition: opacity .6s; }
+.place-name { display: grid; justify-items: center; align-content: start; padding-top: 28px; pointer-events: none; animation: fade-in .8s ease-out; transition: opacity .6s; }
 .place-name.out { opacity: 0; }
-.place-name b { font-family: var(--font-display); font-weight: 700; font-size: 92px; line-height: 1.1; color: var(--paper-bright); text-shadow: 0 4px 0 var(--ink), 0 0 34px rgba(36, 31, 51, .75), 0 0 8px var(--ink); }
-.place-name span { font-family: var(--font-body); font-size: 30px; color: var(--paper-bright); text-shadow: 0 0 10px var(--ink), 0 2px 4px var(--ink); }
+.plaque { position: relative; display: grid; place-content: center; justify-items: center; width: 776px; height: 236px; padding-bottom: 6px; box-sizing: border-box; }
+.plaque img { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 10px 12px rgba(43, 20, 8, .45)); }
+.plaque b, .plaque span { position: relative; color: #4a3009; text-shadow: 0 2px 0 #f9e6ae; }
+.plaque b { font-family: var(--font-display); font-weight: 700; font-size: 78px; line-height: 1.1; }
+.plaque span { font-family: var(--font-body); font-weight: 600; font-size: 28px; }
 
 @media (prefers-reduced-motion: reduce) {
   .cu-self.smug, .close-up > * { animation: none; }

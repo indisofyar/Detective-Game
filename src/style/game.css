@@ -200,9 +200,9 @@ button.chip:hover:not(:disabled) { transform: translateY(-2px); }
 .talk::before {
   /* The room stays in view, darker round the edges and behind the box. */
   content: ''; position: absolute; inset: 0; z-index: -1; animation: fade-in .3s ease-out;
-  background: radial-gradient(ellipse 80% 90% at 62% 26%, rgba(36, 31, 51, .25), rgba(36, 31, 51, .84));
+  background: radial-gradient(ellipse 80% 90% at 62% 26%, rgba(36, 31, 51, .08), rgba(30, 26, 44, .72));
 }
-.talk.from-right::before { background: radial-gradient(ellipse 80% 90% at 38% 26%, rgba(36, 31, 51, .25), rgba(36, 31, 51, .84)); }
+.talk.from-right::before { background: radial-gradient(ellipse 80% 90% at 38% 26%, rgba(36, 31, 51, .08), rgba(30, 26, 44, .72)); }
 .talk-speaker { position: absolute; left: var(--talk-in); bottom: 0; }
 .talk.from-right .talk-speaker { left: auto; right: var(--talk-in); }
 .talk-speaker::before {

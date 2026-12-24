@@ -1,10 +1,8 @@
 import { artUrl } from '../content/art';
-import { characters } from '../content/characters';
 import { getCachedImage } from '../engine/preloader';
 
-// The portraits of whoever is talking: tall ones beside the box in a conversation
-// (at the end of this file), and round ones in the captions anywhere else. In both,
-// the eyes stay in one place when the mood changes.
+// The portraits of whoever is talking: from the waist up beside the box in a
+// conversation (at the end of this file), and round ones in the captions anywhere else.
 //
 // The round ones: every mood of a character is drawn
 // at one size with the eyes in one place, so only the face changes between
@@ -20,8 +18,6 @@ interface Face {
   chin: number;
   /** Brings this mood's eyes to the same size as the others'. */
   scale?: number;
-  /** Which way they look, if not straight out. The big portrait is flipped to look at the words. */
-  faces?: 'left' | 'right';
 }
 
 const FACES: Record<string, Face> = {
@@ -30,27 +26,27 @@ const FACES: Record<string, Face> = {
   'portrait.tabby.worried': { eyes: [267, 189], chin: 323, scale: 0.9 },
   'portrait.tabby.smug': { eyes: [203, 233], chin: 338 },
   'portrait.bea.neutral': { eyes: [147, 89], chin: 150 },
-  'portrait.gerald.neutral': { eyes: [323, 213], chin: 450, faces: 'right' },
-  'portrait.gerald.sleepy': { eyes: [252, 227], chin: 450, faces: 'left' },
-  'portrait.gerald.nervous': { eyes: [249, 219], chin: 390, faces: 'left' },
-  'portrait.freya.neutral': { eyes: [242, 156], chin: 270, faces: 'left' },
-  'portrait.freya.startled': { eyes: [248, 185], chin: 353, faces: 'left' },
-  'portrait.freya.distressed': { eyes: [189, 216], chin: 390, faces: 'left' },
-  'portrait.zoe.neutral': { eyes: [203, 237], chin: 360, faces: 'left' },
-  'portrait.zoe.excited': { eyes: [206, 200], chin: 323, faces: 'left' },
-  'portrait.zoe.sheepish': { eyes: [200, 255], chin: 375, faces: 'left' },
-  'portrait.alvin.neutral': { eyes: [317, 101], chin: 338, faces: 'left' },
-  'portrait.alvin.dreamy': { eyes: [326, 83], chin: 353, faces: 'left' },
-  'portrait.alvin.worried': { eyes: [288, 111], chin: 353, faces: 'left' },
-  'portrait.alex.neutral': { eyes: [281, 143], chin: 398, faces: 'right' },
-  'portrait.alex.performing': { eyes: [258, 78], chin: 368, faces: 'left' },
-  'portrait.alex.worried': { eyes: [209, 140], chin: 413, faces: 'left' },
+  'portrait.gerald.neutral': { eyes: [323, 213], chin: 450 },
+  'portrait.gerald.sleepy': { eyes: [252, 227], chin: 450 },
+  'portrait.gerald.nervous': { eyes: [249, 219], chin: 390 },
+  'portrait.freya.neutral': { eyes: [242, 156], chin: 270 },
+  'portrait.freya.startled': { eyes: [248, 185], chin: 353 },
+  'portrait.freya.distressed': { eyes: [189, 216], chin: 390 },
+  'portrait.zoe.neutral': { eyes: [203, 237], chin: 360 },
+  'portrait.zoe.excited': { eyes: [206, 200], chin: 323 },
+  'portrait.zoe.sheepish': { eyes: [200, 255], chin: 375 },
+  'portrait.alvin.neutral': { eyes: [317, 101], chin: 338 },
+  'portrait.alvin.dreamy': { eyes: [326, 83], chin: 353 },
+  'portrait.alvin.worried': { eyes: [288, 111], chin: 353 },
+  'portrait.alex.neutral': { eyes: [281, 143], chin: 398 },
+  'portrait.alex.performing': { eyes: [258, 78], chin: 368 },
+  'portrait.alex.worried': { eyes: [209, 140], chin: 413 },
   'portrait.marcus.neutral': { eyes: [327, 228], chin: 390 },
   'portrait.marcus.thrilled': { eyes: [233, 158], chin: 375 },
   'portrait.marcus.suspicious': { eyes: [240, 240], chin: 405 },
-  'portrait.montegro.neutral': { eyes: [311, 226], chin: 405, faces: 'right' },
-  'portrait.montegro.surprised': { eyes: [304, 226], chin: 405, faces: 'right' },
-  'portrait.montegro.sad': { eyes: [308, 226], chin: 405, faces: 'right' },
+  'portrait.montegro.neutral': { eyes: [311, 226], chin: 405 },
+  'portrait.montegro.surprised': { eyes: [304, 226], chin: 405 },
+  'portrait.montegro.sad': { eyes: [308, 226], chin: 405 },
   // A tablet on a stand: the whole thing is its head
   'portrait.juce-robot.neutral': { eyes: [303, 158], chin: 450 },
   'portrait.juce-robot.delighted': { eyes: [303, 158], chin: 450 },
@@ -188,76 +184,75 @@ function draw(key: string): HTMLCanvasElement {
   return out;
 }
 
-/** Someone shown from the waist up in a conversation, turned to one side. */
+/** Someone from the waist up, turned to one side. In the picture's px. */
 interface Figure {
-  /** How far across the picture their eyes are, in its px. */
+  /** How far across the picture their eyes are. */
   eyes: number;
-  /** The side they're turned to. The picture is flipped when the words are on the other one. */
-  faces: 'left' | 'right';
+  /** How far in front of the eyes a hand or a nose gets, down where the box is. */
+  reach: number;
+  /** The side they're turned to, if not right. The picture is flipped when the words are on the other one. */
+  faces?: 'left';
 }
 
-/**
- * The waist-up paintings. They're cut straight across at the bottom of the screen,
- * and already sized so that every mood's eyes are at one height, so they only need
- * placing across. Anyone who isn't here yet gets their head and shoulders instead.
- */
+// Cut straight across at the bottom of the screen, so all of them stand on its edge.
 const FIGURES: Record<string, Figure> = {
+  'figure.tabby.neutral': { eyes: 239, reach: 239, faces: 'left' },
+  'figure.tabby.happy': { eyes: 390, reach: 350, faces: 'left' },
+  'figure.tabby.smug': { eyes: 308, reach: 308, faces: 'left' },
+  'figure.tabby.worried': { eyes: 340, reach: 340, faces: 'left' },
+  'figure.zoe.neutral': { eyes: 410, reach: 242 },
+  'figure.zoe.excited': { eyes: 538, reach: 335 },
+  'figure.zoe.sheepish': { eyes: 418, reach: 229 },
+  'figure.marcus.neutral': { eyes: 452, reach: 407 },
+  'figure.marcus.thrilled': { eyes: 481, reach: 368 },
+  'figure.marcus.suspicious': { eyes: 322, reach: 328 },
+  'figure.alvin.neutral': { eyes: 444, reach: 407 },
+  'figure.alvin.dreamy': { eyes: 406, reach: 446 },
+  'figure.alvin.worried': { eyes: 593, reach: 256 },
+  'figure.gerald.neutral': { eyes: 443, reach: 436 },
+  'figure.gerald.sleepy': { eyes: 466, reach: 211 },
+  'figure.gerald.nervous': { eyes: 391, reach: 423 },
+  'figure.montegro.neutral': { eyes: 369, reach: 445 },
+  'figure.montegro.surprised': { eyes: 314, reach: 495 },
+  'figure.montegro.sad': { eyes: 430, reach: 183 },
+  'figure.freya.neutral': { eyes: 362, reach: 361, faces: 'left' },
+  'figure.freya.startled': { eyes: 328, reach: 632 },
+  'figure.freya.distressed': { eyes: 603, reach: 231 },
+  'figure.alex.neutral': { eyes: 424, reach: 317 },
+  'figure.alex.performing': { eyes: 358, reach: 388 },
+  'figure.alex.worried': { eyes: 460, reach: 273 },
+  'figure.juce-robot.neutral': { eyes: 306, reach: 523 },
+  'figure.juce-robot.delighted': { eyes: 306, reach: 395 },
+  'figure.juce-robot.glitching': { eyes: 307, reach: 415 },
 };
-/** Figure px to stage px: they're kept larger, for sharp screens. */
-const FIGURE = 1 / 1.6;
 
-/** Picture px to stage px in a conversation. */
-const TALL = 1.15;
-/** Some are drawn wider than a head and shoulders, so they're shown smaller. */
-const SMALLER: Record<string, number> = { 'juce-robot': 0.72, montegro: 0.86 };
-/** The ragged edge the paintings end in, in picture px, which stays below the screen. */
-const HEM = 39;
-/** Alvin's jumper starts to fray higher up, and Montegro's coat curves up at the sides. */
-const DEEPER_HEM: Record<string, number> = { alvin: 90, montegro: 62 };
+/** Figure px to stage px, so that everyone is about as tall as the rest. */
+const SIZE_OF: Record<string, number> = {
+  tabby: 0.73, zoe: 0.71, marcus: 0.63, alvin: 0.6, gerald: 0.58, montegro: 0.69, freya: 0.54, alex: 0.58, 'juce-robot': 0.78,
+};
 
-/** How far above the bottom of the screen the eyes go, so that no mood shows its ragged hem. */
-export function eyeHeight(moods: { height: number; eyes: number; scale: number }[], size: number, hem = HEM): number {
-  return size * Math.min(...moods.map((m) => (m.height - m.eyes) * m.scale - hem));
-}
+/** The key of the waist-up picture that goes with a portrait. */
+export const figureKey = (portrait: string) => portrait.replace('portrait.', 'figure.');
 
 /**
- * Whoever is talking, from the waist up, or head and shoulders if that's all there is, standing on the bottom of the screen.
- * It hangs off a point between the eyes, so its parent only sets where that is
- * across the screen. `look` is the side the words are on.
+ * Whoever is talking, from the waist up, standing on the bottom of the screen.
+ * It hangs off a point between the eyes, `look` is the side the words are on, and
+ * `reach` is how far toward them it gets, in stage px, so that a hand can cross
+ * the edge of the box without covering the words.
  */
-export function tallPortrait(who: string, key: string, look: 'left' | 'right'): HTMLImageElement {
+export function figure(who: string, portrait: string, look: 'left' | 'right'): { img: HTMLImageElement; reach: number } {
+  const key = figureKey(portrait);
+  const { eyes, reach, faces = 'right' } = FIGURES[key];
+  const k = SIZE_OF[who];
+  const width = getCachedImage(key)?.naturalWidth ?? 0;
+  const flip = faces !== look;
   const img = document.createElement('img');
-  img.className = 'talk-portrait';
+  img.className = 'talk-figure';
   img.src = artUrl(key);
   img.alt = '';
   img.dataset.art = key;
-  const figureKey = key.replace('portrait.', 'figure.');
-  const figure = FIGURES[figureKey];
-  const painted = figure && getCachedImage(figureKey);
-  if (painted) {
-    const flip = figure.faces !== look;
-    img.src = artUrl(figureKey);
-    img.dataset.art = figureKey;
-    img.style.width = `${painted.naturalWidth * FIGURE}px`;
-    img.style.left = `${-(flip ? painted.naturalWidth - figure.eyes : figure.eyes) * FIGURE}px`;
-    img.style.bottom = '-6px';
-    if (flip) img.style.transform = 'scaleX(-1)';
-    return img;
-  }
-  const pic = getCachedImage(key);
-  if (!pic) return img;
-  const size = TALL * (SMALLER[who] ?? 1);
-  const { eyes, scale = 1, faces } = faceOf(key, pic);
-  const moods = Object.values(characters[who].portraits).flatMap((k) => {
-    const mood = getCachedImage(k);
-    const face = mood && faceOf(k, mood);
-    return face ? [{ height: mood.naturalHeight, eyes: face.eyes[1], scale: face.scale ?? 1 }] : [];
-  });
-  const k = size * scale;
-  const flip = !!faces && faces !== look;
-  img.style.width = `${pic.naturalWidth * k}px`;
-  img.style.left = `${-(flip ? pic.naturalWidth - eyes[0] : eyes[0]) * k}px`;
-  img.style.bottom = `${eyeHeight(moods, size, DEEPER_HEM[who]) - (pic.naturalHeight - eyes[1]) * k}px`;
+  img.style.width = `${width * k}px`;
+  img.style.left = `${-(flip ? width - eyes : eyes) * k}px`;
   if (flip) img.style.transform = 'scaleX(-1)';
-  return img;
+  return { img, reach: reach * k };
 }

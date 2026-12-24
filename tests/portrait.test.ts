@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { CLEAR, eyeHeight, fitCircle } from '../src/ui/portrait';
+import { art } from '../src/content/art';
+import { characters } from '../src/content/characters';
+import { conversations } from '../src/content/conversations';
+import { CLEAR, figureKey, fitCircle } from '../src/ui/portrait';
 
 describe('portrait circle', () => {
   it('keeps the whole head clear of the edge, ears included', () => {
@@ -12,10 +15,10 @@ describe('portrait circle', () => {
   });
 });
 
-describe('tall portrait', () => {
-  it('keeps every mood’s ragged hem below the screen', () => {
-    const moods = [{ height: 600, eyes: 200, scale: 1 }, { height: 600, eyes: 255, scale: 1 }, { height: 540, eyes: 189, scale: 0.9 }];
-    const up = eyeHeight(moods, 1.15);
-    for (const m of moods) expect((m.height - m.eyes) * m.scale * 1.15).toBeGreaterThan(up + 40);
+describe('waist-up figures', () => {
+  it('has one for every mood of everyone who has a conversation', () => {
+    for (const who of ['tabby', ...Object.values(conversations).map((c) => c.character)]) {
+      for (const portrait of Object.values(characters[who].portraits)) expect(art).toHaveProperty([figureKey(portrait)]);
+    }
   });
 });

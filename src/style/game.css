@@ -191,7 +191,7 @@ button.chip:hover:not(:disabled) { transform: translateY(-2px); }
 .overlays > * { position: absolute; inset: 0; z-index: 20; }
 
 /* ---- a conversation: whoever is talking stands beside the box (src/ui/talk.ts) ----
-   The layer covers the whole screen. --talk-in is where the speaker's eyes are, and
+   The layer covers the whole screen. --talk-in is about where the speaker's eyes are, and
    --box-near and --box-far the box's edges, all measured in from the speaker's side. */
 #stage.talking {
   --talk-in: calc(280px + .36 * var(--bleed-x) + .4 * var(--safe-left));
@@ -199,23 +199,29 @@ button.chip:hover:not(:disabled) { transform: translateY(-2px); }
   --box-far: calc(max(48px, var(--safe-left), var(--safe-right)) + .15 * var(--bleed-x));
 }
 #stage.talking .hud { opacity: 0; pointer-events: none; }
-.overlays > .talk { inset: calc(-1 * var(--bleed-y)) calc(-1 * var(--bleed-x)); isolation: isolate; overflow: hidden; }
+/* The speaker is over the box, unless something else has opened over the conversation. */
+.overlays > .talk-front { z-index: 31; pointer-events: none; }
+.overlays > .talk-front:has(~ *) { z-index: 20; }
+.overlays > .talk, .overlays > .talk-front { inset: calc(-1 * var(--bleed-y)) calc(-1 * var(--bleed-x)); isolation: isolate; overflow: hidden; }
 .talk::before {
   /* The room stays in view, darker round the edges and behind the box. */
   content: ''; position: absolute; inset: 0; z-index: -1; animation: fade-in .3s ease-out;
   background: radial-gradient(ellipse 80% 90% at 62% 26%, rgba(36, 31, 51, .08), rgba(30, 26, 44, .72));
 }
 .talk.from-right::before { background: radial-gradient(ellipse 80% 90% at 38% 26%, rgba(36, 31, 51, .08), rgba(30, 26, 44, .72)); }
-.talk-speaker { position: absolute; left: var(--talk-in); bottom: 0; }
-.talk.from-right .talk-speaker { left: auto; right: var(--talk-in); }
-.talk-speaker::before {
-  content: ''; position: absolute; left: -450px; bottom: -110px; width: 900px; height: 900px; opacity: .36;
+.talk::after {
+  /* a glow in the speaker's colour */
+  content: ''; position: absolute; z-index: -1; left: calc(var(--talk-in) - 450px); bottom: -110px; width: 900px; height: 900px; opacity: .36;
   background: radial-gradient(closest-side, var(--glow), transparent);
 }
-.talk.nobody .talk-speaker { display: none; }
-.talk-portrait { position: absolute; max-width: none; filter: drop-shadow(0 0 5px #fbf5e8) drop-shadow(0 12px 20px rgba(20, 14, 32, .5)); }
+.talk.from-right::after { left: auto; right: calc(var(--talk-in) - 450px); }
+/* Placed by the eyes, as near the box as it can be with no more than 40px of it over the edge. */
+.talk-speaker { --eyes: min(var(--box-near) + 40px - var(--reach), var(--talk-in) + 20px); position: absolute; left: var(--eyes); bottom: 0; }
+.talk-front.from-right .talk-speaker { left: auto; right: var(--eyes); }
+.talk.nobody::after, .talk-front.nobody .talk-speaker { display: none; }
+.talk-figure { position: absolute; bottom: 0; max-width: none; filter: drop-shadow(0 0 4px #fbf5e8) drop-shadow(0 8px 14px rgba(20, 14, 32, .45)); }
 .talk-speaker.enter { animation: from-left .28s ease-out; }
-.talk.from-right .talk-speaker.enter { animation-name: from-right; }
+.talk-front.from-right .talk-speaker.enter { animation-name: from-right; }
 @keyframes from-left { from { transform: translateX(-60px); opacity: 0; } }
 @keyframes from-right { from { transform: translateX(60px); opacity: 0; } }
 
@@ -225,6 +231,7 @@ button.chip:hover:not(:disabled) { transform: translateY(-2px); }
 }
 #stage.talking .say.from-right { left: calc(var(--box-far) - var(--bleed-x)); right: calc(var(--box-near) - var(--bleed-x)); }
 #stage.talking .say.from-right .plate { left: auto; right: 26px; }
+#stage.talking .say.from-right .say-next { right: 58px; }
 #stage.talking .say.narrator { left: 200px; right: 200px; min-height: 170px; padding-top: 46px; }
 
 .talk-tray { position: absolute; left: var(--box-near); right: var(--box-far); bottom: 40px; min-height: 250px; padding: 58px 50px 40px 54px; color: var(--ink); }

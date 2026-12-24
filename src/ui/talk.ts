@@ -6,12 +6,12 @@ import type { Conversation, Line } from '../engine/types';
 import { h } from './dom';
 import type { Game } from './game';
 import { namePlate, paperSheet } from './paper';
-import { tallPortrait } from './portrait';
+import { figure } from './portrait';
 import { sound } from './sound';
 
 /**
  * Card conversations. Whoever is talking stands tall beside the paper box: the
- * character on the left, Tabby on the right. Tabby plays topic cards, or any
+ * character on the left, Tabby on the right, with a hand or an elbow over its edge. Tabby plays topic cards, or any
  * word from her notebook, to question them, and the cards come up in the same box.
  */
 export class Talk {
@@ -26,8 +26,9 @@ export class Talk {
     const speaker = h('div', { class: 'talk-speaker' });
     const cards = h('div', { class: 'tray-body' });
     const tray = h('div', { class: 'talk-tray', hidden: true }, paperSheet(), namePlate(ch), cards);
-    const view = h('div', { class: 'talk' }, speaker, tray);
-    this.game.overlayEl.append(view);
+    const view = h('div', { class: 'talk' }, tray);
+    const front = h('div', { class: 'talk-front' }, speaker); // over the box, which is over everything else
+    this.game.overlayEl.append(view, front);
     this.game.stage.classList.add('talking');
 
     /** Puts one of them beside the box. They slide in when it's their turn, not when their mood changes. */
@@ -35,9 +36,11 @@ export class Talk {
     const show = (who: string, mood = 'neutral') => {
       const { portraits, color } = characters[who];
       const right = who === 'tabby';
-      speaker.replaceChildren(tallPortrait(who, portraits[mood] ?? portraits.neutral, right ? 'left' : 'right'));
-      speaker.style.setProperty('--glow', color);
-      view.classList.toggle('from-right', right);
+      const { img, reach } = figure(who, portraits[mood] ?? portraits.neutral, right ? 'left' : 'right');
+      speaker.replaceChildren(img);
+      speaker.style.setProperty('--reach', `${reach}px`);
+      view.style.setProperty('--glow', color);
+      for (const layer of [view, front]) layer.classList.toggle('from-right', right);
       if (who !== shown) {
         speaker.classList.remove('enter');
         void speaker.offsetWidth; // so that the slide starts again
@@ -50,7 +53,7 @@ export class Talk {
 
     const prevOnLine = this.game.onLine;
     this.game.onLine = (line: Line) => {
-      view.classList.toggle('nobody', !characters[line.who]);
+      for (const layer of [view, front]) layer.classList.toggle('nobody', !characters[line.who]);
       if (line.who === conv.character) mood = line.mood;
       if (characters[line.who]) show(line.who, line.mood);
     };
@@ -68,7 +71,7 @@ export class Talk {
     // The card loop: wait for a card, play it, repeat until Leave.
     let tab: 'topics' | 'words' = 'topics';
     while (!(firstTalk && conv.introEnds)) {
-      view.classList.remove('nobody');
+      for (const layer of [view, front]) layer.classList.remove('nobody');
       show(conv.character, mood);
       tray.hidden = false;
       const choice = await this.pickCard(conv, cards, tab, (t) => (tab = t));
@@ -98,6 +101,7 @@ export class Talk {
 
     this.game.onLine = prevOnLine;
     view.remove();
+    front.remove();
     this.game.stage.classList.remove('talking');
   }
 

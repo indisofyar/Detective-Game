@@ -188,6 +188,24 @@ function draw(key: string): HTMLCanvasElement {
   return out;
 }
 
+/** Someone shown from the waist up in a conversation, turned to one side. */
+interface Figure {
+  /** How far across the picture their eyes are, in its px. */
+  eyes: number;
+  /** The side they're turned to. The picture is flipped when the words are on the other one. */
+  faces: 'left' | 'right';
+}
+
+/**
+ * The waist-up paintings. They're cut straight across at the bottom of the screen,
+ * and already sized so that every mood's eyes are at one height, so they only need
+ * placing across. Anyone who isn't here yet gets their head and shoulders instead.
+ */
+const FIGURES: Record<string, Figure> = {
+};
+/** Figure px to stage px: they're kept larger, for sharp screens. */
+const FIGURE = 1 / 1.6;
+
 /** Picture px to stage px in a conversation. */
 const TALL = 1.15;
 /** Some are drawn wider than a head and shoulders, so they're shown smaller. */
@@ -203,7 +221,7 @@ export function eyeHeight(moods: { height: number; eyes: number; scale: number }
 }
 
 /**
- * Head and shoulders of whoever is talking, standing on the bottom of the screen.
+ * Whoever is talking, from the waist up, or head and shoulders if that's all there is, standing on the bottom of the screen.
  * It hangs off a point between the eyes, so its parent only sets where that is
  * across the screen. `look` is the side the words are on.
  */
@@ -213,6 +231,19 @@ export function tallPortrait(who: string, key: string, look: 'left' | 'right'): 
   img.src = artUrl(key);
   img.alt = '';
   img.dataset.art = key;
+  const figureKey = key.replace('portrait.', 'figure.');
+  const figure = FIGURES[figureKey];
+  const painted = figure && getCachedImage(figureKey);
+  if (painted) {
+    const flip = figure.faces !== look;
+    img.src = artUrl(figureKey);
+    img.dataset.art = figureKey;
+    img.style.width = `${painted.naturalWidth * FIGURE}px`;
+    img.style.left = `${-(flip ? painted.naturalWidth - figure.eyes : figure.eyes) * FIGURE}px`;
+    img.style.bottom = '-6px';
+    if (flip) img.style.transform = 'scaleX(-1)';
+    return img;
+  }
   const pic = getCachedImage(key);
   if (!pic) return img;
   const size = TALL * (SMALLER[who] ?? 1);

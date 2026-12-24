@@ -195,7 +195,7 @@ button.chip:hover:not(:disabled) { transform: translateY(-2px); }
    --box-near and --box-far the box's edges, all measured in from the speaker's side. */
 #stage.talking {
   --talk-in: calc(280px + .36 * var(--bleed-x) + .4 * var(--safe-left));
-  --box-near: calc(480px + .43 * var(--bleed-x) + .4 * var(--safe-left));
+  --box-near: calc(445px + .43 * var(--bleed-x) + .4 * var(--safe-left));
   --box-far: calc(max(48px, var(--safe-left), var(--safe-right)) + .15 * var(--bleed-x));
 }
 #stage.talking .hud { opacity: 0; pointer-events: none; }

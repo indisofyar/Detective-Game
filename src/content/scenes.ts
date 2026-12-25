@@ -272,7 +272,7 @@ const mallEntrance: Scene = {
   floor: { top: 545, bottom: 700 },
   spawn: [200, 640],
   onFirstEnter: [
-    { say: { who: 'narrator', text: 'The mall’s main entrance. Tall metal shutters are pulled down over the glass doors. By the doors, a security desk glows blue. A basset hound in a rumpled guard’s uniform is hunched over the computer, muttering.' } },
+    { say: { who: 'narrator', text: 'The mall’s main entrance. Tall metal shutters are pulled down over the glass doors. By the doors, a security desk glows blue. A shaggy sheepdog in a rumpled guard’s uniform is hunched over the computer, muttering.' } },
     { talk: 'gerald' },
   ],
   hotspots: [

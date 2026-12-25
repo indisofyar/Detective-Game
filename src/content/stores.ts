@@ -509,7 +509,7 @@ const securityRoom: Scene = {
       id: 'guard-chair',
       label: 'Chair',
       rect: [980, 440, 120, 160],
-      look: [{ say: { who: 'tabby', text: 'It’s got a perfect basset-hound-shaped dent in it.' } }],
+      look: [{ say: { who: 'tabby', text: 'It’s got a perfect sheepdog-shaped dent in it.' } }],
     },
   ],
   characters: [],

@@ -1854,7 +1854,7 @@ export class Room3D {
       depth: () => pY * 0.05,
     });
 
-    // --- Gerald (full-body B3 sleepy basset hound paper standee with boots + flashlight beam!) ---
+    // --- Gerald (full-body B3 shaggy sheepdog paper standee) ---
     // Behind his desk, by the shutters
     const geraldU = 0.43;
     const geraldV = 0.2;

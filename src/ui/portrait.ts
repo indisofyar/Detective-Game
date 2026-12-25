@@ -26,9 +26,9 @@ const FACES: Record<string, Face> = {
   'portrait.tabby.worried': { eyes: [267, 189], chin: 323, scale: 0.9 },
   'portrait.tabby.smug': { eyes: [203, 233], chin: 338 },
   'portrait.bea.neutral': { eyes: [147, 89], chin: 150 },
-  'portrait.gerald.neutral': { eyes: [323, 213], chin: 450 },
-  'portrait.gerald.sleepy': { eyes: [252, 227], chin: 450 },
-  'portrait.gerald.nervous': { eyes: [249, 219], chin: 390 },
+  'portrait.gerald.neutral': { eyes: [240, 202], chin: 343 },
+  'portrait.gerald.sleepy': { eyes: [240, 191], chin: 321 },
+  'portrait.gerald.nervous': { eyes: [257, 191], chin: 343 },
   'portrait.freya.neutral': { eyes: [242, 156], chin: 270 },
   'portrait.freya.startled': { eyes: [248, 185], chin: 353 },
   'portrait.freya.distressed': { eyes: [189, 216], chin: 390 },
@@ -209,9 +209,9 @@ const FIGURES: Record<string, Figure> = {
   'figure.alvin.neutral': { eyes: 455, reach: 407 },
   'figure.alvin.dreamy': { eyes: 417, reach: 446 },
   'figure.alvin.worried': { eyes: 604, reach: 256 },
-  'figure.gerald.neutral': { eyes: 455, reach: 436 },
-  'figure.gerald.sleepy': { eyes: 478, reach: 211 },
-  'figure.gerald.nervous': { eyes: 403, reach: 423 },
+  'figure.gerald.neutral': { eyes: 375, reach: 237 },
+  'figure.gerald.sleepy': { eyes: 375, reach: 292 },
+  'figure.gerald.nervous': { eyes: 400, reach: 220 },
   'figure.montegro.neutral': { eyes: 379, reach: 445 },
   'figure.montegro.surprised': { eyes: 324, reach: 495 },
   'figure.montegro.sad': { eyes: 440, reach: 183 },
@@ -228,7 +228,7 @@ const FIGURES: Record<string, Figure> = {
 
 /** Figure px to stage px, so that everyone is about as tall as the rest. */
 const SIZE_OF: Record<string, number> = {
-  tabby: 0.73, zoe: 0.71, marcus: 0.63, alvin: 0.6, gerald: 0.58, montegro: 0.69, freya: 0.54, alex: 0.58, 'juce-robot': 0.78,
+  tabby: 0.73, zoe: 0.71, marcus: 0.63, alvin: 0.6, gerald: 0.6, montegro: 0.69, freya: 0.54, alex: 0.58, 'juce-robot': 0.78,
 };
 
 /** The key of the waist-up picture that goes with a portrait. */

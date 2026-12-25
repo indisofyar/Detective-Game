@@ -114,6 +114,9 @@ const WALKS: Record<string, { stride: number; rest: number; stance: number; hop:
   stroll: { stride: 122, rest: 0.25, stance: 0.5, hop: 0 },
   trot: { stride: 140, rest: 0.165, stance: 0.33, hop: 7 },
   storybook: { stride: 138, rest: 0.25, stance: 0.42, hop: 3 },
+  'side-swing': { stride: 122, rest: 1 / 6, stance: 0.5, hop: 0 },
+  'side-note': { stride: 122, rest: 1 / 6, stance: 0.5, hop: 0 },
+  'side-swing12': { stride: 122, rest: 1 / 6, stance: 0.5, hop: 0 },
   puppet: { stride: 156, rest: 0, stance: 0.1, hop: 15, puppet: true },
 };
 const WALK = WALKS[walkStyle];

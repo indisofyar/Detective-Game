@@ -25,7 +25,7 @@ walk in. `stand` is where Tabby walks to before using a hotspot.
 | Kind | Keys | Size | Notes |
 | --- | --- | --- | --- |
 | Room backgrounds | `bg.*` | 1584×672 or wider, about 2.36:1 | Scaled to 720 px tall (1697 px wide), the camera scrolls across. |
-| Walking sprites | `sprite.*` | transparent PNG, about 720 px tall | Feet at the bottom edge. Tabby has a front (idle) and side (walk) pose; `spriteFaces` says which way the art faces. |
+| Walking sprites | `sprite.*` | transparent PNG, about 720 px tall | Feet at the bottom edge. Tabby has a front (idle) pose, and 24 walk pictures drawn from her own cut-out parts by `python3 tools/tabby-walk.py`; `spriteFaces` says which way the art faces. |
 | Dialogue portraits | `portrait.<who>.<mood>` | transparent PNG, 600 px tall (Tabby 540) | Head and shoulders, for the round pictures in captions. Every character needs `neutral`. Where the eyes are is in `src/ui/portrait.ts`: add a line there for a new one. |
 | Conversation figures | `figure.<who>.<mood>` | transparent WebP, 700 to 1200 px tall | From the waist up, cut straight across at the bottom, never straight on: turned to one side, with an arm or a prop reaching toward the box. One for every mood of anyone who has a conversation. Eyes, reach and direction go in `FIGURES` in `src/ui/portrait.ts`. |
 | Flash photos | `photo.*` | JPG up to 800 px | Shown inside the instant-photo frame. The dinner photos are meant to be blurry. |

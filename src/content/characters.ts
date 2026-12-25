@@ -1,4 +1,5 @@
 import type { Character } from '../engine/types';
+import { tabbyWalk } from './art';
 
 export const characters: Record<string, Character> = {
   tabby: {
@@ -13,20 +14,8 @@ export const characters: Record<string, Character> = {
     },
     sprite: 'sprite.tabby',
     spriteWalk: 'sprite.tabby.walk',
-    spriteWalkFrames: [
-      'sprite.tabby.walk.1',
-      'sprite.tabby.walk.2',
-      'sprite.tabby.walk.3',
-      'sprite.tabby.walk.4',
-      'sprite.tabby.walk.5',
-      'sprite.tabby.walk.6',
-      'sprite.tabby.walk.7',
-      'sprite.tabby.walk.8',
-    ],
-    spriteWalkBlinkFrames: {
-      1: 'sprite.tabby.walk.2.blink',
-      5: 'sprite.tabby.walk.6.blink',
-    },
+    spriteWalkFrames: tabbyWalk.map((n) => `sprite.tabby.walk.${n}`),
+    spriteWalkBlinkFrames: Object.fromEntries(tabbyWalk.map((n, i) => [i, `sprite.tabby.walk.${n}.blink`])),
     spriteIdle: {
       blink: 'sprite.tabby.idle.blink',
       tail: 'sprite.tabby.idle.tail',

@@ -1,6 +1,15 @@
 // The art manifest: the only place the game learns where pictures live.
 // Every entry is preloaded and decoded upfront before the game starts.
 
+/** The pictures of Tabby's walk, 01 to 24: one full stride, drawn by tools/tabby-walk.py. */
+export const tabbyWalk = Array.from({ length: 24 }, (_, i) => String(i + 1).padStart(2, '0'));
+const tabbyWalkArt: Record<string, string> = Object.fromEntries(
+  tabbyWalk.flatMap((n) => [
+    [`sprite.tabby.walk.${n}`, `art/characters/walk/tabby-walk-${n}.webp`],
+    [`sprite.tabby.walk.${n}.blink`, `art/characters/walk/tabby-walk-${n}-blink.webp`],
+  ]),
+);
+
 export const art = {
   // The round restaurant (2500 x 1406, shown at 1920 x 1080; layout in src/ui/restaurant.ts)
   'bg.trattoria-round': 'art/backgrounds/trattoria-round.jpg',
@@ -77,16 +86,7 @@ export const art = {
   'sprite.tabby.stretch-down': 'art/characters/tabby-stretch-down.png',
   'sprite.tabby.stretch-up': 'art/characters/tabby-stretch-up.png',
   'sprite.tabby.walk': 'art/characters/tabby-side.png',
-  'sprite.tabby.walk.1': 'art/characters/tabby-walk-1.png',
-  'sprite.tabby.walk.2': 'art/characters/tabby-walk-2.png',
-  'sprite.tabby.walk.3': 'art/characters/tabby-walk-3.png',
-  'sprite.tabby.walk.4': 'art/characters/tabby-walk-4.png',
-  'sprite.tabby.walk.5': 'art/characters/tabby-walk-5.png',
-  'sprite.tabby.walk.6': 'art/characters/tabby-walk-6.png',
-  'sprite.tabby.walk.7': 'art/characters/tabby-walk-7.png',
-  'sprite.tabby.walk.8': 'art/characters/tabby-walk-8.png',
-  'sprite.tabby.walk.2.blink': 'art/characters/tabby-walk-2-blink.png',
-  'sprite.tabby.walk.6.blink': 'art/characters/tabby-walk-6-blink.png',
+  ...tabbyWalkArt,
   'sprite.gerald': 'art/characters/gerald.png',
   'sprite.bea': 'art/characters/bea-seated.png',
   'sprite.roz': 'art/characters/roz-seated.png',

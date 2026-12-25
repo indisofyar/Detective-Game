@@ -104,6 +104,9 @@ interface SpriteEntity {
 const TABBY_H = 170;
 const TABBY_IN_RESTAURANT = 136;
 
+/** How far one full stride (a step with each leg) takes Tabby at that height, in stage px. */
+const STRIDE = 138;
+
 /** Things below this are hidden by the dialogue card, in stage px. */
 const CAPTION_TOP = 470;
 
@@ -346,7 +349,7 @@ export class Room3D {
     for (const e of this.exits) e.pos = this.nearestFree(e.pos[0], e.pos[1]);
     if (!this.isFree(this.pos.x, this.pos.y)) this.pos.set(...this.nearestFree(this.pos.x, this.pos.y));
 
-    // Genuine B3 Tabby paper-cutout standee (full-body with boots, varied 8-frame walk cycle + calm grounded idle)
+    // Genuine B3 Tabby paper-cutout standee (full-body with boots, smooth walk cycle + calm grounded idle)
     const tabbyDef = characters.tabby;
     const idleTex = this.getArtTexture(tabbyDef.sprite);
     const walkTex = tabbyDef.spriteWalk ? this.getArtTexture(tabbyDef.spriteWalk) : null;
@@ -368,6 +371,8 @@ export class Room3D {
       idleBlinkTex,
       idleTailTex,
     });
+    // On the graphics card before she sets off, so that her first steps don't stutter.
+    for (const tex of [...walkFrames, ...walkBlinkFrames.values()]) this.renderer.initTexture(tex);
     this.walkBlend = 0;
     this.walkPhase = 0;
     this.prevStagePos = null;
@@ -1040,9 +1045,9 @@ export class Room3D {
 
   /**
    * Drives Tabby's foot-anchored walk cycle and standing idle animation:
-   * - Walking: stride-distance synced 8-frame double-stride cycle (two distinct L+R strides
-   *   with varied tail flow, coat/scarf swing, passing silhouettes, and occasional mid-walk blinks),
-   *   subtle passing lift, landing squash-and-stretch, slight forward lean, and dynamic shadow.
+   * - Walking: the drawings of one full stride (a step with each leg, tools/tabby-walk.py), played by the
+   *   distance she covers. The bounce is in the drawings; only a slight forward lean and sway are added.
+   *   When she stops she finishes the step she is in, so she never jumps from mid-stride to standing.
    * - Standing: boots stay planted on the floor (zero vertical float) with organic breathing,
    *   gentle ankle sway, randomized natural blinks (with occasional double-blinks), and subtle tail curls.
    */
@@ -1080,37 +1085,26 @@ export class Room3D {
       return;
     }
 
-    // Number of 4-frame strides represented by walkFrames (2 for the 8-frame varied double-stride).
-    const strideCount = Math.max(1, walkFrames.length / 4);
-
     // Smoothly blend between standing (0) and walking (1) so starts/stops never pop.
     if (this.moving) {
-      if (this.walkBlend < 0.05) {
-        // Alternate which stride variant starts next walk so repeated short walks feel varied!
-        const nextStrideStart = Math.floor(this.walkPhase) % Math.max(1, Math.round(strideCount));
-        this.walkPhase = ((nextStrideStart + 1) % strideCount) + 0.02;
-      }
+      // Set off from feet together, with the other foot than last time.
+      if (this.walkBlend === 0) this.walkPhase = this.walkPhase < 0.5 ? 0.75 : 0.25;
       this.walkBlend = Math.min(1, this.walkBlend + dt * 11);
-      // Advance cycle proportionally to stage pixels traveled (~168 px per 2-step stride).
-      this.walkPhase = (this.walkPhase + Math.max(distPx, 110 * dt) / (168 * (t.height / TABBY_H))) % strideCount;
+      this.walkPhase = (this.walkPhase + Math.max(distPx, 110 * dt) / (STRIDE * (t.height / TABBY_H))) % 1;
       this.tailRemaining = 0;
-    } else {
-      this.walkBlend = Math.max(0, this.walkBlend - dt * 9);
+    } else if (this.walkBlend > 0) {
+      // Her feet are together a quarter and three quarters of the way through a stride.
+      const left = (0.75 - (this.walkPhase % 0.5)) % 0.5;
+      const step = dt * 2.6;
+      const together = left <= step || left > 0.46;
+      if (!together) this.walkPhase = (this.walkPhase + step) % 1;
+      this.walkBlend = together ? 0 : Math.max(0.2, this.walkBlend - dt * 5);
     }
 
     const wb = this.walkBlend * this.walkBlend * (3 - 2 * this.walkBlend); // smoothstep
 
-    // --- Walk kinematics (contact troughs at 0.125 / 0.625, passing peaks at 0.375 / 0.875) ---
-    const stridePhase = this.walkPhase % 1;
-    // Gentle organic modulation across the double-stride so consecutive steps never feel robotic
-    const strideMod = 1 + Math.sin((this.walkPhase / strideCount) * Math.PI * 2) * 0.12;
-    const stepWave = Math.cos((stridePhase - 0.375) * Math.PI * 4);
-    const walkLift = Math.max(0, (stepWave + 1) * 0.5) * 2.8 * strideMod;
-    const walkScaleY = 1 + stepWave * 0.02 * strideMod;
-    const walkScaleX = 1 - stepWave * 0.014 * strideMod;
-    const forwardLean = -0.026 * t.flipScale * (1 + (strideMod - 1) * 0.5);
-    const walkSway = Math.sin(stridePhase * Math.PI * 2) * 0.021 * strideMod;
-    const walkTilt = forwardLean + walkSway;
+    const forwardLean = -0.026 * t.flipScale;
+    const walkTilt = forwardLean + Math.sin(this.walkPhase * Math.PI * 2) * 0.012;
 
     // --- Grounded standing kinematics (boots stay anchored at y = 0) ---
     const rawBreath = Math.sin(this.animTime * 1.8) * 0.5 + 0.5;
@@ -1119,22 +1113,22 @@ export class Room3D {
     const idleScaleX = 1 - breath * 0.007;
     const idleTilt = Math.sin(this.animTime * 0.92) * 0.003;
 
-    const lift = walkLift * wb;
-    const scaleY = idleScaleY * (1 - wb) + walkScaleY * wb;
-    const scaleXMag = idleScaleX * (1 - wb) + walkScaleX * wb;
+    const scaleY = idleScaleY * (1 - wb) + wb;
+    const scaleXMag = idleScaleX * (1 - wb) + wb;
+    // How high her body is in the walk drawings, 0..1: up as the feet pass, down as one lands.
+    const lift = (0.5 - Math.cos(this.walkPhase * Math.PI * 4) * 0.5) * wb;
     const tilt = idleTilt * (1 - wb) + walkTilt * wb;
 
-    t.mesh.position.y = baseY + lift;
+    t.mesh.position.y = baseY;
     t.mesh.rotation.z = tilt;
     t.mesh.scale.set(t.flipScale * scaleXMag, scaleY, 1);
 
     // Subtle ground shadow response to stride lift and foot contact squash
     if (t.shadow && t.shadowMat) {
-      const liftNorm = Math.min(1, lift / 2.8);
-      const sxShadow = 1 - liftNorm * 0.12 + (1 - scaleY) * 1.1;
-      const syShadow = 1 - liftNorm * 0.08;
+      const sxShadow = 1 - lift * 0.12 + (1 - scaleY) * 1.1;
+      const syShadow = 1 - lift * 0.08;
       t.shadow.scale.set(sxShadow, syShadow, 1);
-      t.shadowMat.opacity = 0.44 - liftNorm * 0.09;
+      t.shadowMat.opacity = 0.44 - lift * 0.09;
     }
 
     // Natural randomized eye blinks run continuously (standing & occasional mid-walk blinks)
@@ -1160,8 +1154,8 @@ export class Room3D {
 
     // --- Frame selection ---
     let desiredTex = t.idleTex;
-    if (this.walkBlend > 0.15 && walkFrames.length) {
-      const frameIdx = Math.floor((this.walkPhase / strideCount) * walkFrames.length) % walkFrames.length;
+    if (this.walkBlend > 0 && walkFrames.length) {
+      const frameIdx = Math.round(this.walkPhase * walkFrames.length) % walkFrames.length;
       const walkBlink = this.blinkRemaining > 0 ? t.walkBlinkFrames?.get(frameIdx) : undefined;
       desiredTex = walkBlink ?? walkFrames[frameIdx];
     } else {

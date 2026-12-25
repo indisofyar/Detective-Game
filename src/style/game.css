@@ -219,7 +219,7 @@ button.chip:hover:not(:disabled) { transform: translateY(-2px); }
 .talk-speaker { --eyes: min(var(--box-near) + 40px - var(--reach), var(--talk-in) + 20px); position: absolute; left: var(--eyes); bottom: 0; }
 .talk-front.from-right .talk-speaker { left: auto; right: var(--eyes); }
 .talk.nobody::after, .talk-front.nobody .talk-speaker { display: none; }
-.talk-figure { position: absolute; bottom: 0; max-width: none; filter: drop-shadow(0 0 4px #fbf5e8) drop-shadow(0 8px 14px rgba(20, 14, 32, .45)); }
+.talk-figure { position: absolute; bottom: 0; max-width: none; filter: drop-shadow(0 8px 14px rgba(20, 14, 32, .45)); }
 .talk-speaker.enter { animation: from-left .28s ease-out; }
 .talk-front.from-right .talk-speaker.enter { animation-name: from-right; }
 @keyframes from-left { from { transform: translateX(-60px); opacity: 0; } }

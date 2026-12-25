@@ -89,14 +89,14 @@ def move(im, pivot, degrees=0.0, shift=(0.0, 0.0), scale=(1.0, 1.0)):
     off = p + np.array(shift) * S - m @ p
     pre = im.copy()
     pre[..., :3] *= pre[..., 3:] / 255
-    out = cv2.warpAffine(pre, np.column_stack([m, off]), (W * S, H * S), flags=cv2.INTER_LINEAR)
+    out = cv2.warpAffine(pre, np.column_stack([m, off]), (im.shape[1], im.shape[0]), flags=cv2.INTER_LINEAR)
     out[..., :3] /= np.maximum(out[..., 3:] / 255, 1e-3)
     return out
 
 
 def bend(im, root, degrees, reach):
     """Curls a part round its root: the further from the root, the more it turns."""
-    ys, xs = np.mgrid[0:H * S, 0:W * S].astype(np.float32)
+    ys, xs = np.mgrid[0:im.shape[0], 0:im.shape[1]].astype(np.float32)
     dx, dy = xs - root[0] * S, ys - root[1] * S
     t = -np.deg2rad(degrees(np.hypot(dx, dy) / (reach * S))).astype(np.float32)
     mx, my = root[0] * S + dx * np.cos(t) - dy * np.sin(t), root[1] * S + dx * np.sin(t) + dy * np.cos(t)
@@ -194,11 +194,30 @@ def ellipse(x, y, rx, ry):
     return np.column_stack([x + rx * np.cos(a), y + ry * np.sin(a)])
 
 
-# ------------------------------------------------------------------ the walk
+# ------------------------------------------------------------------ the walks
 
-BOOT = (133.0, 322.0)
-STEP = 37.0  # how far a foot goes in front of and behind her hip
 TAU = 2 * np.pi
+BOOT = (133.0, 322.0)
+SIDE, TOP = 40, 52  # room added round the drawings, for a stretch or a lean
+
+STYLES = {
+    # stance: the part of a stride each foot is on the floor. Under a half she leaves the floor between steps.
+    # rise: how much higher she stands than in the drawings, so more of her legs shows.
+    'stroll': dict(frames=24, stance=0.5, step=50, lift=15, land=-20, off=30, rise=5, bob=4.5, lean=2.5, arms=17, far=20,
+                   tail=9, curl=8, shear=4.5, nod=2.2, squash=0.018, twist=2.0),
+    'trot': dict(frames=24, stance=0.33, step=50, lift=24, land=-14, off=38, rise=7, bob=7, lean=5, arms=27, far=30,
+                 tail=14, curl=16, shear=7, nod=3.5, squash=0.05, twist=2.5),
+    'storybook': dict(frames=8, stance=0.42, step=52, lift=22, land=-26, off=36, rise=7, bob=7, lean=5, arms=31, far=34,
+                      tail=13, curl=12, shear=6, nod=4, squash=0.032, twist=3),
+}
+
+
+def grow(im):
+    return cv2.copyMakeBorder(im, TOP * S, 0, SIDE * S, SIDE * S, cv2.BORDER_CONSTANT, value=(0, 0, 0, 0))
+
+
+def at(x, y):
+    return x + SIDE, y + TOP
 
 
 def smooth(x):
@@ -206,58 +225,51 @@ def smooth(x):
     return x * x * (3 - 2 * x)
 
 
-def foot(phase):
-    """Where a foot is: how far forward, how high, and how far its toe points down."""
-    f = phase % 1
-    if f < 0.5:  # on the floor, going back under her
-        x = 1 - 4 * f
-        toe = -17 * (1 - smooth(f / 0.12)) + 24 * smooth((f - 0.33) / 0.17)
-        return x, 0.0, toe
-    s = (f - 0.5) / 0.5  # in the air, coming forward
-    return -np.cos(np.pi * s), np.sin(np.pi * s) ** 1.2 * 12, 24 - 41 * smooth(s * 1.05) + 8 * np.sin(np.pi * s)
+def foot(k, phase):
+    """Where a foot is: how far forward (-1..1), how high, and how far its toe points down."""
+    f, d = phase % 1, k['stance']
+    if f < d:  # on the floor, going back under her at an even speed
+        u = f / d
+        return 1 - 2 * u, 0.0, k['land'] * (1 - smooth(u / 0.25)) + k['off'] * smooth((u - 0.62) / 0.38)
+    u = (f - d) / (1 - d)  # in the air: it leaves and lands at the speed of the floor
+    m = -2 / d * (1 - d) * 0.6
+    x = (2 * u**3 - 3 * u**2 + 1) * -1 + (u**3 - 2 * u**2 + u) * m + (-2 * u**3 + 3 * u**2) + (u**3 - u**2) * m
+    toe = k['off'] * (1 - smooth(u * 1.5)) * (1 + 0.5 * np.sin(np.pi * u)) + k['land'] * smooth((u - 0.45) / 0.5)
+    return x, np.sin(np.pi * u ** 0.85) * k['lift'], toe
 
 
-def leg(boot, hip, phase, shade, seed):
-    x, up, toe = foot(phase)
-    ankle = np.array([hip[0] + x * STEP, BOOT[1] - up])
-    # A turned boot must still touch the floor and not go through it: it turns about its toe or its heel.
-    pivot = np.array([153.0, 357.0]) if toe > 0 else np.array([116.0, 357.0])
+def leg(k, boot, hip, centre, phase, shade, seed):
+    x, up, toe = foot(k, phase)
+    base = np.array(at(*BOOT))
+    ankle = np.array([centre + SIDE + x * k['step'], base[1] - up])
+    # A turned boot still touches the floor and doesn't go through it: it turns about its toe or its heel.
+    pivot = np.array(at(153.0, 357.0) if toe > 0 else at(116.0, 357.0))
     t = np.deg2rad(toe)
-    arm = np.array(BOOT) - pivot
+    arm = base - pivot
     ankle += (np.array([[np.cos(t), -np.sin(t)], [np.sin(t), np.cos(t)]]) @ arm - arm) * np.array([0.35, 1])
-    layer = crayon(NAVY, seed)
-    mask = np.zeros((H * S, W * S), np.uint8)
-    knee = (np.array(hip) + ankle) / 2 + np.array([5 + up * 0.7, 0])
-    for a in np.linspace(0, 1, 40):
-        q = (1 - a) ** 2 * np.array(hip) + 2 * a * (1 - a) * knee + a * a * (ankle + np.array([0, 3]))
-        cv2.circle(mask, tuple(int(round(v * S)) for v in q), int((20 - 3 * a) * S), 255, -1, cv2.LINE_AA)
+    layer = grow(crayon(NAVY, seed))
+    layer[..., :3] = np.where(layer[..., 3:] > 0, layer[..., :3], np.array(NAVY, np.float32))
+    mask = np.zeros(layer.shape[:2], np.uint8)
+    hip = np.array(hip)
+    knee = (hip + ankle) / 2 + np.array([6 + up * 0.6, 0])
+    for a in np.linspace(0, 1, 50):
+        q = (1 - a) ** 2 * hip + 2 * a * (1 - a) * knee + a * a * (ankle + np.array([0, 3]))
+        cv2.circle(mask, tuple(int(round(v * S)) for v in q), int((19 - 3 * a) * S), 255, -1, cv2.LINE_AA)
     layer[..., 3] = cv2.GaussianBlur(mask, (0, 0), 1.5)
-    over(layer, move(boot, BOOT, toe, ankle - np.array(BOOT)))
+    over(layer, move(boot, base, toe, ankle - base))
     layer[..., :3] *= shade
     return layer
 
 
-def frame(p, phase, blinking):
-    """phase 0..1 through the stride; 0 is the near foot landing in front."""
-    c = np.cos(TAU * phase)
-    # Lowest just after each landing, highest as the feet pass.
-    bob = 3.6 * np.cos(2 * TAU * (phase - 0.04)) + 1.5
-    body = (0.0, bob)
-    late = lambda by: np.cos(TAU * (phase - by))
-    late2 = lambda by: np.cos(2 * TAU * (phase - by))
-
-    img = np.zeros((H * S, W * S, 4), np.float32)
-    tail_swing = late(0.16)
-    over(img, move(bend(p['tail'], (92, 268), lambda r: 9 * tail_swing * r + 7 * late2(0.2) * r * r, 95), (92, 268), 2 * c, body))
-    # Arms go against the legs. The near arm hangs a little back in the drawing.
-    over(img, move(p['far'], (208, 184), 16 - 27 * c, body))
-    over(img, leg(p['boot'], (166, 283 + bob), phase + 0.5, 0.86, 11))
-    over(img, leg(p['boot'], (149, 283 + bob), phase, 1, 12))
-    over(img, move(p['coat'], (160, 175), 1.2 * late(0.1), body, (1 + 0.012 * late2(0.1), 1)))
-    over(img, move(p['scarf'], (148, 181), 5 + 7 * late2(0.18), (0, bob - 6)))
-    over(img, move(p['near'], (110, 184), -6 + 25 * c, body))
-    over(img, move(p['blink' if blinking else 'head'], (159, 168), 1.3 * late(0.12), (0, bob * 1.12 + 4.5)))
-    return paper(img)
+def sway(im, x):
+    """Swings the hem of the coat: nothing at the neck, more and more towards the bottom."""
+    ys, xs = np.mgrid[0:im.shape[0], 0:im.shape[1]].astype(np.float32)
+    r = np.clip((ys / S - TOP - 190) / 110, 0, 1.3)
+    pre = im.copy()
+    pre[..., :3] *= pre[..., 3:] / 255
+    out = cv2.remap(pre, (xs - r**1.6 * x * S).astype(np.float32), ys, cv2.INTER_LINEAR, borderValue=(0, 0, 0, 0))
+    out[..., :3] /= np.maximum(out[..., 3:] / 255, 1e-3)
+    return out
 
 
 def paper(img):
@@ -275,22 +287,54 @@ def paper(img):
     out[..., :3] = img[..., :3] * a + CREAM * (1 - a)
     out[..., 3] = np.maximum(edge, a[..., 0])
     out[..., :3] *= out[..., 3:]
-    small = cv2.resize(out, (W, H), interpolation=cv2.INTER_AREA)
+    small = cv2.resize(out, (W + 2 * SIDE, H + TOP), interpolation=cv2.INTER_AREA)
     small[..., :3] /= np.maximum(small[..., 3:], 1e-3)
     small[..., 3] *= 255
     return small.clip(0, 255).round().astype(np.uint8)
 
 
+def frame(k, p, phase, blinking):
+    """phase 0..1 through the stride; 0 is the near foot landing in front."""
+    one = lambda late=0.0: np.cos(TAU * (phase - late))  # once a stride
+    two = lambda late=0.0: np.cos(2 * TAU * (phase - late))  # once a step
+    # Lowest just after a landing (or, if she leaves the floor, halfway through a foot's time on it).
+    low = k['stance'] / 2 if k['stance'] < 0.4 else 0.07
+    drop = k['bob'] * two(low) - k['rise']
+    q = k['squash'] * two(low)
+
+    back = np.zeros_like(p['coat'])
+    over(back, bend(p['tail'], at(92, 268), lambda r: k['tail'] * one(0.2) * r + k['curl'] * two(low + 0.13) * r * r, 95))
+    over(back, move(p['far'], at(208, 184), 14 - k['far'] * one(0.03)))
+    front = np.zeros_like(back)
+    over(front, sway(move(p['coat'], at(160, 175), k['twist'] * 0.5 * one(0.1)), -k['shear'] * one(0.14) * 0.6 - k['shear'] * 0.4))
+    over(front, move(p['scarf'], at(148, 181), 8 + k['nod'] * 3 * two(low + 0.13), (0, -6)))
+    over(front, move(p['near'], at(110, 184), -6 + k['arms'] * one(0.03)))
+    # Her head is heavy: it comes down a little after her body, and rocks.
+    head = k['bob'] * 0.35 * two(low + 0.07)
+    over(front, move(p['blink' if blinking else 'head'], at(159, 170), k['twist'] * 0.6 * one(0.12) + k['nod'] * two(low + 0.09) * 0.6, (0, 4.5 + head)))
+
+    hip = at(158, 292)
+    whole = lambda im: move(im, hip, k['lean'] + k['twist'] * 0.3 * one(0.05), (0, drop), (1 + q * 0.8, 1 - q))
+    img = whole(back)
+    y = 286 + TOP + drop
+    over(img, leg(k, p['boot'], (166 + SIDE, y), 166, phase + 0.5, 0.86, 11))
+    over(img, leg(k, p['boot'], (149 + SIDE, y), 149, phase, 1, 12))
+    over(img, whole(front))
+    return paper(img)
+
+
 def main():
-    dest = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parent / 'public/art/characters/walk'
-    dest.mkdir(parents=True, exist_ok=True)
-    p = parts()
-    for i in range(FRAMES):
-        for blinking in (False, True):
-            name = f'tabby-walk-{i + 1:02d}{"-blink" if blinking else ""}.webp'
-            im = cv2.cvtColor(frame(p, i / FRAMES, blinking), cv2.COLOR_RGBA2BGRA)
-            cv2.imwrite(str(dest / name), im, [cv2.IMWRITE_WEBP_QUALITY, 92])
-    print(f'{FRAMES} pictures, and {FRAMES} blinking, in {dest}')
+    root = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parent / 'public/art/characters'
+    p = {name: grow(im) for name, im in parts().items()}
+    for style in sys.argv[2:] or STYLES:
+        k = STYLES[style]
+        dest = root / f'walk-{style}'
+        dest.mkdir(parents=True, exist_ok=True)
+        for i in range(k['frames']):
+            for blinking in (False, True):
+                name = f'tabby-walk-{i + 1:02d}{"-blink" if blinking else ""}.webp'
+                im = cv2.cvtColor(frame(k, p, i / k['frames'], blinking), cv2.COLOR_RGBA2BGRA)
+                cv2.imwrite(str(dest / name), im, [cv2.IMWRITE_WEBP_QUALITY, 92])
 
 
 if __name__ == '__main__':

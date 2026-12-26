@@ -1,13 +1,12 @@
 // The art manifest: the only place the game learns where pictures live.
 // Every entry is preloaded and decoded upfront before the game starts.
 
-/** The pictures of Tabby's walk, 01 to 24: one full stride, drawn by tools/tabby-walk.py. */
-export const walkStyle = new URLSearchParams(globalThis.location?.search ?? '').get('walk') ?? 'trot';
-export const tabbyWalk = Array.from({ length: ({ 'gem-note': 8, 'gem-arms': 8, 'gem-arms-smooth': 10, storybook: 8, 'side-swing': 6, 'side-note': 6, 'side-swing12': 12 } as Record<string, number>)[walkStyle] ?? 24 }, (_, i) => String(i + 1).padStart(2, '0'));
+/** The pictures of Tabby's walk, 01 to 08: one full stride, made by tools/tabby-walk.py. */
+export const tabbyWalk = Array.from({ length: 8 }, (_, i) => String(i + 1).padStart(2, '0'));
 const tabbyWalkArt: Record<string, string> = Object.fromEntries(
   tabbyWalk.flatMap((n) => [
-    [`sprite.tabby.walk.${n}`, `art/characters/walk-${walkStyle === 'puppet' ? 'trot' : walkStyle}/tabby-walk-${n}.webp`],
-    [`sprite.tabby.walk.${n}.blink`, `art/characters/walk-${walkStyle === 'puppet' ? 'trot' : walkStyle}/tabby-walk-${n}-blink.webp`],
+    [`sprite.tabby.walk.${n}`, `art/characters/walk/tabby-walk-${n}.webp`],
+    [`sprite.tabby.walk.${n}.blink`, `art/characters/walk/tabby-walk-${n}-blink.webp`],
   ]),
 );
 

@@ -33,6 +33,7 @@ import {
   makeWindowShaftTexture,
 } from './textures';
 import * as layout from './restaurant';
+import { WalkRig } from './walk-rig';
 
 export interface RoomTarget3D {
   key: string;
@@ -259,6 +260,7 @@ export class Room3D {
   private moving = false;
   private walkBlend = 0;
   private walkPhase = 0;
+  private walkRig!: WalkRig;
   private prevStagePos: [number, number] | null = null;
   private blinkTimer = 2.6;
   private blinkRemaining = 0;
@@ -371,6 +373,10 @@ export class Room3D {
       idleBlinkTex,
       idleTailTex,
     });
+    const { width, height } = (this.tabby.mesh.geometry as THREE.PlaneGeometry).parameters;
+    this.tabby.mesh.geometry.dispose();
+    this.walkRig = new WalkRig(width, height);
+    this.tabby.mesh.geometry = this.walkRig.geometry;
     // On the graphics card before she sets off, so that her first steps don't stutter.
     for (const tex of [...walkFrames, ...walkBlinkFrames.values()]) this.renderer.initTexture(tex);
     this.walkBlend = 0;
@@ -1046,7 +1052,7 @@ export class Room3D {
   /**
    * Drives Tabby's foot-anchored walk cycle and standing idle animation:
    * - Walking: the pictures of one full stride (a step with each leg, tools/tabby-walk.py), played by the
-   *   distance she covers. The bounce is in the pictures.
+   *   distance she covers. walk-rig.ts bends them a little so that no two steps are quite alike.
    *   When she stops she finishes the step she is in, so she never jumps from mid-stride to standing.
    * - Standing: boots stay planted on the floor (zero vertical float) with organic breathing,
    *   gentle ankle sway, randomized natural blinks (with occasional double-blinks), and subtle tail curls.
@@ -1070,6 +1076,7 @@ export class Room3D {
     const baseY = t.footPivot ? 0 : t.height / 2;
 
     if (reducedMotion) {
+      this.walkRig.rest();
       t.mesh.position.y = baseY;
       t.mesh.rotation.z = 0;
       if (t.shadow && t.shadowMat) {
@@ -1145,10 +1152,12 @@ export class Room3D {
     // --- Frame selection ---
     let desiredTex = t.idleTex;
     if (this.walkBlend > 0 && walkFrames.length) {
-      const frameIdx = Math.round(this.walkPhase * walkFrames.length) % walkFrames.length;
+      this.walkRig.bend(this.walkPhase, this.walkBlend, dt);
+      const frameIdx = this.walkRig.picture(this.walkPhase, walkFrames.length);
       const walkBlink = this.blinkRemaining > 0 ? t.walkBlinkFrames?.get(frameIdx) : undefined;
       desiredTex = walkBlink ?? walkFrames[frameIdx];
     } else {
+      this.walkRig.rest();
       // Gentle periodic cat-tail curl while standing still
       if (this.tailRemaining > 0) {
         this.tailRemaining -= dt;

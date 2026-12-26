@@ -63,8 +63,6 @@ void room(inout vec3 E,inout vec3 A,inout vec3 amb,inout vec3 around){
     float pane=(shop.y-shop.x)*.25,bl=3.+far*.06;
     if(shop.w>0.)f*=1.-.65*(band(x,mid-pane-3.,mid-pane+3.,bl)+band(x,mid-3.,mid+3.,bl)+band(x,mid+pane-3.,mid+pane+3.,bl));
     float lx=mix(x,mid,.5); E+=c*1.2*f*sh(P,vec3(lx,shopFoot(lx,w)-6.,170.)); }
-  // The koala on Koalatronics' sign sits above the sign's own light
-  if(wall&&near_==2)E+=vec3(.62,.8,.78)*exp(-pow((S.x-1788.)/24.,2.)-pow((P.z-312.)/20.,2.));
   // A faint haze in front of each. Toward the player the way from a wall grows evenly, so only the lit stretch is gone through.
   float haze=jit();
   for(int i=0;i<6;i++){

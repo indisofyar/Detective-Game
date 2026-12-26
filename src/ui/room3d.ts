@@ -126,6 +126,8 @@ const SPIN_SECONDS = 1.3;
 /** Sparkle picture size in stage px (the star is 18 of it, the rest is glow), and how far it sits in front of its thing. */
 const SPARKLE_SIZE = 58;
 const SPARKLE_LIFT = 0.03;
+/** How close to a sparkle's middle counts as on it, in stage px on screen. */
+const SPARKLE_REACH = 22;
 
 // Mobile-first wider rectangular isometric floor diamond (widened 1.34x horizontally):
 //   (u=0, v=0) -> back corner (640, 325)
@@ -807,6 +809,24 @@ export class Room3D {
     }
   }
 
+  /** The thing whose sparkle is at a point on the stage, if any. Where two are close together, the nearer one. */
+  sparkleAt(stageX: number, stageY: number): string | undefined {
+    if (!this.sparkleGroup.visible) return undefined;
+    let best: string | undefined;
+    let bestD = SPARKLE_REACH;
+    for (const key of this.sparkles.keys()) {
+      const p = this.tapPoint(key);
+      if (!p) continue;
+      const [x, y] = this.projectToStage(new THREE.Vector3(p[0], p[1], 0));
+      const d = Math.hypot(x - stageX, y - stageY);
+      if (d <= bestD) {
+        bestD = d;
+        best = key;
+      }
+    }
+    return best;
+  }
+
   /** Shows or hides the drawings that belong to a hotspot. */
   setTargetVisible(key: string, visible: boolean): void {
     if (visible) this.hiddenTargets.delete(key);
@@ -896,6 +916,10 @@ export class Room3D {
 
   /** Picks clicked hotspot, character, exit, or floor point in 1280×720 stage coordinates. */
   pickAtStage(stageX: number, stageY: number): { targetKey?: string; exitTo?: string; floor?: [number, number] } {
+    // A sparkle always uses its own thing, even where another tap area lies over it.
+    const sparkle = this.sparkleAt(stageX, stageY);
+    if (sparkle) return { targetKey: sparkle };
+
     // Account for camera zoom/pan
     const wx = STAGE_W / 2 + (stageX - STAGE_W / 2) / this.camZoom + this.camOffsetX;
     const wy = STAGE_H / 2 + (stageY - STAGE_H / 2) / this.camZoom + this.camOffsetY;

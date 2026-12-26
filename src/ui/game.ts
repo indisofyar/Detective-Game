@@ -64,6 +64,10 @@ export class Game {
   private targets: Target[] = [];
   private exitButtons = new Map<string, HTMLElement>();
   private near: Target | null = null;
+  /** Where the mouse is over the room, in stage px. Null when it's elsewhere, or she's being walked with the keys. */
+  private mouse: [number, number] | null = null;
+  /** The thing whose sparkle the mouse is on. Its label shows however far away Tabby is. */
+  private hovered: Target | null = null;
   private lastFrame = 0;
   private exiting = false;
   private promptKey: string | null = null;
@@ -81,6 +85,8 @@ export class Game {
     for (const d of deductions) if (check(state, d.when)) this.seenCases.add(d.id);
 
     this.viewport.addEventListener('click', (e) => this.onTapWorld(e));
+    this.viewport.addEventListener('pointermove', (e) => this.onMouseMove(e));
+    this.viewport.addEventListener('pointerleave', () => (this.mouse = null));
     window.addEventListener('keydown', (e) => this.onKey(e, true));
     window.addEventListener('keyup', (e) => this.onKey(e, false));
     window.addEventListener('blur', () => this.keys.clear());
@@ -461,6 +467,7 @@ export class Game {
     this.update(dt);
     this.room.showSparkles(!this.busy);
     this.room.render(dt, reducedMotion());
+    this.updateHover();
     this.updateOverlays();
     requestAnimationFrame((t) => this.frame(t));
   }
@@ -517,6 +524,13 @@ export class Game {
     this.near = this.busy ? null : best;
   }
 
+  /** Finds the sparkle under the mouse. Every frame, since the room can slide under a mouse that's still. */
+  private updateHover(): void {
+    const key = this.mouse && !this.busy ? this.room.sparkleAt(...this.mouse) : undefined;
+    this.hovered = (key && this.targets.find((t) => t.key === key)) || null;
+    this.viewport.style.cursor = this.hovered ? 'pointer' : '';
+  }
+
   private updateOverlays(): void {
     this.exitLayer.hidden = this.busy;
     // Position exit pills near their 3D doorways
@@ -529,16 +543,17 @@ export class Game {
       btn.style.top = `${Math.max(88 - view.bleedY, Math.min(640 + view.bleedY, sy))}px`;
     }
 
-    // Position the floating speech-bubble prompt over the nearest target
-    const n = this.near;
+    // Position the floating speech-bubble prompt over the thing the mouse is on, or else the nearest target
+    const n = this.hovered ?? this.near;
     const t3d = n ? this.room.getTarget(n.key) : undefined;
     if (n && t3d && !this.busy) {
       const text = `${n.verb}: ${n.label}`;
       if (this.promptEl.textContent !== text) this.promptEl.textContent = text;
       const [sx, sy] = this.room.projectToStage(t3d.anchor);
-      this.promptEl.style.left = `${Math.max(110, Math.min(STAGE_W - 110 + view.bleedX * 2, sx + view.bleedX))}px`;
       this.promptEl.style.top = `${Math.max(96, Math.min(620 + view.bleedY * 2, sy + view.bleedY))}px`;
       this.promptEl.hidden = false;
+      const side = this.promptEl.offsetWidth / 2 + 8; // long names stay whole at the screen's edges
+      this.promptEl.style.left = `${Math.max(side, Math.min(view.w - side, sx + view.bleedX))}px`;
       if (this.promptKey !== n.key) sound.play('ui.prompt', 0.8);
       this.promptKey = n.key;
     } else {
@@ -583,19 +598,27 @@ export class Game {
       } as Record<string, string>
     )[e.key];
     if (dir) {
-      if (down) this.keys.add(dir);
-      else this.keys.delete(dir);
+      if (down) {
+        this.keys.add(dir);
+        this.mouse = null; // back to labelling what she walks up to, until the mouse moves again
+      } else this.keys.delete(dir);
       if (!this.busy) e.preventDefault();
       return;
     }
     if (!down || this.busy || e.repeat) return;
-    if ((e.key === 'e' || e.key === 'E' || e.key === 'Enter' || e.key === ' ') && this.near) {
+    if ((e.key === 'e' || e.key === 'E' || e.key === 'Enter' || e.key === ' ') && (this.hovered ?? this.near)) {
       e.preventDefault();
-      void this.interact(this.near);
+      this.approach((this.hovered ?? this.near)!);
     } else if (e.key === 'Escape') {
       void this.pause();
     } else if (e.key === 'n' || e.key === 'N') this.openNotebook();
     else if (e.key === 'm' || e.key === 'M') sound.setMuted(!sound.muted);
+  }
+
+  /** Touches don't hover: a finger only ever taps. */
+  private onMouseMove(e: PointerEvent): void {
+    const onExit = (e.target as HTMLElement).closest('[data-exit]');
+    this.mouse = e.pointerType === 'mouse' && !onExit ? toStagePoint(this.stage, e.clientX, e.clientY) : null;
   }
 
   /** Clicks / taps in the 3D room: walk to floor, or walk up to a prop/character/exit and use it. */
@@ -616,16 +639,21 @@ export class Game {
     }
     if (pick.targetKey) {
       const t = this.targets.find((x) => x.key === pick.targetKey);
-      const t3d = this.room.getTarget(pick.targetKey);
-      if (!t || !t3d) return;
-      const dist = Math.hypot(t3d.stand[0] - this.room.pos.x, t3d.stand[1] - this.room.pos.y);
-      if (dist < REACH_UV) void this.interact(t);
-      else this.walkTo(t3d.stand, () => this.interact(t));
+      if (t) this.approach(t);
       return;
     }
     if (pick.floor) {
       this.walkTo(pick.floor);
     }
+  }
+
+  /** Uses a thing, walking up to it first if it's out of reach. */
+  private approach(t: Target): void {
+    const t3d = this.room.getTarget(t.key);
+    if (!t3d) return;
+    const dist = Math.hypot(t3d.stand[0] - this.room.pos.x, t3d.stand[1] - this.room.pos.y);
+    if (dist < REACH_UV) void this.interact(t);
+    else this.walkTo(t3d.stand, () => this.interact(t));
   }
 
   /** Walks Tabby to (u, v) around furniture, then runs `then` when she gets there. */

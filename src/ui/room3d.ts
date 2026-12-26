@@ -105,7 +105,7 @@ const TABBY_H = 170;
 const TABBY_IN_RESTAURANT = 136;
 
 /** How far one full stride (a step with each leg) takes Tabby at that height, in stage px. */
-const STRIDE = 138;
+const STRIDE = 122;
 
 /** Things below this are hidden by the dialogue card, in stage px. */
 const CAPTION_TOP = 470;
@@ -1045,8 +1045,8 @@ export class Room3D {
 
   /**
    * Drives Tabby's foot-anchored walk cycle and standing idle animation:
-   * - Walking: the drawings of one full stride (a step with each leg, tools/tabby-walk.py), played by the
-   *   distance she covers. The bounce is in the drawings; only a slight forward lean and sway are added.
+   * - Walking: the pictures of one full stride (a step with each leg, tools/tabby-walk.py), played by the
+   *   distance she covers. The bounce is in the pictures.
    *   When she stops she finishes the step she is in, so she never jumps from mid-stride to standing.
    * - Standing: boots stay planted on the floor (zero vertical float) with organic breathing,
    *   gentle ankle sway, randomized natural blinks (with occasional double-blinks), and subtle tail curls.
@@ -1072,12 +1072,13 @@ export class Room3D {
     if (reducedMotion) {
       t.mesh.position.y = baseY;
       t.mesh.rotation.z = 0;
-      t.mesh.scale.set(t.facing, 1, 1);
       if (t.shadow && t.shadowMat) {
         t.shadow.scale.set(1, 1, 1);
         t.shadowMat.opacity = 0.44;
       }
       const desired = this.moving && walkFrames.length ? walkFrames[0] : t.idleTex;
+      const [bigX, bigY] = this.tabbyPictureSize(desired);
+      t.mesh.scale.set(t.facing * bigX, bigY, 1);
       if (t.mat.map !== desired) {
         t.mat.map = desired;
         t.mat.needsUpdate = true;
@@ -1103,9 +1104,6 @@ export class Room3D {
 
     const wb = this.walkBlend * this.walkBlend * (3 - 2 * this.walkBlend); // smoothstep
 
-    const forwardLean = -0.026 * t.flipScale;
-    const walkTilt = forwardLean + Math.sin(this.walkPhase * Math.PI * 2) * 0.012;
-
     // --- Grounded standing kinematics (boots stay anchored at y = 0) ---
     const rawBreath = Math.sin(this.animTime * 1.8) * 0.5 + 0.5;
     const breath = Math.pow(rawBreath, 1.35) - 0.45;
@@ -1115,20 +1113,12 @@ export class Room3D {
 
     const scaleY = idleScaleY * (1 - wb) + wb;
     const scaleXMag = idleScaleX * (1 - wb) + wb;
-    // How high her body is in the walk drawings, 0..1: up as the feet pass, down as one lands.
-    const lift = (0.5 - Math.cos(this.walkPhase * Math.PI * 4) * 0.5) * wb;
-    const tilt = idleTilt * (1 - wb) + walkTilt * wb;
+    const tilt = idleTilt * (1 - wb);
 
-    t.mesh.position.y = baseY;
-    t.mesh.rotation.z = tilt;
-    t.mesh.scale.set(t.flipScale * scaleXMag, scaleY, 1);
-
-    // Subtle ground shadow response to stride lift and foot contact squash
+    // Subtle ground shadow response to her breathing
     if (t.shadow && t.shadowMat) {
-      const sxShadow = 1 - lift * 0.12 + (1 - scaleY) * 1.1;
-      const syShadow = 1 - lift * 0.08;
-      t.shadow.scale.set(sxShadow, syShadow, 1);
-      t.shadowMat.opacity = 0.44 - lift * 0.09;
+      t.shadow.scale.set(1 + (1 - scaleY) * 1.1, 1, 1);
+      t.shadowMat.opacity = 0.44;
     }
 
     // Natural randomized eye blinks run continuously (standing & occasional mid-walk blinks)
@@ -1179,10 +1169,21 @@ export class Room3D {
       }
     }
 
+    const [bigX, bigY] = this.tabbyPictureSize(desiredTex);
+    t.mesh.position.y = baseY;
+    t.mesh.rotation.z = tilt;
+    t.mesh.scale.set(t.flipScale * scaleXMag * bigX, scaleY * bigY, 1);
+
     if (t.mat.map !== desiredTex) {
       t.mat.map = desiredTex;
       t.mat.needsUpdate = true;
     }
+  }
+
+  /** How much bigger a picture of Tabby is than the standing one: the walk pictures have more room round her. */
+  private tabbyPictureSize(tex: THREE.Texture): [number, number] {
+    const [img, still] = [tex.image, this.tabby.idleTex.image] as HTMLImageElement[];
+    return img && still ? [img.width / still.width, img.height / still.height] : [1, 1];
   }
 
   private applyLightingState(): void {

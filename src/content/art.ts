@@ -1,8 +1,8 @@
 // The art manifest: the only place the game learns where pictures live.
 // Every entry is preloaded and decoded upfront before the game starts.
 
-/** The pictures of Tabby's walk, 01 to 24: one full stride, drawn by tools/tabby-walk.py. */
-export const tabbyWalk = Array.from({ length: 24 }, (_, i) => String(i + 1).padStart(2, '0'));
+/** The pictures of Tabby's walk, 01 to 08: one full stride, made by tools/tabby-walk.py. */
+export const tabbyWalk = Array.from({ length: 8 }, (_, i) => String(i + 1).padStart(2, '0'));
 const tabbyWalkArt: Record<string, string> = Object.fromEntries(
   tabbyWalk.flatMap((n) => [
     [`sprite.tabby.walk.${n}`, `art/characters/walk/tabby-walk-${n}.webp`],

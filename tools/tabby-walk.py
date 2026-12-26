@@ -32,6 +32,9 @@ EDGE = 5.2
 CREAM = np.array([251, 245, 232], np.float32)
 GREEN = np.array([10, 254, 8], np.float32)
 LID = np.array([12, 13, 24], np.float32)
+# The game sways her tail, so it is lowered a little to leave a clear gap under her scarf.
+TAIL_ROOT = (143, 325)
+TAIL_DROP = 7  # degrees
 FINE = 2  # pictures are put together at this many times their size
 
 
@@ -126,6 +129,21 @@ def close_eye(pose):
     return pose
 
 
+def lower_tail(big):
+    """Turns the tail down round its root, in an RGBA premultiplied picture at FINE size."""
+    ys, xs = np.mgrid[0:H * FINE, 0:W * FINE].astype(np.float32) / FINE
+    tail = (xs < 146) & (ys > np.where(xs < 100, 240, 250)) & (ys < 345)
+    layer = big * tail[..., None]
+    dx, dy = xs - TAIL_ROOT[0], ys - TAIL_ROOT[1]
+    bend = np.clip((np.hypot(dx, dy) - 5) / 60, 0, 1)
+    a = np.radians(TAIL_DROP) * bend * bend * (3 - 2 * bend)
+    from_x = TAIL_ROOT[0] + dx * np.cos(a) - dy * np.sin(a)
+    from_y = TAIL_ROOT[1] + dx * np.sin(a) + dy * np.cos(a)
+    layer = cv2.remap(layer, (from_x * FINE).astype(np.float32), (from_y * FINE).astype(np.float32), cv2.INTER_LINEAR)
+    rest = big * ~tail[..., None]
+    return rest + layer * (1 - rest[..., 3:] / 255)
+
+
 def picture(pose, dip, blinking):
     body, _ = split(close_eye(pose) if blinking else pose)
     _, legs = split(pose)
@@ -136,6 +154,8 @@ def picture(pose, dip, blinking):
     s = SCALE * FINE
     place = np.float32([[s, 0, W / 2 * FINE - CENTRE_X * s], [0, s, (H - FOOT_GAP) * FINE - floor * s]])
     big = cv2.warpAffine(cv2.GaussianBlur(whole, (0, 0), 0.5), place, (W * FINE, H * FINE))
+
+    big = lower_tail(big)
 
     # The paper edge, with small gaps between her parts filled in.
     alpha = big[..., 3] / 255

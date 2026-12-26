@@ -36,21 +36,41 @@ void room(inout vec3 E,inout vec3 A,inout vec3 amb,inout vec3 around){
 
 /** After hours the shops do the lighting, and the fountain and the painting are the show. */
 const mall = `
+// The open shops: La Dolce Notte, Dead Cute, DeKittyLon, BRUSH, JUCE and TechCrazee.
+// Each one's x from and to, how tall its opening is, and 1 if it has a glass front with bars.
+const vec4 SHOPS[6]=vec4[6](vec4(-1351,-1050,236,1),vec4(-1018,-717,236,0),vec4(-684,-382,236,1),vec4(-16,498,228,1),vec4(830,1348,228,0),vec4(1660,1960,236,0));
+// Its light, as strong as the light inside: DeKittyLon's floodlights are the brightest and the restaurant is the dimmest.
+// If a room's own lights change, change its light here too.
+const vec3 SHOP_LIGHT[6]=vec3[6](vec3(.65,.36,.13),vec3(1.08,.36,.85),vec3(.88,.99,1.02),vec3(.66,.48,.2),vec3(1.35,.51,.32),vec3(.3,.95,.9));
+// Which wall each is on: 0 left, 1 back, 2 right. The right wall mirrors the left one.
+const int SHOP_WALL[6]=int[6](0,0,0,1,1,2);
+float shopFoot(float x,int w){ return w==1?656.:1002.-((w==2?1280.-x:x)+1382.)*.3353; }
+/** Straight out from a wall to p: the x it starts from, and how far it is. */
+vec2 shopWall(vec3 p,int w){
+  if(w==1)return vec2(p.x,p.y-656.);
+  float x=w==2?1280.-p.x:p.x,t=(p.y-shopFoot(x,0))*.5; x-=t*2.99;
+  return vec2(w==2?1280.-x:x,t*1.41); }
 void room(inout vec3 E,inout vec3 A,inout vec3 amb,inout vec3 around){
   amb=vec3(.1,.115,.215);
-  // BRUSH's gold and JUCE's coral windows, and what spills out of them
-  vec3 gold=vec3(1.,.72,.3),coral=vec3(1.,.38,.24);
-  if(!isSprite&&P.y<662.)
-    E+=rect(S,vec2(241,542),vec2(257,114),2.)*gold*1.15+rect(S,vec2(1089,556),vec2(258,100),2.)*coral*1.2
-      +(gold*rect(S,vec2(237,387),vec2(70,20),10.)+coral*rect(S,vec2(1088,387),vec2(56,20),10.))*1.2;
-  if(P.y>664.){
-    float t=P.y-656.,bl=3.+t*.06,x=P.x,spread=t*.25,soft=8.+t*.18;
-    float a1=band(x,-16.-spread,498.+spread,soft)*(1.-.65*(band(x,109.,115.,bl)+band(x,237.,243.,bl)+band(x,364.,370.,bl)));
-    float a2=band(x,830.-spread,1348.+spread,soft);
-    E+=exp(-t/190.)*(gold*a1*1.5*sh(P,vec3(mix(x,240.,.5),650.,170.))+coral*a2*1.35*sh(P,vec3(mix(x,1089.,.5),650.,170.))); }
-  float w1=0.,w2=0.;
-  AIR(8,260., float t=p.y-656.; if(t>0.){ float h=band(p.z,-5.,215.-t*.62,20.)*exp(-t/150.); w1+=h*band(p.x,-16.,498.,30.); w2+=h*band(p.x,830.,1348.,30.); } )
-  A+=(gold*w1+coral*w2)/8.*.05;
+  // Every open shop lights its own window and sign, and spills out over the floor
+  vec2 from[3]=vec2[3](shopWall(P,0),shopWall(P,1),shopWall(P,2));
+  int near_=S.x<-350.?0:S.x>1630.?2:1; bool wall=!isSprite&&P.z>2.&&abs(from[near_].y)<8.;
+  for(int i=0;i<6;i++){
+    vec4 shop=SHOPS[i]; int w=SHOP_WALL[i]; float mid=(shop.x+shop.y)*.5,x=from[w].x,far=from[w].y,sign=w==1?70.:102.; vec3 c=SHOP_LIGHT[i];
+    if(wall){ if(w==near_)E+=c*(band(S.x,shop.x,shop.y,2.)*band(P.z,2.,shop.z,2.)+1.1*exp(-pow((S.x-mid)/sign,2.)-pow((P.z-270.)/24.,2.))); continue; }
+    if(far<1.||far>900.)continue;
+    float soft=8.+far*.18,f=band(x,shop.x-far*.25,shop.y+far*.25,soft)*exp(-far/190.); if(f<.004)continue;
+    float pane=(shop.y-shop.x)*.25,bl=3.+far*.06;
+    if(shop.w>0.)f*=1.-.65*(band(x,mid-pane-3.,mid-pane+3.,bl)+band(x,mid-3.,mid+3.,bl)+band(x,mid+pane-3.,mid+pane+3.,bl));
+    float lx=mix(x,mid,.5); E+=c*1.2*f*sh(P,vec3(lx,shopFoot(lx,w)-6.,170.)); }
+  // A faint haze in front of each. Toward the player the way from a wall grows evenly, so only the lit stretch is gone through.
+  float haze=jit();
+  for(int i=0;i<6;i++){
+    int w=SHOP_WALL[i]; vec4 shop=SHOPS[i]; vec2 o=from[w],d=w==1?vec2(0,1):vec2(w==0?-1.495:1.495,.705);
+    float q0=max(0.,-o.y/d.y),q1=min(260.,235.-P.z),x0=o.x+d.x*q0,x1=o.x+d.x*q1;
+    if(q1<=q0||o.y+d.y*q0>400.||max(x0,x1)<shop.x-30.||min(x0,x1)>shop.y+30.)continue;
+    float a=0.; for(int k=0;k<5;k++){ float q=mix(q0,q1,(float(k)+haze)/5.); vec2 at=o+d*q; a+=band(P.z+q,-5.,215.-at.y*.62,20.)*exp(-at.y/150.)*band(at.x,shop.x,shop.y,30.); }
+    A+=SHOP_LIGHT[i]*a/5.*(q1-q0)/260.*.05; }
   // The fountain, lit from under the water
   vec2 mid=vec2(640,1040),size=vec2(606,212); vec3 teal=vec3(.12,.85,.9);
   float water=isSprite?0.:(1.-smoothstep(.9,1.,length((S-mid)/size)))*smoothstep(.12,.25,raw.b-raw.r);
@@ -61,7 +81,7 @@ void room(inout vec3 E,inout vec3 A,inout vec3 amb,inout vec3 around){
   // One dusty beam on the covered painting
   vec3 L=vec3(900,1290,900),to=vec3(645,1050,60),white=vec3(1.,.93,.78);
   float k=cone(P,L,to,.028); if(k>0.)E+=white*.85*k*(isFloor?1.:.8+.5*N.x)*sh(P,L);
-  float a=0.; AIR(14,560., a+=cone(p,L,to,.03)*dust(p)*(p.z<800.?1.:0.); ) A+=white*a/14.*.13;
+  if(abs(S.x-690.)<330.){ float a=0.; AIR(14,560., a+=cone(p,L,to,.03)*dust(p)*(p.z<800.?1.:0.); ) A+=white*a/14.*.13; }
 }`;
 
 /** Gerald's little island of light in a big dark lobby. */

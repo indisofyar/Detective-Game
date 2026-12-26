@@ -111,7 +111,7 @@ export const characters: Record<string, Character> = {
   marcus: {
     id: 'marcus',
     name: 'Marcus',
-    role: 'Runs TechCrazee',
+    role: 'Runs Koalatronics',
     portraits: {
       neutral: 'portrait.marcus.neutral',
       thrilled: 'portrait.marcus.thrilled',

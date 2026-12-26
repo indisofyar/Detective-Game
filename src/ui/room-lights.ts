@@ -36,7 +36,7 @@ void room(inout vec3 E,inout vec3 A,inout vec3 amb,inout vec3 around){
 
 /** After hours the shops do the lighting, and the fountain and the painting are the show. */
 const mall = `
-// The open shops: La Dolce Notte, Dead Cute, DeKittyLon, BRUSH, JUCE and TechCrazee.
+// The open shops: La Dolce Notte, Dead Cute, DeKittyLon, BRUSH, JUCE and Koalatronics.
 // Each one's x from and to, how tall its opening is, and 1 if it has a glass front with bars.
 const vec4 SHOPS[6]=vec4[6](vec4(-1351,-1050,236,1),vec4(-1018,-717,236,0),vec4(-684,-382,236,1),vec4(-16,498,228,1),vec4(830,1348,228,0),vec4(1660,1960,236,0));
 // Its light, as strong as the light inside: DeKittyLon's floodlights are the brightest and the restaurant is the dimmest.
@@ -63,6 +63,8 @@ void room(inout vec3 E,inout vec3 A,inout vec3 amb,inout vec3 around){
     float pane=(shop.y-shop.x)*.25,bl=3.+far*.06;
     if(shop.w>0.)f*=1.-.65*(band(x,mid-pane-3.,mid-pane+3.,bl)+band(x,mid-3.,mid+3.,bl)+band(x,mid+pane-3.,mid+pane+3.,bl));
     float lx=mix(x,mid,.5); E+=c*1.2*f*sh(P,vec3(lx,shopFoot(lx,w)-6.,170.)); }
+  // The koala on Koalatronics' sign sits above the sign's own light
+  if(wall&&near_==2)E+=vec3(.62,.8,.78)*exp(-pow((S.x-1788.)/24.,2.)-pow((P.z-312.)/20.,2.));
   // A faint haze in front of each. Toward the player the way from a wall grows evenly, so only the lit stretch is gone through.
   float haze=jit();
   for(int i=0;i<6;i++){

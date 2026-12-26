@@ -243,7 +243,7 @@ const brush: Scene = {
 
 const techcrazee: Scene = {
   id: 'techcrazee',
-  name: 'TechCrazee',
+  name: 'Koalatronics',
   contained: true,
   background: 'bg.techcrazee',
   width: 1697,

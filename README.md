@@ -41,8 +41,9 @@ npm run dev        # http://localhost:5173, also on your phone via the Network U
 Handy URL options: `?debug` outlines hotspots and the walkable floor,
 `?scene=mall-entrance` jumps to a room, and `?scene=mall-entrance&words=all` gives you every notebook word.
 
-Every push to `main` builds and publishes to GitHub Pages (after the one-time
-setting in Settings > Pages > Source: GitHub Actions).
+To test, build and publish `main` to GitHub Pages, run the workflow by hand:
+Actions > Build and deploy > Run workflow (after the one-time setting in
+Settings > Pages > Source: GitHub Actions). Pushes don't start it.
 
 ## Play it as an iOS app
 

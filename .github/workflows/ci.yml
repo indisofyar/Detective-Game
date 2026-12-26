@@ -1,9 +1,7 @@
 name: Build and deploy
 
+# Runs only when started by hand: Actions > Build and deploy > Run workflow.
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions:

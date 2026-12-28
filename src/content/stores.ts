@@ -652,7 +652,7 @@ const alex: Conversation = {
       lines: [
         { who: 'narrator', text: 'Alex leans on his mop and studies the photo for a long time.' },
         { who: 'alex', text: 'When you mop floors as long as I have, you learn to read footprints like books. These are a very strange book.' },
-        { who: 'alex', mood: 'worried', text: 'Every print is perfectly crisp and pressed in evenly. No scuffed heel, no dragged toe. Like each one was stamped by hand, not walked.' },
+        { who: 'alex', mood: 'worried', text: 'Every print is perfectly crisp and pressed in evenly. No scuffed heel, no dragged toe.' },
         { who: 'alex', mood: 'worried', text: 'They’re all exactly the same distance apart, too. And look. They stop dead in the middle of the floor, pointing away from the painting.' },
       ],
       then: [{ give: ['stamped-footprints'] }],

@@ -30,6 +30,7 @@ const SLOW_FRAME = 1 / 45;
 
 /** Which kind of picture the foot pass marks a pixel as. */
 const PROP = 0.25;
+const PERSON = 0.35;
 const TABBY = 0.5;
 const SELF_LIT = 1;
 
@@ -108,6 +109,8 @@ export class Lighting {
     uFlash: { value: 0 },
     uPhase: { value: 0 },
     uTime: { value: 0 },
+    uLook: { value: 0 },
+    uSpeaker: { value: new THREE.Vector4() },
   };
 
   /** `shadow` is the picture of the soft shadows drawn under things: part of the floor, not a standing thing. */
@@ -181,6 +184,9 @@ export class Lighting {
     u.uNeon.value = state.neon;
     u.uFlash.value = state.flash;
     u.uPhase.value = state.phase;
+    const dbg = window as unknown as { __look?: number; __speaker?: number[] };
+    u.uLook.value = dbg.__look ?? 0;
+    u.uSpeaker.value.set(...((dbg.__speaker ?? [0, 0, 0, 0]) as [number, number, number, number]));
 
     // Sort everything drawn into what it is
     const flat: THREE.Mesh[] = []; // the painting, the pictures on its walls, soft shadows
@@ -308,7 +314,7 @@ export class Lighting {
       }
       p = {
         foot: shader('if(texture2D(map,vUv).a*opacity<.5)discard; gl_FragColor=vec4(uMark.rgb,1.);', { blending: THREE.NoBlending }),
-        cast: shader('gl_FragColor=vec4(1.-uMark.a,uMark.a,0.,1.)*texture2D(map,vUv).a;', { blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }),
+        cast: shader('gl_FragColor=vec4(1.-uMark.a,uMark.a,step(.3,uMark.b)*step(uMark.b,.6),1.)*texture2D(map,vUv).a;', { blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }),
         over,
       };
       this.passes.set(mesh, p);
@@ -327,7 +333,7 @@ export class Lighting {
       return;
     }
     const at = Math.round((footOf(mesh) + 2000) * 16);
-    const kind = mesh.userData.isTabby ? TABBY : mesh.userData.selfLit ? SELF_LIT : PROP;
+    const kind = mesh.userData.isTabby ? TABBY : mesh.userData.selfLit ? SELF_LIT : mesh.userData.isPerson ? PERSON : PROP;
     for (const m of [foot, cast, over]) {
       m.clippingPlanes = src.clippingPlanes;
       m.uniforms.map.value = src.map ?? this.white;

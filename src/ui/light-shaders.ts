@@ -38,7 +38,8 @@ uniform float uTabbyLit, uNeon, uFlash;
 uniform float uPhase; // 0 before the theft, 1 the investigation, 2 the night
 vec3 P, N, raw;
 vec2 S;
-bool isFloor, isSprite;
+bool isFloor, isSprite, isPerson;
+uniform float uLook; uniform vec4 uSpeaker;
 const float DEEP=2.6; // the floor is drawn foreshortened by this much
 
 float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
@@ -55,6 +56,8 @@ float dust(vec3 p){ return .65+.7*noise(vec2(p.x*.02+uTime*.12,(p.y-p.z)*.02-uTi
 
 /** The shapes that cast shadows, at a stage point: x everything but Tabby, y Tabby. A higher blur is softer. */
 vec2 shape(float x,float y,float blur){ vec2 q=(vec2(x,y)-uCastView.xy)/uCastView.zw; return textureLod(uCast,vec2(q.x,1.-q.y),blur).rg; }
+/** How much of the people drawn round a stage point there is. */
+float people(float x,float y,float blur){ vec2 q=(vec2(x,y)-uCastView.xy)/uCastView.zw; return textureLod(uCast,vec2(q.x,1.-q.y),blur).b; }
 /** How much light from L reaches p past Tabby: 1 is all of it. */
 float shTabby(vec3 p,vec3 L){
   float d=L.y-p.y; if(uTabby.z<1.||abs(d)<.01||abs(uTabby.y-p.y)<1.5)return 1.;
@@ -99,7 +102,7 @@ const vec3 IN_WINDOW_LIGHT=vec3(.456,.521,.791); // Tabby's colour in the restau
 void main(){
   S=uView.xy+v*uView.zw;
   raw=texture(uColor,readAt(v)).rgb;
-  vec2 st=standing(v); isSprite=st.y>.1; bool isTabby=st.y>.4&&st.y<.6;
+  vec2 st=standing(v); isSprite=st.y>.1; isPerson=st.y>.3&&st.y<.6; bool isTabby=st.y>.4&&st.y<.6;
   if(st.y>.9){ outLight=vec4(vec3(.5),1.); outAir=vec4(0); return; } // lit by itself
   float wx=(S.x-uWallX.x)/uWallX.y; int i=int(floor(wx));
   float wall=mix(texelFetch(uWall,ivec2(i,0),0).r,texelFetch(uWall,ivec2(i+1,0),0).r,fract(wx));

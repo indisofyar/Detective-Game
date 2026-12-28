@@ -2091,6 +2091,7 @@ export class Room3D {
     this.roomGroup.add(ent.group);
     this.actors.set(key, ent);
     this.ownedBy(key, ent.group);
+    ent.group.traverse((o) => (o.userData.isPerson = true));
     return ent.group;
   }
 

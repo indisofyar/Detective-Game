@@ -150,6 +150,7 @@ export const MALL_PROPS: MallProp[] = [
   { art: 'prop.mall-hall-bench', at: [-430, 1118], wide: 300, foot: [140, 16], key: 'h:bench' },
   { art: 'prop.mall-hall-bench', at: [1710, 1118], wide: 300, foot: [140, 16] },
   { art: 'prop.mall-hall-directory', at: [120, 1322], wide: 125, foot: [58, 16], key: 'h:directory' },
+  ...((globalThis as { __lamps?: boolean }).__lamps ? [0, 1280].map((x): MallProp => ({ art: 'prop.mall-hall-lamp', at: [x, 1345], wide: 108, foot: [30, 10] })) : []),
   { art: 'prop.mop-bucket', at: [1490, 1245], wide: 92, foot: [36, 12], key: 'h:mop-bucket' },
 ];
 

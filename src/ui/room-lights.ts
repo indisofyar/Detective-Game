@@ -86,6 +86,27 @@ void room(inout vec3 E,inout vec3 A,inout vec3 amb,inout vec3 around){
   vec3 L=vec3(900,1290,900),to=vec3(645,1050,60),white=vec3(1.,.93,.78);
   float k=cone(P,L,to,.028); if(k>0.)E+=white*.85*beam*k*(isFloor?1.:.8+.5*N.x)*sh(P,L);
   if(abs(S.x-690.)<330.){ float a=0.; AIR(14,560., a+=cone(p,L,to,.03)*dust(p)*(p.z<800.?1.:0.); ) A+=white*beam*a/14.*.13; }
+  int look=int(uLook+.5); vec3 cosy=vec3(1.,.86,.66);
+  if((look&16)>0){ amb=vec3(.40,.37,.42); }
+  if((look&1)>0){ // everyone glows a little
+    if(isPerson){ float in_=people(S.x,S.y,2.6); E+=cosy*(.42+.5*pow(1.-in_,1.5)); }
+    else { float g=people(S.x,S.y,5.)*.55+people(S.x,S.y,6.)*.45; A+=cosy*g*.11;
+      if(isFloor){ float f=0.; for(int k=0;k<4;k++)f+=people(S.x,S.y-14.-float(k)*16.,4.6)*.25; E+=cosy*f*.9; } } }
+  if((look&2)>0){ // two globe lamps
+    for(int i=0;i<2;i++){ float x=i==0?0.:1280.; vec3 L=vec3(x+(i==0?50.:-50.),1420,250); vec2 c=vec2(x,1110); if(i==0&&isPerson&&P.y<1250.)E+=cosy*.4;
+      bool post=isSprite&&abs(P.y-1345.)<2.; if(!post)E+=min(lamp(L,1150.,cosy*1.75),isPerson?vec3(.8,.72,.58):isSprite?vec3(.34,.31,.27):vec3(.85,.74,.58))*(isFloor?sh(P,vec3(x,1345,250)):1.); else E+=cosy*(.12+.72*(1.-smoothstep(36.,46.,length(S-c))));
+      A+=cosy*((post?.05:.22)*halo(c,85.)+.07*halo(c,280.)); } }
+  if((look&4)>0){ // a wide warm beam from the skylight on the group
+    vec3 L2=vec3(640,1900,1100),to2=vec3(640,1318,40); vec3 a2=P-to2; float pool=1.-smoothstep(.72,1.12,length(vec2(a2.x/590.,(P.y-1318.)/125.)));
+    E+=cosy*pool*(isFloor?.62*sh(P,vec3(640,1500,1500)):isPerson?((look&8)>0?.5:.8):.35);
+    if(isPerson&&P.y<1250.)E+=cosy*.45;
+    float w2=mix(300.,560.,clamp((S.y-700.)/600.,0.,1.)); A+=cosy*.045*(1.-smoothstep(w2*.75,w2*1.05,abs(S.x-640.)))*smoothstep(1420.,1330.,S.y); }
+  if((look&8)>0){ // whoever is talking
+    if((look&4)==0){ amb*=1.35; if(isPerson)E+=cosy*.16; }
+    if(uSpeaker.w>0.){ vec2 k=vec2(uSpeaker.x,uSpeaker.y); float up=uSpeaker.z;
+      if(isPerson&&abs(P.y-k.y)<2.&&abs(S.x-k.x)<uSpeaker.w*.62)E+=cosy*(up>0.?.4:.7);
+      if(isFloor){ vec2 q=(S-vec2(k.x,k.y-up+4.))/vec2(125.,40.); E+=cosy*1.05*(1.-smoothstep(.55,1.15,length(q))); }
+      float t=clamp((k.y-up-S.y)/700.,0.,1.),bw=mix(118.,34.,t); A+=cosy*.12*(1.-smoothstep(bw*.55,bw,abs(S.x-k.x-t*60.)))*smoothstep(k.y-up+30.,k.y-up-10.,S.y)*(1.-t*.8); } }
 }`;
 
 /** Gerald's little island of light in a big dark lobby. */

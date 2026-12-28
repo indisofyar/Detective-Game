@@ -516,22 +516,24 @@ body.night, #stage.night { background: #323346; }
 .pause-layer { display: grid; place-items: center; background: rgba(36, 31, 51, .72); z-index: 45; }
 .pause-menu {
   min-width: 420px; display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 30px 36px;
+  max-height: 720px; overflow-y: auto;
   background: var(--ink); border: 3px solid var(--paper-bright); border-radius: 10px; box-shadow: var(--card-shadow);
 }
 .pause-title, .chapter-head { margin: 0 0 6px; text-align: center; font-family: var(--font-display); font-weight: 700; font-size: 36px; color: var(--paper-bright); }
 .chapter-list {
-  position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-  background: var(--ink-deep);
+  position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 10px;
+  background: var(--ink-deep); overflow-y: auto;
 }
-.chapter-cols { display: flex; align-items: flex-start; gap: 28px; }
+.chapter-cols { display: flex; align-items: flex-start; gap: 24px; }
 .chapter-col { display: flex; flex-direction: column; gap: 10px; }
 .chapter-col-head { margin: 0; text-align: left; font-family: var(--font-chip); font-weight: 600; font-size: 18px; color: var(--paper-bright); }
 .chapter-btn {
-  display: flex; align-items: center; gap: 16px; width: 460px; min-height: 60px; padding: 8px 18px; text-align: left; cursor: pointer;
+  display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 14px; text-align: left; cursor: pointer;
   background: var(--paper-bright); color: var(--ink); border: 3px solid var(--ink); border-radius: 12px; box-shadow: var(--sticker-shadow);
 }
-.room-grid { display: grid; grid-template-columns: 320px 320px; gap: 10px; }
-.room-btn { width: auto; }
+/* Two columns each, or they don't all fit on the screen. The story reads down the first column, then the second. */
+.story-grid { display: grid; grid-auto-flow: column; grid-auto-columns: 305px; gap: 10px; }
+.room-grid { display: grid; grid-template-columns: 265px 265px; gap: 10px; }
 .chapter-btn:hover, .chapter-btn:focus-visible { background: #fbe7b5; outline: none; }
 .chapter-num { font-family: var(--font-display); font-weight: 700; font-size: 28px; color: var(--terracotta); width: 26px; text-align: center; }
 .chapter-text { display: flex; flex-direction: column; }

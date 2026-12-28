@@ -16,7 +16,8 @@ import { storeConversations } from './stores';
 // than about anything going on in the mall.
 
 const doors = [
-  { who: 'gerald', text: 'They’re old things, from the 80s. Someone tripped the protocol that puts them on lock. Probably a pigeon sneezed near an alarm out in the hall. It’s an old quirk, nothing to worry about. The failsafe should kick in around 9AM and we’ll be out of here.' },
+  { who: 'gerald', text: 'They’re old things, from the 80s. Someone tripped the protocol that puts them on lock. Probably a pigeon sneezed near an alarm out in the hall.' },
+  { who: 'gerald', text: 'It’s an old quirk, nothing to worry about. The failsafe should kick in around 9AM and we’ll be out of here.' },
 ];
 const wordwheel = [{ who: 'gerald', text: 'The daily word puzzle. Today’s is a stinker.' }];
 

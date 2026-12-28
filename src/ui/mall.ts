@@ -174,12 +174,25 @@ interface Person {
   /** Where Tabby talks to them, for the ones who have something to say. */
   stand?: UV;
   height: number;
+  /** Mirrors their picture, so they face the other way. */
+  flip?: boolean;
 }
 
 /** On the fountain's platform, this far to the right of the painting. */
 const onPlatform = (right: number): Pick<Person, 'at' | 'up'> => ({ at: [FX + right * Math.SQRT2 * HALF_W, FY + 0.1 * Math.SQRT2 * HALF_H], up: 42 });
 
-/** Everyone round the case: once when it's found empty, and once for the reveal. */
+/** Everyone when the case is found empty: in a curve round the front of the fountain, turned in toward the painting. */
+const gathering: Person[] = [
+  { who: 'montegro', ...onPlatform(-0.33), height: 182, flip: true },
+  { who: 'zoe', at: [-25, 1195], height: 178, flip: true },
+  { who: 'freya', at: [262, 1274], height: 205, flip: true },
+  { who: 'marcus', at: [430, 1312], height: 165 },
+  { who: 'alex', at: [850, 1312], height: 176 },
+  { who: 'alvin', at: [1050, 1268], height: 205 },
+  { who: 'gerald', at: [1245, 1195], height: 198, flip: true },
+];
+
+/** Everyone round the case for the reveal. */
 const crowd: Person[] = [
   { who: 'montegro', ...onPlatform(-0.33), height: 182 },
   { who: 'zoe', at: [250, 1290], height: 178 },
@@ -193,7 +206,7 @@ const crowd: Person[] = [
 export const MALL_PEOPLE: Person[] = [
   { who: 'alex', at: [1395, 1215], stand: stageToUV(1290, 1235), height: 176 },
   { who: 'gerald', ...onPlatform(0.33), stand: besideFountain(0.24, 0.34), height: 198 },
-  ...crowd.map((p) => ({ ...p, id: `${p.who}@gathering` })),
+  ...gathering.map((p) => ({ ...p, id: `${p.who}@gathering` })),
   ...crowd.map((p) => ({ ...p, id: `${p.who}@reveal` })),
   { who: 'officers', at: [1180, 1310], height: 200 },
   { who: 'bea', at: [545, 1345], height: 160 },

@@ -522,9 +522,9 @@ function buildLuxe(kit: StoreKit): StoreRoom {
   r.thing('armchair', chair, [930, 630]);
   r.painted('model-boats', [850, 262, 1095, 395], [900, 495]);
   r.painted('round-window', [500, 130, 750, 345], [520, 480]);
-  // The galleon in his wings
+  // The galleon in his wings. Its label goes over his head, clear of his face.
   kit.tap([600, 372, 660, 420], 'h:model-boat');
-  kit.target('h:model-boat', stageToUV(545, 560), [630, 366], undefined, () => depth(492));
+  kit.target('h:model-boat', stageToUV(545, 560), [640, 302], [630, 396], () => depth(492));
   return r.done('left', [270, 530], [345, 590]);
 }
 

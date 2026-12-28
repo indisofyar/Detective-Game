@@ -23,7 +23,7 @@ import { Lighting } from './lighting';
 import { view } from './view';
 import * as hall from './mall';
 import { FOYER_SHIFT, storeFloors } from './store-floors';
-import { Cutouts, type ScreenBox } from './cutouts';
+import { Cutouts, type RoomLabel } from './cutouts';
 import { buildStore, HALLWAY_DOORS, type StoreKit, type StoreRoom } from './stores3d';
 import {
   makeLightPoolTexture,
@@ -1004,8 +1004,13 @@ export class Room3D {
     return [sx, sy];
   }
 
-  /** Puts the characters in front of these labels. Call straight after render. */
-  drawOverLabels(labels: ScreenBox[]): void {
+  /** How far forward a target stands, for its label. Things painted into the backdrop are behind everyone. */
+  depthOf(key: string): number {
+    return this.targets.get(key)?.depth?.() ?? this.actors.get(key.replace(/^c:/, ''))?.group.position.z ?? 0;
+  }
+
+  /** Puts the characters in front of the labels of things behind them. Call straight after render. */
+  drawOverLabels(labels: RoomLabel[]): void {
     const shownNow = [this.tabby, ...this.actors.values()].filter((c) => c?.group.visible);
     this.cutouts.draw(this.domElement, this.camera, shownNow.map((c) => c.mesh), labels);
   }

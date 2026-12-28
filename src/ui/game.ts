@@ -18,7 +18,7 @@ import { roundPortrait } from './portrait';
 import { CloseUpLayer } from './closeup';
 import { Board, present } from './evidence';
 import { Notebook, photoPrint } from './notebook';
-import type { ScreenBox } from './cutouts';
+import type { RoomLabel } from './cutouts';
 import { Room3D } from './room3d';
 import { sound } from './sound';
 import { Talk } from './talk';
@@ -628,24 +628,24 @@ export class Game {
       this.promptEl.hidden = true;
       this.promptKey = null;
     }
-    this.room.drawOverLabels(this.labelBoxes());
+    this.room.drawOverLabels(this.roomLabels());
   }
 
-  /** Where the exit pills and the prompt bubble are on the screen, with their edges and shadows. */
-  private labelBoxes(): ScreenBox[] {
+  /** Where the exit pills and the prompt bubble are on the screen, with their edges and shadows, and how far back they belong. */
+  private roomLabels(): RoomLabel[] {
     if (this.busy) return [];
     const edge = 18;
-    const boxes = [...this.exitButtons.values()]
+    const labels = [...this.exitButtons.values()]
       .filter((b) => !b.hidden)
-      .map((b): ScreenBox => {
+      .map((b): RoomLabel => {
         const [x, y, w, h] = [b.offsetLeft + view.bleedX, b.offsetTop + view.bleedY, b.offsetWidth / 2 + edge, b.offsetHeight / 2 + edge];
-        return [x - w, y - h, x + w, y + h];
+        return { box: [x - w, y - h, x + w, y + h], depth: 0 }; // doors are behind everyone
       });
-    if (!this.promptEl.hidden) {
+    if (this.promptKey) {
       const { offsetLeft: x, offsetTop: y, offsetWidth: w, offsetHeight: h } = this.promptEl;
-      boxes.push([x - w / 2 - edge, y - h - edge, x + w / 2 + edge, y + edge]);
+      labels.push({ box: [x - w / 2 - edge, y - h - edge, x + w / 2 + edge, y + edge], depth: this.room.depthOf(this.promptKey) });
     }
-    return boxes;
+    return labels;
   }
 
   private onKey(e: KeyboardEvent, down: boolean): void {

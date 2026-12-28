@@ -47,10 +47,9 @@ const FACES: Record<string, Face> = {
   'portrait.montegro.neutral': { eyes: [311, 226], chin: 405 },
   'portrait.montegro.surprised': { eyes: [304, 226], chin: 405 },
   'portrait.montegro.sad': { eyes: [308, 226], chin: 405 },
-  // A tablet on a stand: the whole thing is its head
-  'portrait.juce-robot.neutral': { eyes: [303, 158], chin: 450 },
-  'portrait.juce-robot.delighted': { eyes: [303, 158], chin: 450 },
-  'portrait.juce-robot.glitching': { eyes: [303, 158], chin: 450 },
+  'portrait.montegro.angry': { eyes: [304, 226], chin: 405 },
+  'portrait.marcus.asleep': { eyes: [277, 195], chin: 327 },
+  'portrait.terrence.neutral': { eyes: [257, 190], chin: 360 },
 };
 
 /** The circle, measured from the eyes. */
@@ -206,6 +205,7 @@ const FIGURES: Record<string, Figure> = {
   'figure.marcus.neutral': { eyes: 414, reach: 360 },
   'figure.marcus.thrilled': { eyes: 436, reach: 315 },
   'figure.marcus.suspicious': { eyes: 431, reach: 212 },
+  'figure.marcus.asleep': { eyes: 414, reach: 360 },
   'figure.alvin.neutral': { eyes: 455, reach: 407 },
   'figure.alvin.dreamy': { eyes: 417, reach: 446 },
   'figure.alvin.worried': { eyes: 604, reach: 256 },
@@ -221,14 +221,11 @@ const FIGURES: Record<string, Figure> = {
   'figure.alex.neutral': { eyes: 436, reach: 317 },
   'figure.alex.performing': { eyes: 370, reach: 388 },
   'figure.alex.worried': { eyes: 472, reach: 273 },
-  'figure.juce-robot.neutral': { eyes: 315, reach: 523 },
-  'figure.juce-robot.delighted': { eyes: 315, reach: 395 },
-  'figure.juce-robot.glitching': { eyes: 316, reach: 415 },
 };
 
 /** Figure px to stage px, so that everyone is about as tall as the rest. */
 const SIZE_OF: Record<string, number> = {
-  tabby: 0.73, zoe: 0.71, marcus: 0.63, alvin: 0.6, gerald: 0.6, montegro: 0.69, freya: 0.54, alex: 0.58, 'juce-robot': 0.78,
+  tabby: 0.73, zoe: 0.71, marcus: 0.63, alvin: 0.6, gerald: 0.6, montegro: 0.69, freya: 0.54, alex: 0.58,
 };
 
 /** The key of the waist-up picture that goes with a portrait. */

@@ -11,7 +11,7 @@ import '@fontsource/ibm-plex-mono/500.css';
 import './style/theme.css';
 import './style/game.css';
 
-import { chapters } from './content/chapters';
+import { chapters, visitState } from './content/chapters';
 import { START_SCENE, scenes } from './content/scenes';
 import { words } from './content/words';
 import { preloadAllArt } from './engine/preloader';
@@ -120,7 +120,7 @@ function titleScreen() {
     const state = (!fresh && load()) || newGame(START_SCENE);
     const game = new Game(stage, state, debug);
     expose(game);
-    void game.start(fresh);
+    void game.start();
   }
 }
 
@@ -132,16 +132,16 @@ function startChapter(id: string) {
   save(state);
   const game = new Game(stage, state, debug);
   expose(game);
-  void game.start(!!ch.coldOpen);
+  void game.start();
 }
 
-/** Starts straight in a scene with a clean slate (skips the cold open). */
+/** Starts straight in a scene. The rooms off the hall open as they are during the investigation. */
 function startScene(id: string) {
-  const state = newGame(id);
+  const state = scenes[id].contained ? visitState(id) : newGame(id);
   if (params.get('words') === 'all') state.words = words.map((w) => w.id);
   const game = new Game(stage, state, debug, scenes[id].contained);
   expose(game);
-  void game.start(false);
+  void game.start();
 }
 
 async function boot() {
@@ -159,7 +159,7 @@ async function boot() {
   });
   loader.remove();
 
-  // ?scene=mall-entrance jumps straight to a scene (skips the cold open).
+  // ?scene=mall-entrance jumps straight to a scene.
   // ?words=all hands you every word. Both are for testing, and the pause
   // menu's chapter list opens the contained rooms with ?scene=.
   const jump = params.get('scene');

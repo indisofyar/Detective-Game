@@ -28,7 +28,12 @@ export interface StoreKit {
   sprite(tex: THREE.Texture, x: number, y: number, w: number, h: number, z: number): THREE.Mesh;
   /** A character standee, feet at stage (x, y); it sways gently by itself. */
   actor(id: string, x: number, y: number, height: number, z: number): THREE.Group;
-  obstacle(f: Footprint): void;
+  /** With a key, it's only in the way while the thing with that key is there. */
+  obstacle(f: Footprint, key?: string): void;
+  /** Drawings that hide with a hotspot or a character, and shake when it's nudged. */
+  own(key: string, ...objs: THREE.Object3D[]): void;
+  /** How far the story has got: 0 before the theft, 1 the investigation, 2 the night. */
+  phase: number;
   /** A tap area in stage px. Without `key` it walks Tabby to `walk`. */
   tap(rect: [number, number, number, number], key?: string, walk?: UV): void;
   /** `spark` and `depth` place its sparkle: see RoomTarget3D. */
@@ -41,6 +46,8 @@ export interface StoreRoom {
   doorSide?: 'left' | 'right';
   /** Where Tabby uses the doorway. */
   door?: UV;
+  /** The middle of its drawing in stage px, if not over the spot where she uses it. */
+  doorX?: number;
   /** 0 to 1: how far its floor is flashing (see room-lights.ts). */
   flash?(): number;
   /** Runs every frame. `tabby` is where she stands. */
@@ -88,12 +95,27 @@ class Clip {
 interface Placed {
   rect: [number, number, number, number];
   z: () => number;
+  /** Which prop it is. */
+  i: number;
 }
 
 /** Props with a long footprint: which side of one Tabby is on decides who is drawn in front. */
 class Props {
   private list: { mesh: THREE.Mesh; f: Footprint; z: number }[] = [];
+  /** Small things that stand on one of these props, and go wherever it goes in depth. */
+  private riders: { mesh: THREE.Mesh; on: number; dz: number }[] = [];
   constructor(private kit: StoreKit) {}
+
+  /** Puts a small thing on the nth prop added, its bottom middle at stage (x, y). */
+  ride(artKey: string, on: number, x: number, y: number, w: number): Placed & { mesh: THREE.Mesh } {
+    const tex = this.kit.texture(artKey);
+    const img = tex.image as { width: number; height: number };
+    const h = (w * img.height) / img.width;
+    const mesh = this.kit.sprite(tex, x, y, w, h, this.zOf(on) + 0.02);
+    mesh.userData.foot = this.footOf(on);
+    this.riders.push({ mesh, on, dz: 0.02 + this.riders.length * 0.002 });
+    return { rect: [x - w / 2, y - h, x + w / 2, y], z: () => mesh.position.z, i: on, mesh };
+  }
 
   /** Stands a picture on its footprint and returns its stage rectangle [x0, y0, x1, y1]. */
   add(artKey: string, f: Footprint, opts: { solid?: boolean; mirror?: boolean } = {}): [number, number, number, number] {
@@ -137,14 +159,14 @@ class Props {
     kit.obstacle(f);
     const entry = { mesh, f, z };
     this.list.push(entry);
-    return { rect: [x - w / 2, y - h, x + w / 2, y], z: () => entry.mesh.position.z };
+    return { rect: [x - w / 2, y - h, x + w / 2, y], z: () => entry.mesh.position.z, i: this.list.length - 1 };
   }
 
   /** Hangs a picture on the back wall, its bottom middle at stage (x, y). Everything in the room stands in front of it. */
-  hang(artKey: string, x: number, y: number, w: number): void {
+  hang(artKey: string, x: number, y: number, w: number): THREE.Mesh {
     const tex = this.kit.texture(artKey);
     const img = tex.image as { width: number; height: number };
-    this.kit.sprite(tex, x, y, w, (w * img.height) / img.width, WALL_Z);
+    return this.kit.sprite(tex, x, y, w, (w * img.height) / img.width, WALL_Z);
   }
 
   /** The current depth of the nth prop added. */
@@ -162,6 +184,7 @@ class Props {
       const inFront = tabby.x > p.f.u[1] || tabby.y > p.f.v[1];
       p.mesh.position.z = inFront ? Math.min(p.z, tabbyZ - 0.1) : Math.max(p.z, tabbyZ + 0.1);
     }
+    for (const r of this.riders) r.mesh.position.z = this.list[r.on].mesh.position.z + r.dz;
   }
 }
 
@@ -170,6 +193,8 @@ export function buildStore(id: string, kit: StoreKit): StoreRoom | null {
 }
 
 const builders: Record<string, (kit: StoreKit) => StoreRoom> = {
+  owlgilvy: buildOwlgilvy,
+  library: buildLibrary,
   'dead-cute': buildDeadCute,
   'sports-store': buildSportsStore,
   brush: buildBrush,
@@ -207,6 +232,11 @@ function buildDeadCute(kit: StoreKit): StoreRoom {
   kit.target('c:zoe', [0.13, 0.5], [zx, zy - 186]);
   kit.tap([deck[0], deck[1] + 26, deck[2], deck[3]], 'h:dj-deck');
   kit.target('h:dj-deck', [-0.06, 0.8], [(deck[0] + deck[2]) / 2, deck[1] + 10], [(deck[0] + deck[2]) / 2 + 30, deck[1] + 96], () => props.zOf(0));
+
+  // Her phone, face up beside the mixer
+  const phone = props.ride('prop.phone-lying', 0, deck[0] + (deck[2] - deck[0]) * 0.72, deck[1] + 40, 40);
+  kit.tap(phone.rect, 'h:zoe-phone');
+  kit.target('h:zoe-phone', [0.13, 0.6], [phone.rect[0] + 20, phone.rect[1] - 6], undefined, phone.z);
 
   // One rack along the back wall, and one along the front edge
   const rackA = props.add('prop.clothes-rack', { u: [0.0, 0.26], v: [0.0, 0.1] });
@@ -288,6 +318,8 @@ function buildSportsStore(kit: StoreKit): StoreRoom {
   const freya = kit.actor('freya', perch[0], perch[1], FREYA_HEIGHT, depth(ly));
   kit.tap([lx - 62, perch[1] - FREYA_HEIGHT, lx + 62, perch[1]], 'c:freya');
   kit.target('c:freya', [lu + 0.05, lv + 0.17], [perch[0], perch[1] - FREYA_HEIGHT + 4]);
+  kit.tap([perch[0] - 22, perch[1] - 146, perch[0] + 22, perch[1] - 112], 'h:scarf');
+  kit.target('h:scarf', [lu + 0.05, lv + 0.17], [perch[0], perch[1] - 152], undefined, () => depth(ly));
   kit.tap([lx - ladderW / 2, perch[1] + 2, lx + ladderW / 2, ly + 8], 'h:ladder');
   kit.target('h:ladder', [lu - 0.03, lv + 0.15], [lx, perch[1] - 6], [lx, ly - 34], () => depth(ly - 6));
 
@@ -354,7 +386,7 @@ function buildSportsStore(kit: StoreKit): StoreRoom {
 }
 
 // =========================================================================
-// The rooms where only the people (and one robo vacuum) move
+// The rooms where only the people move
 // =========================================================================
 
 /** The parts these rooms share: a backdrop, props that sort, people and things painted on the walls. */
@@ -368,7 +400,7 @@ function room(kit: StoreKit, id: string) {
     person(who: string, x: number, y: number, height: number, stand: XY, bottom = y): void {
       kit.actor(who, x, y, height, depth(y));
       const [u, v] = at([x, y]);
-      kit.obstacle({ u: [u - 0.06, u + 0.06], v: [v - 0.06, v + 0.06] });
+      kit.obstacle({ u: [u - 0.06, u + 0.06], v: [v - 0.06, v + 0.06] }, `c:${who}`);
       kit.tap([x - height * 0.33, y - height, x + height * 0.33, bottom], `c:${who}`);
       kit.target(`c:${who}`, at(stand), [x, y - height - 8]);
     },
@@ -384,6 +416,13 @@ function room(kit: StoreKit, id: string) {
     painted(key: string, r: [number, number, number, number], stand: XY): void {
       kit.tap(r, `h:${key}`);
       kit.target(`h:${key}`, at(stand), [(r[0] + r[2]) / 2, r[1] - 6]);
+    },
+    /** A picture hung on the wall that can be looked at, and shakes when it's nudged. */
+    hung(key: string, artKey: string, x: number, y: number, w: number, stand: XY): void {
+      const mesh = props.hang(artKey, x, y, w);
+      const { height } = (mesh.geometry as THREE.PlaneGeometry).parameters;
+      kit.own(`h:${key}`, mesh);
+      this.painted(key, [x - w / 2, y - height, x + w / 2, y], stand);
     },
     /** What every one of these rooms returns. */
     done(doorSide: 'left' | 'right', door: XY, spawn: XY, update: StoreRoom['update'] = () => {}): StoreRoom {
@@ -409,12 +448,18 @@ function buildBrush(kit: StoreKit): StoreRoom {
   r.thing('easel', easel, [480, 480]);
   r.thing('alvin-computer', counter, [800, 530], [0, 0.1, 0.55, 0.6]);
   r.painted('paint-shelf', [905, 135, 1090, 310], [1085, 470]);
-  // Stock: a shelf of brushes and a few small paintings on the wall, sketchbooks and canvases on the floor
+  // His phone on the counter, and his jacket over a chair
+  const phone = r.props.ride('prop.phone-lying', counter.i, 990, 346, 36);
+  r.thing('alvin-phone', phone, [960, 545]);
+  const jacket = r.props.place('prop.chair-jacket', 770, 545, 74);
+  r.thing('alvin-jacket', jacket, [700, 570]);
+  // Stock: a shelf of brushes on the wall, sketchbooks and canvases on the floor
   r.props.hang('wall.art-shelf', 1150, 372, 72);
-  r.props.hang('wall.art-frame-1', 670, 182, 46);
   r.props.hang('wall.art-frame-2', 1146, 276, 50);
   r.props.place('prop.art-table', 520, 618, 146, 0.33);
   r.props.place('prop.art-crate', 1085, 560, 98, 0.42);
+  // Poems pinned up where a customer would have to walk past them
+  r.hung('poems', 'wall.poems', 690, 196, 96, [560, 470]);
   return r.done('left', [235, 440], [320, 510]);
 }
 
@@ -423,27 +468,13 @@ function buildTechCrazee(kit: StoreKit): StoreRoom {
   r.person('marcus', 760, 480, 165, [690, 545]);
   const bench = r.props.place('prop.tech-bench', 945, 585, 260, 0.6);
   r.thing('workbench', bench, [790, 580]);
+  const toaster = r.props.ride('prop.toaster', bench.i, 900, 480, 58);
+  kit.own('h:toaster', toaster.mesh);
+  r.thing('toaster', toaster, [830, 590]);
   r.painted('old-tvs', [830, 262, 1130, 405], [1030, 490]);
-
-  // The robo vacuum goes round and round a small patch of floor, a little too fast at the corners.
-  const [cx, cy] = [530, 545];
-  const tex = kit.texture('prop.robo-vacuum');
-  const img = tex.image as { width: number; height: number };
-  const w = 96;
-  const vacuum = kit.sprite(tex, cx, cy, w, (w * img.height) / img.width, depth(cy));
-  const home = vacuum.position.clone();
-  let vz = depth(cy);
-  kit.tap([cx - 90, cy - 85, cx + 90, cy + 25], 'h:robo-vacuum');
-  kit.target('h:robo-vacuum', stageToUV(cx + 10, cy + 65), [cx, cy - 92], [cx, cy - 30], () => vz);
-  const [vu, vv] = stageToUV(cx, cy - 12);
-  kit.obstacle({ u: [vu - 0.1, vu + 0.1], v: [vv - 0.1, vv + 0.1] });
-  return r.done('left', [255, 480], [310, 535], (_dt, time, reduced) => {
-    const a = reduced ? 0 : time * 0.9 + Math.sin(time * 1.8) * 0.25;
-    const y = Math.sin(a) * 15;
-    vacuum.position.x = home.x + Math.cos(a) * 45;
-    vacuum.position.y = home.y - y;
-    vacuum.position.z = vz = depth(cy + y);
-  });
+  const till = r.props.place('prop.till-ticket', 520, 560, 92);
+  r.thing('repair-ticket', till, [600, 580]);
+  return r.done('left', [255, 480], [310, 535]);
 }
 
 function buildJuce(kit: StoreKit): StoreRoom {
@@ -453,29 +484,22 @@ function buildJuce(kit: StoreKit): StoreRoom {
   const armW = 208;
   const armTex = kit.texture('prop.juice-arm');
   const armImg = armTex.image as { width: number; height: number };
-  const armH = (armW * armImg.height) / armImg.width;
-  kit.sprite(armTex, ax, ay, armW, armH, depth(ay));
+  kit.sprite(armTex, ax, ay, armW, (armW * armImg.height) / armImg.width, depth(ay));
   const [au, av] = stageToUV(ax - 20, ay - 10);
   kit.obstacle({ u: [au - 0.12, au + 0.12], v: [av - 0.12, av + 0.12] });
 
   const bar = r.props.place('prop.smoothie-bar', 800, 545, 330);
-  // The tablet that runs the place stands on the bar, facing the customers
-  const [tx, ty] = [822, 450];
-  const tabletH = 70;
-  const tablet = kit.actor('juce-robot', tx, ty, tabletH, depth(545));
-  tablet.userData.foot = r.props.footOf(0); // on the bar
-  kit.tap([tx - 42, ty - tabletH, tx + 42, ty + 4], 'c:juce-robot');
-  kit.target('c:juce-robot', stageToUV(700, 600), [tx, ty - tabletH - 8]);
-
-  kit.tap([ax - 104, ay - armH, ax + 104, ty - tabletH - 2], 'h:juice-arm');
-  kit.target('h:juice-arm', stageToUV(600, 545), [ax - 20, ay - armH - 6], [ax - 72, ay - 160], () => depth(ay));
+  // The tablet that takes the orders stands on the bar, facing the customers
+  r.thing('ipad', r.props.ride('prop.juce-ipad', bar.i, 822, 452, 72), [700, 600]);
   r.thing('blenders', bar, [650, 590], [0.12, 0, 0.4, 0.45]);
   r.painted('fruit-jars', [965, 212, 1085, 320], [1010, 440]);
   r.props.place('prop.bar-stool', 850, 612, 62);
   r.props.place('prop.bar-stool', 960, 585, 62);
-  return r.done('left', [420, 520], [470, 575], () => {
-    tablet.position.z = bar.z() + 0.02; // it goes wherever the bar goes
-  });
+  r.thing('chalkboard', r.props.place('prop.juce-chalkboard', 640, 440, 74), [610, 480]);
+  // Where Zoe and Alvin sat. It's one thing to look at with nothing to put on it, and another with a juice.
+  const table = r.props.place('prop.juce-table', 500, 640, 128);
+  for (const key of ['table-empty', 'table']) r.thing(key, table, [590, 620]);
+  return r.done('left', [420, 520], [470, 565]);
 }
 
 function buildCloset(kit: StoreKit): StoreRoom {
@@ -498,6 +522,9 @@ function buildLuxe(kit: StoreKit): StoreRoom {
   r.thing('armchair', chair, [930, 630]);
   r.painted('model-boats', [850, 262, 1095, 395], [900, 495]);
   r.painted('round-window', [500, 130, 750, 345], [520, 480]);
+  // The galleon in his wings
+  kit.tap([600, 372, 660, 420], 'h:model-boat');
+  kit.target('h:model-boat', stageToUV(545, 560), [630, 366], undefined, () => depth(492));
   return r.done('left', [270, 530], [345, 590]);
 }
 
@@ -509,9 +536,10 @@ export const HALLWAY_DOORS: Record<string, { side: 'left' | 'right'; at: UV; spa
 
 function buildHallway(kit: StoreKit): StoreRoom {
   const r = room(kit, 'luxe-hallway');
-  r.painted('notice-board', [473, 208, 600, 332], [540, 515]);
-  r.painted('fuse-cupboard', [680, 265, 777, 480], [728, 515]);
-  r.painted('boat-picture', [857, 205, 966, 323], [911, 515]);
+  r.hung('boat-cases', 'wall.boat-case', 536, 334, 128, [540, 515]);
+  r.props.hang('wall.boat-case', 911, 326, 122);
+  // A bit of wallpaper that doesn't quite sit straight
+  r.hung('crooked-panel', 'wall.crooked-panel', 728, 484, 106, [728, 515]);
   r.painted('owl-portrait', [1047, 196, 1179, 337], [1113, 515]);
   return { spawn: HALLWAY_DOORS.mall.spawn, update: () => {}, play: async () => {} };
 }
@@ -525,4 +553,51 @@ function buildSecurityRoom(kit: StoreKit): StoreRoom {
   r.thing('guard-chair', chair, [740, 570]);
   r.painted('cork-board', [775, 222, 915, 338], [840, 495]);
   return r.done('right', [985, 520], [900, 560]);
+}
+
+// =========================================================================
+// Owlgilvy: the office where the story starts, late in the afternoon
+// =========================================================================
+
+function buildOwlgilvy(kit: StoreKit): StoreRoom {
+  const r = room(kit, 'owlgilvy');
+  r.painted('bus-timetable', [325, 205, 435, 335], [430, 440]);
+  r.painted('bookshelf', [465, 136, 610, 384], [560, 405]);
+  r.painted('calendar', [662, 143, 738, 268], [690, 395]);
+  r.painted('newspaper', [806, 276, 876, 314], [810, 440]);
+  // Tabby's own desk, in the middle of the room, under a lot of paper
+  const desk = r.props.place('prop.owl-desk', 590, 600, 300, 0.345);
+  r.thing('lanyard', desk, [440, 560], [0, 0, 0.27, 0.42]);
+  r.thing('client-folder', desk, [500, 605], [0.32, 0.26, 0.6, 0.52]);
+  const camera = r.props.ride('prop.owl-camera', desk.i, 672, 478, 58);
+  kit.own('h:camera', camera.mesh);
+  r.thing('camera', camera, [720, 590]);
+  return { ...r.done('right', [1050, 485], [560, 460]), doorX: 1081 };
+}
+
+// =========================================================================
+// The library: everyone together for the accusation, then asleep
+// =========================================================================
+
+function buildLibrary(kit: StoreKit): StoreRoom {
+  const r = room(kit, 'library');
+  const stands = (who: string, x: number, y: number, height: number) => {
+    kit.actor(who, x, y, height, depth(y));
+    const [u, v] = stageToUV(x, y);
+    kit.obstacle({ u: [u - 0.06, u + 0.06], v: [v - 0.06, v + 0.06] }, `c:${who}`);
+  };
+  if (kit.phase < 2) {
+    stands('gerald', 610, 440, 198);
+    stands('alvin', 730, 440, 205);
+    stands('zoe', 390, 510, 178);
+    stands('freya', 485, 475, 205);
+    stands('marcus', 925, 535, 165);
+    stands('alex', 835, 485, 176);
+    stands('montegro', 1035, 490, 182);
+  } else {
+    // The night: the others in a row of beanbags, and Gerald on guard by the meeting room door
+    r.thing('sleepers', r.props.place('prop.sleepers', 560, 470, 400), [560, 520]);
+    r.thing('gerald-asleep', r.props.place('sprite.gerald.asleep', 905, 510, 150), [800, 540]);
+  }
+  return { ...r.done('left', [270, 495], kit.phase < 2 ? [650, 600] : [700, 580]), doorX: 230 };
 }

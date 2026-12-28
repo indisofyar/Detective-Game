@@ -4,28 +4,29 @@ A cosy detective game. Tabitha "Tabby" Moretti, a cat, wakes up under a table in
 a dark Italian restaurant inside Starlight Mall. Everyone has gone and the mall
 is locked until 9 am.
 
-This is the **first playable slice**: about five minutes, two rooms, in the
-"rough grain" style picked from the Tabby design exploration. You walk Tabby
-around each room (keys or tap-to-walk) and interact with what's in reach, in
-the spirit of Duck Detective, rather than pointing and clicking.
+The whole story can be played, from Tabby's office to the reveal, in the "rough
+grain" style picked from the Tabby design exploration. You walk Tabby around each
+room (keys or tap-to-walk) and interact with what's in reach, in the spirit of
+Duck Detective, rather than pointing and clicking.
 
-| Room | What it tests |
-| --- | --- |
-| Cold open | Dinner with Bea, a dropped earring, a bump on the head |
-| La Dolce Notte (the trattoria) | Walking, looking, choices (push the glass?), photos of the clues, the case page "The Clue of the Missing Earring" |
-| Starlight Mall main entrance | Meeting Gerald, the night guard who only cares about his Wordwheel, and leaving to explore the mall |
+It follows the "Locked in at Closing: full script" doc:
 
-The story follows the Script tab of the "Locked in at Closing" doc, scenes 1 and
-2. The restaurant's painting is `bg.trattoria-round`; where its windows, doors
-and furniture are is in `src/ui/restaurant.ts`.
+| Scenes | Where | Written in |
+| --- | --- | --- |
+| Prologue, 1, 2, 4 | Owlgilvy, La Dolce Notte, the main entrance | `scenes.ts` |
+| 3, 5 | The main hall: closed up, then the theft | `mall.ts` |
+| 6 to 12, 14, 15 | The shops and offices, JUCE at night, Montegro's hallway | `stores.ts` |
+| 13 | The library | `library.ts` |
+| 16, 17 | The reveal, and the morning | `finale.ts` |
 
-Two later rooms are built but **contained**: no other room leads to them,
-and playing them never touches the save. Open them from the Chapters screen
-(under "Other rooms"), or by address:
-`?scene=dead-cute` (Zoe's emo store) and `?scene=sports-store` (Freya). Their
-text is in `src/content/stores.ts` and their rooms in `src/ui/stores3d.ts`. To
-replace a picture, `python3 tools/fit-art.py new.png public/art/<file>` fits the
-new one to the old one's size.
+How far the story has got is kept in flags, listed at the top of `scenes.ts`.
+Moments that play by themselves are a scene's `events`. Any part can be opened
+from the Chapters screen, which also opens each shop on its own without touching
+the save.
+
+Some of the pictures are flat stand-ins drawn by `tools/story-standins.py`, waiting
+for the real art. To replace one, `python3 tools/fit-art.py new.png public/art/<file>`
+fits the new picture to the old one's size.
 
 Controls: arrow keys or WASD to walk, Space/Enter/E to interact with the
 nearest thing, N for the notebook, M to mute sound. On a phone, tap the floor
@@ -81,7 +82,10 @@ into light and shadows.
 ```
 src/
   content/        everything the player reads and sees, as data
-    scenes.ts         rooms (floor band, spawn, hotspots, characters, exits), cold open
+    scenes.ts         rooms: hotspots, characters, exits and events (and mall, stores, library, finale)
+    quests.ts         the quest log, and what Gerald needs before the library
+    board.ts          the photos on the table at JUCE and which pairs go together
+    chapters.ts       the chapter list, with what the player has by then
     conversations.ts  card conversations, one block per character
     deductions.ts     case pages with blanks
     photos.ts         photos Tabby takes of clues, each with a sentence to build
@@ -114,8 +118,8 @@ Story changes rarely need code. A conversation card looks like this:
 }
 ```
 
-When Tabby looks at something worth keeping, she says “I better document this”
-and a photo goes into her notebook. To add one, put `{ photo: 'my-photo' }` in a
+When Tabby looks at something worth keeping, a camera button comes up, and the
+photo goes into her notebook. To add one, put `{ photo: 'my-photo' }` in a
 hotspot's `look` and describe it in `photos.ts`: the picture, and a sentence with
 gaps for the player to fill with word chips. She only takes each photo once.
 
@@ -127,11 +131,5 @@ content exists, and that every case page can be solved.
 ```sh
 npm test                                   # content and logic checks
 npm run build && npx vite preview --port 4173 &
-node tests/e2e/playthrough.mjs http://localhost:4173/   # plays start to finish, saves screenshots
-node tests/e2e/stores.mjs http://localhost:4173/        # plays the two contained stores
+node tests/e2e/playthrough.mjs http://localhost:4173/   # plays the whole story, saves screenshots
 ```
-
-## Not in this slice yet
-
-The rest of the mall (Dead Cute, the sports store, the golden fountain), more
-than one save slot, and anything after Tabby leaves the main entrance.

@@ -1,11 +1,13 @@
-// Plays the whole slice in a real browser, start to finish, by tapping
-// things in the room the way a player would, and saves screenshots to
-// test-results/. Run against a built preview:
+// Plays the whole story in a real browser, start to finish, and saves screenshots
+// to test-results/. Run against a built preview:
 //
 //   npm run build && npx vite preview --port 4173 &
-//   node tests/e2e/playthrough.mjs http://localhost:4173/
+//   node tests/e2e/playthrough.mjs http://localhost:4173/ [part]
 //
-// It finds things to tap through window.__game (set in src/main.ts).
+// `part` plays just one stretch, so they can run side by side: evening, investigation
+// or night. Lines and photos are clicked through by the page itself; everything
+// else is a real tap where the thing is drawn. To save time Tabby is put down
+// beside each thing, after checking that she could have walked there.
 
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -16,309 +18,337 @@ import { drawLightsLessOften } from './lights.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const url = process.argv[2] ?? 'http://localhost:4173/';
-/** Optional: `restaurant` or `mall` plays just that half (they can run side by side). */
 const part = process.argv[3] ?? 'all';
+const plays = (p) => part === 'all' || part === p;
 const out = 'test-results';
 mkdirSync(out, { recursive: true });
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-await drawLightsLessOften(page);
+await drawLightsLessOften(page, 1200);
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
-page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text()) && errors.push(m.text()));
 
-const shot = (name) => page.screenshot({ path: `${out}/${name}.png` });
-/** True if any element matching the comma-separated selectors is on screen. */
-const visible = (sel) =>
-  page
-    .locator(sel.split(',').map((s) => `${s.trim()}:visible`).join(','))
-    .count()
-    .then((n) => n > 0)
-    .catch(() => false);
-const fail = (msg) => {
-  throw new Error(msg);
+// Clicks through lines, photos and title cards. window.__stopAt holds it on a line that contains that text.
+await page.addInitScript(() => {
+  window.__lines = [];
+  const seen = (sel) => [...document.querySelectorAll(sel)].find((e) => e.offsetParent !== null);
+  setInterval(() => {
+    const line = seen('.say');
+    const text = line?.querySelector('.say-text')?.textContent ?? '';
+    if (window.__stopAt && text.includes(window.__stopAt)) return void (window.__stopped = true);
+    if (text && text !== window.__lines.at(-1)) window.__lines.push(text);
+    (seen('.camera-btn') ?? line ?? seen('.photo-layer, .reel, .title-card, .text-card'))?.click();
+  }, 40);
+});
+
+const shot = async (name) => {
+  await page.evaluate(() => (window.__drawNow = true));
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: `${out}/${name}.png` });
 };
-
-/** Taps through captions, photos and title cards until the game wants input. */
-async function advance(max = 80) {
-  for (let i = 0; i < max; i++) {
-    await page.waitForTimeout(120);
-    if (await visible('.say')) {
-      await page.locator('.say').click({ timeout: 1000 }).catch(() => {});
-      await page.waitForTimeout(60);
-      if (await visible('.say')) await page.locator('.say').click({ timeout: 1000 }).catch(() => {}); // finish typing, then next
-      continue;
-    }
-    if (await visible('.choice-layer')) return; // waiting for a pick
-    if (await visible('.photo-layer, .reel, .title-card, .text-card')) {
-      await page.locator('.photo-layer:visible, .reel:visible, .title-card:visible, .text-card:visible').first().click({ force: true, timeout: 1000 }).catch(() => {});
-      continue;
-    }
-    if (await visible('.clock-card')) continue; // the clock runs by itself
-    await page.waitForTimeout(400);
-    if (await visible('.say, .photo-layer, .reel, .title-card, .text-card, .clock-card')) continue;
-    // Idle means the player can act: free to walk, or a talk/notebook is waiting for a choice.
-    const waiting = await page.evaluate(() => !window.__game?.busy);
-    if (waiting || (await visible('.talk-tray, .notebook, .end-screen'))) return;
-  }
-  fail('advance(): never went idle');
-}
-
-/** Records which thing the game actually used, so a mis-tap fails the test. */
-async function watchUses() {
-  await page.evaluate(() => {
-    const g = window.__game;
-    if (g.__watched) return;
-    g.__watched = true;
-    const interact = g.interact.bind(g);
-    g.interact = (t) => {
-      window.__used = t.key;
-      return interact(t);
-    };
-    const useExit = g.useExit.bind(g);
-    g.useExit = (e) => {
-      window.__used = `exit:${e.to}`;
-      return useExit(e);
-    };
+const fail = async (msg) => {
+  await page.screenshot({ path: `${out}/failed-${part}.png` });
+  const at = await page.evaluate(() => ({ scene: window.__game?.scene.id, busy: window.__game?.busy, flags: window.__game?.state.flags.slice(-8), lines: window.__lines.slice(-3) }));
+  console.error(`FAILED: ${msg}\n${JSON.stringify(at)}\n${errors.join('\n')}`);
+  await browser.close();
+  process.exit(1);
+};
+const waitFor = async (what, fn, arg, ms = 60000) => {
+  await page.waitForFunction(fn, arg, { timeout: ms, polling: 60 }).catch(() => fail(`waited too long for ${what}`));
+};
+/** Until the player can act, or something is waiting for an answer. */
+const idle = async () => {
+  await page.waitForTimeout(150);
+  await waitFor('the game to go idle', () => {
+    if (window.__stopped) return true; // held on a line for a picture
+    const up = (sel) => [...document.querySelectorAll(sel)].some((e) => e.offsetParent !== null);
+    if (up('.say, .camera-btn, .photo-layer, .title-card, .text-card, .clock-card')) return false;
+    return up('.choice-layer, .talk-tray, .present, .board, .notebook, .end-screen') || !window.__game.busy;
   });
-}
+  await page.waitForTimeout(120);
+};
+/** Holds the story on a line and takes a picture of it. */
+const picture = async (text, name) => {
+  await waitFor(`the line “${text}”`, () => window.__stopped, null, 90000);
+  await shot(name);
+  await page.evaluate(() => { window.__stopAt = null; window.__stopped = false; });
+};
+const stopAt = (text) => page.evaluate((t) => { window.__stopped = false; window.__stopAt = t; }, text);
 
-/** In a room bigger than the screen, walks toward a thing until the camera shows it. */
-async function bringOnScreen(key) {
-  const offScreen = () =>
-    page.evaluate((key) => {
-      const room = window.__game.room;
-      const r = room.clickRects.find((c) => (c.targetKey ?? `exit:${c.exitTo}`) === key);
-      if (!r) return false;
-      const [x, y] = room.projectToStage({ x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2 });
-      return x < 40 || x > 1240 || y < 90 || y > 690;
-    }, key);
-  if (!(await offScreen())) return;
-  await page.evaluate((key) => {
+/** Taps a thing (`h:phone`, `c:gerald`, `exit:trattoria`) where it's drawn. */
+async function use(key) {
+  const problem = await page.evaluate((key) => {
     const g = window.__game;
-    const to = g.room.getTarget(key)?.stand ?? g.room.allExits().find((e) => `exit:${e.to}` === key).pos;
-    g.walkTo(to);
-  }, key);
-  const end = Date.now() + 15000;
-  while (Date.now() < end && (await offScreen())) await page.waitForTimeout(50);
-  // Stop there: walking all the way to an exit uses it.
-  await page.evaluate(() => (window.__game.goal = null));
-  await page.waitForTimeout(1500); // let the camera settle
-  if (await offScreen()) fail(`${key} is off screen even from where Tabby uses it`);
-}
-
-/** Taps the middle of a thing in the room (`h:phone`, `c:gerald`, `exit:trattoria`) and waits until Tabby uses it. */
-async function tap(key, { wait = true } = {}) {
-  await watchUses();
-  await bringOnScreen(key);
-  const point = await page.evaluate((key) => {
-    const r = window.__game.room.clickRects.find((c) => (c.targetKey ?? `exit:${c.exitTo}`) === key);
-    if (!r) return null;
-    const stage = document.getElementById('stage').getBoundingClientRect();
-    const k = stage.width / 1280;
+    const exit = key.startsWith('exit:') && g.room.allExits().find((e) => e.to === key.slice(5));
+    const pos = exit ? exit.pos : g.room.getTarget(key)?.stand;
+    if (!pos) return `nothing called ${key} in ${g.scene.id}`;
+    if (!exit && !g.targets.some((t) => t.key === key)) return `${key} can't be used now`;
+    const from = [g.room.pos.x, g.room.pos.y];
+    if (Math.hypot(pos[0] - from[0], pos[1] - from[1]) > 0.05 && !g.room.findPath(...pos).length) return `Tabby can't walk to ${key} from ${from}`;
+    // A step or so away from an exit, or she'd use it before the tap
+    if (exit) { const [u, v] = [from[0] - pos[0], from[1] - pos[1]]; const d = Math.hypot(u, v) || 1; const k = Math.min(d, 0.45) / d; const p = g.room.nearestFree(pos[0] + u * k, pos[1] + v * k); g.room.pos.set(...p); }
+    else g.room.pos.set(...pos);
+    g.room.camSnap = true;
     window.__used = null;
-    // Through the camera, which zooms in a little in camera mode.
-    const [x, y] = window.__game.room.projectToStage({ x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2 });
-    return [stage.left + x * k, stage.top + y * k];
-  }, key);
-  if (!point) fail(`nothing called ${key} in this room`);
-  await page.mouse.click(point[0], point[1]);
-  if (!wait) return;
-  const end = Date.now() + 8000;
-  while (Date.now() < end) {
-    const used = await page.evaluate(() => window.__used);
-    if (used === key) return;
-    if (used) fail(`tapped ${key} but Tabby used ${used}`);
-    await page.waitForTimeout(100);
-  }
-  const where = await page.evaluate(() => [window.__game.room.pos.x.toFixed(2), window.__game.room.pos.y.toFixed(2), window.__game.busy]);
-  fail(`tapped ${key} but Tabby never got there (stopped at ${where})`);
-}
-const use = async (key) => {
-  await tap(key);
-  await page.waitForTimeout(300);
-  await advance();
-};
-/** Picks an option on a choice (Leave it / Push it, ...). */
-async function pick(label) {
-  const btn = page.locator('.choice-btn', { hasText: label });
-  await btn.waitFor({ timeout: 5000 }).catch(() => fail(`no "${label}" choice`));
-  await btn.click();
-  await advance();
-}
-/** Fills a case page. With `expectWrong`, checks the wrong-answer line and leaves the notebook open. */
-async function solve(title, chips, { expectWrong } = {}) {
-  if (!(await visible('.notebook'))) await page.locator('.notebook-btn').click();
-  await page.getByRole('tab', { name: 'Cases' }).click();
-  await page.getByRole('button', { name: title }).click();
-  for (const c of chips) await page.locator('.chips.pick .chip', { hasText: new RegExp(`^${c}$`) }).first().click();
-  if (!expectWrong) await shot('05-case-page');
-  await page.getByRole('button', { name: 'Check it' }).click();
-  if (expectWrong) {
-    await page.waitForTimeout(300);
-    const msg = await page.locator('.nb-result').textContent();
-    if (!msg?.includes(expectWrong)) fail(`expected a wrong-answer line with "${expectWrong}", got "${msg}"`);
-    for (const b of await page.locator('.blank').all()) {
-      await b.click(); // select it
-      await b.click(); // empty it
+    if (!g.__watched) {
+      g.__watched = true;
+      const { interact, useExit } = g;
+      g.interact = (t) => { window.__used ??= t.key; return interact.call(g, t); };
+      g.useExit = (e) => { window.__used ??= `exit:${e.door ?? e.to}`; return useExit.call(g, e); };
     }
-    await page.locator('.blank').first().click();
-    return;
-  }
-  await page.waitForTimeout(1800);
-  await advance();
+    return null;
+  }, key);
+  if (problem) await fail(problem);
+  await page.waitForTimeout(350);
+  const at = await page.evaluate((key) => {
+    const { room } = window.__game;
+    const p = key.startsWith('exit:') ? null : room.tapPoint(key);
+    const r = room.clickRects.filter((c) => (c.targetKey ?? `exit:${c.exitTo}`) === key).at(-1);
+    const [x, y] = p ?? [(r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2];
+    const [sx, sy] = room.projectToStage({ x, y });
+    return [Math.max(12, Math.min(1268, sx)), Math.max(12, Math.min(708, sy))];
+  }, key);
+  await page.mouse.click(...at);
+  await waitFor(`${key} to be used (tapped at ${at.map(Math.round)})`, () => window.__used, null, 12000);
+  const used = await page.evaluate(() => window.__used);
+  if (used !== key) await fail(`tapped ${key} but Tabby used ${used}`);
+  await idle();
 }
-/** Builds the sentence for a photo in the collection, wrong first if `wrongFirst` is given. */
-async function explain(id, chips, wrongFirst) {
-  if (!(await visible('.notebook'))) await page.locator('.notebook-btn').click();
-  await page.getByRole('tab', { name: 'Photos' }).click();
-  await page.locator(`[data-photo="${id}"]`).click({ timeout: 5000 }).catch(() => fail(`no "${id}" photo in the collection`));
-  const place = async (words) => {
-    for (const c of words) await page.locator('.chips.pick .chip', { hasText: new RegExp(`^${c}$`) }).first().click();
-    await page.getByRole('button', { name: 'Check it' }).click();
-    await page.waitForTimeout(500);
-  };
-  if (wrongFirst) {
-    await place(wrongFirst);
-    if (await visible('.print.explained')) fail(`"${id}" accepted a wrong sentence`);
-    await shot(`photo-${id}-wrong`);
-    for (const b of await page.locator('.blank').all()) { await b.click(); if (await b.evaluate((e) => e.classList.contains('filled'))) await b.click(); }
-    await page.locator('.blank').first().click();
-  }
-  await place(chips);
-  await page.waitForTimeout(1200);
-  if (!(await visible('.print.explained'))) fail(`"${id}" did not accept the right sentence`);
-  await shot(`photo-${id}`);
-}
-const inMall = () => page.evaluate(() => window.__game.scene.id === 'mall');
-const closeNotebook = () => page.locator('.nb-close').click();
-async function talkCard(label) {
-  const card = page.locator('.card.topic', { hasText: label });
-  await card.waitFor({ timeout: 5000 }).catch(() => fail(`no "${label}" card`));
-  await card.click();
-  await advance();
-}
-async function showClue(text) {
-  await page.getByRole('tab', { name: /Show a clue/ }).click();
-  await page.locator('.card.word', { hasText: text }).first().click();
-  await advance();
-  await page.getByRole('tab', { name: 'Ask about' }).click();
-}
-const leave = async () => {
-  await page.locator('.tray-leave').click();
-  await advance();
+const click = async (sel, text) => {
+  const el = page.locator(`${sel}:visible`, text ? { hasText: text } : {}).first();
+  await el.click({ timeout: 6000 }).catch(() => fail(`couldn't click ${sel} ${text ?? ''}`));
+};
+const pick = async (label) => { await click('.choice-btn', label); await idle(); };
+const ask = async (...labels) => { for (const l of labels) { await click('.card.topic', l); await idle(); } };
+const bye = async () => { await click('.tray-leave'); await idle(); };
+const has = async (what, ...ids) => {
+  const missing = await page.evaluate(([what, ids]) => ids.filter((i) => !window.__game.state[what].includes(i)), [what, ids]);
+  if (missing.length) await fail(`no ${missing} in ${what}`);
+};
+const inScene = (id) => waitFor(`the scene ${id}`, (id) => window.__game.scene.id === id && !document.querySelector('.fade'), id);
+const go = async (door, scene = door) => { await use(`exit:${door}`); await inScene(scene); await idle(); };
+/** Shows evidence at the right moment. With `wrong`, tries that first. */
+const show = async (ids, wrong) => {
+  await waitFor('a clue to be asked for', () => document.querySelector('.present'));
+  for (const w of wrong ?? []) await click(`.present [data-evidence="${w}"]`);
+  if (wrong) { await click('.present .big-btn'); if (!(await page.locator('.present').count())) await fail('a wrong clue was accepted'); }
+  for (const id of ids) await click(`.present [data-evidence="${id}"]`);
+  await click('.present .big-btn');
+  await idle();
 };
 
-/** Taps through captions until one contains `text`. */
-async function until(text) {
-  const end = Date.now() + 60000;
-  while (Date.now() < end) {
-    if ((await page.locator('.say-text:visible').first().textContent({ timeout: 1000 }).catch(() => ''))?.includes(text)) return;
-    await page.locator('.say:visible').first().click({ timeout: 2000 }).catch(() => {});
-    await page.waitForTimeout(150);
-  }
-  fail(`never saw "${text}"`);
-}
+const open = async (query) => {
+  await page.goto(url + query);
+  await waitFor('the game to load', () => window.__game || document.querySelector('.title-screen'));
+};
 
-if (part !== 'mall') {
-  await page.goto(url);
-  await page.getByRole('button', { name: /Start|New game/ }).click({ timeout: 15000 });
+// ------------------------------------------------------------------ the evening: prologue to scene 4
+if (plays('evening')) {
+  await open('');
+  await click('.big-btn', /Start|New game/);
+  await idle();
+  await shot('01-owlgilvy');
+  await use('exit:trattoria'); // not until she knows where she's going
+  await use('h:calendar');
+  for (const h of ['newspaper', 'bookshelf', 'bus-timetable', 'lanyard', 'client-folder']) await use(`h:${h}`);
+  await click('.notebook-btn');
+  await shot('02-quests');
+  await page.getByRole('tab', { name: 'Cases' }).click();
+  await page.getByRole('button', { name: 'Where am I meant to be?' }).click();
+  for (const c of ['Bea', 'La Dolce Notte', 'Starlight Mall', 'Suffolk St']) await page.locator('.chips.pick .chip', { hasText: new RegExp(`^${c}$`) }).first().click();
+  await shot('03-case-page');
+  await page.getByRole('button', { name: 'Check it' }).click();
   await page.waitForTimeout(1500);
-  await shot('01-dinner');
-  await until('So good to see you');
-  await shot('01-dinner-close');
-  await until('not my good earring');
-  await shot('02-earring');
-  await until('guess she left');
-  await page.locator('.say:visible').click();
-  await page.locator('.clock-card').waitFor({ timeout: 30000 }).catch(() => fail('no clock after Bea leaves'));
-  await page.waitForTimeout(1500);
-  await shot('02-clock');
-  await advance();
-  await shot('03-trattoria');
-
-  // Walk with the keyboard for a moment.
-  await page.keyboard.down('ArrowLeft');
-  await page.waitForTimeout(500);
-  await shot('04-walking');
-  await page.keyboard.up('ArrowLeft');
-
-  // La Dolce Notte
-  await tap('h:tablecloth');
-  await until('I better document this');
-  await page.locator('.say:visible').click();
-  await page.waitForTimeout(100);
-  if (!(await visible('.photo-layer'))) await page.locator('.say:visible').click().catch(() => {});
-  await page.waitForTimeout(2600);
-  await shot('04-photo-taken');
-  await advance();
-  await use('h:tablecloth'); // again: she already has the photo
-  if ((await page.evaluate(() => window.__game.state.photos.length)) !== 1) fail('looking twice should not take a second photo');
+  await idle();
+  if (await page.locator('.nb-close:visible').count()) await click('.nb-close');
+  await has('flags', 'knows-the-way');
+  await use('exit:trattoria'); // not without her camera
+  await use('h:camera');
+  await stopAt('It’s been too long');
+  await use('exit:trattoria');
+  await picture('too long', '04-dinner');
+  await waitFor('Tabby to wake up', () => window.__game.state.flags.includes('event:dinner'), null, 120000);
+  await idle();
+  await shot('05-after-closing');
+  await use('h:tablecloth');
   await use('h:glass');
   await pick('Push it');
-  await use('exit:mall-entrance'); // locked until the case page is solved
+  await use('exit:mall-entrance'); // not yet
   await use('h:phone');
   await use('h:checklist');
-  await use('h:staff-photo');
-  await use('h:windows');
-  for (const key of ['oven', 'garlic', 'kitchen-door', 'volcano', 'gondola', 'wine-rack', 'dessert-trolley', 'coat-stand', 'table-meal']) await use(`h:${key}`);
-  await explain('checklist', ['Ottavio', 'all guests out', 'under the table'], ['Ottavio', 'rent notice', 'under the table']);
-  await explain('earring', ['my earring', 'under the table', 'a bump on the head']);
-  await explain('rent-notice', ['rent notice', 'La Dolce Notte', '9:00 am']);
-  await page.getByRole('button', { name: '← All photos' }).click();
-  await shot('05-photos');
-  await closeNotebook();
-  await solve('Why did everyone leave without me?', ['Bea’s text', 'under the table', 'Ottavio'], { expectWrong: 'what did he tick' });
-  await solve('Why did everyone leave without me?', ['Bea’s text', 'under the table', 'all guests out']);
-}
-
-if (part === 'mall') await page.goto(url + '?chapter=gerald');
-if (part !== 'restaurant') {
-  // The main entrance: Gerald talks as soon as Tabby arrives, then waves her away
-  if (part === 'all') await tap('exit:mall-entrance');
-  await until('Customer!');
-  await page.waitForTimeout(1500);
-  await shot('06-gerald-talk');
-  await advance();
-  if (await visible('.talk-tray')) fail('Gerald should go back to his Wordwheel after the intro');
-  await shot('07-mall-entrance');
-  await use('h:computer');
+  await use('h:rota');
+  for (const h of ['windows', 'oven', 'garlic', 'kitchen-door', 'volcano', 'gondola', 'wine-rack', 'dessert-trolley', 'coat-stand']) await use(`h:${h}`);
+  await use('h:table-meal');
+  await pick('Eat it');
+  await go('mall-entrance', 'mall');
+  await shot('06-hall-after-hours');
+  await use('exit:dead-cute'); // shut
+  for (const h of ['directory', 'case-dark', 'fountain', 'vacuum']) await use(`h:${h}`);
+  await use('h:bunting');
+  await pick('Bat a flag');
+  await go('mall-entrance');
+  await has('flags', 'met:gerald');
+  await shot('07-main-entrance');
+  for (const h of ['shutters', 'computer', 'palm']) await use(`h:${h}`);
+  await use('exit:mall'); // the panel first
+  await use('c:gerald');
+  await ask('The jammed doors');
+  await bye();
+  await stopAt('Inside the glass display case');
   await use('h:panel');
-  await explain('door-panel', ['lockdown', '9:00 am', 'rent notice']);
-  await closeNotebook();
-  await use('h:shutters');
-  await use('h:palm');
-  await tap('c:gerald');
-  await advance();
-  await talkCard('The jammed doors');
-  await showClue('Ottavio');
-  await leave();
-
-  // Leaving the entrance opens up the mall
-  await page.locator('[data-exit="mall"]').click();
-  for (let i = 0; i < 15 && !(await inMall()); i++) {
-    await advance();
-    await page.waitForTimeout(700);
-  }
-  await advance();
-  await shot('08-mall');
+  await picture('display case', '08-gathering');
+  await waitFor('the investigation', () => window.__game.state.flags.includes('event:gathering'), null, 120000);
+  await idle();
 }
 
-const ended = part === 'restaurant' || (await inMall());
-console.log(JSON.stringify({ ended, errors }, null, 2));
+// ------------------------------------------------------------------ scenes 5 to 12
+const WHERE = 'Where were you';
+if (plays('investigation')) {
+  if (part !== 'all') { await open('?chapter=theft'); await waitFor('the investigation', () => window.__game?.state.flags.includes('event:gathering'), null, 120000); await idle(); }
+  await shot('09-investigation');
+  for (const h of ['case-smashed', 'broken-glass', 'footprints', 'fountain-basin', 'vacuum-docked', 'mop-bucket', 'bench', 'bin', 'palm']) await use(`h:${h}`);
+  await has('photos', 'feather', 'footprints', 'robo-vacuum');
+  await use('c:gerald');
+  if (await page.locator('.card.topic', { hasText: 'I’ve got the evidence' }).count()) await fail('Gerald takes the evidence too early');
+  await ask(WHERE);
+  await bye();
+  await use('c:alex');
+  await ask(WHERE, 'The footprints', 'Anything else');
+  await bye();
+  await use('exit:juce'); // shut
+  await use('exit:library'); // shut
 
-// Phones: landscape, and held upright (the game turns itself sideways)
-if (part !== 'mall') for (const [name, viewport] of [
-  ['09-phone-landscape', { width: 844, height: 390 }],
-  ['10-phone-upright', { width: 390, height: 844 }],
-]) {
-  const phone = await browser.newPage({ viewport, isMobile: true, hasTouch: true });
-  await drawLightsLessOften(phone);
-  await phone.goto(url + '?scene=trattoria');
-  await phone.waitForTimeout(3000);
-  await phone.screenshot({ path: `${out}/${name}.png` });
+  await go('dead-cute');
+  await ask(WHERE, 'How well do you know Alvin');
+  await bye();
+  for (const h of ['zoe-phone', 'dj-deck', 'clothes-racks']) await use(`h:${h}`);
+  await use('h:dance-floor');
+  await pick('Dance');
+  await shot('10-dead-cute');
+  await go('mall');
+
+  await go('sports-store');
+  await ask(WHERE, 'Did you notice');
+  await bye();
+  await use('h:scarf');
+  await use('h:ladder');
+  await use('h:shoe-pyramid');
+  await pick('Nudge one');
+  await shot('11-dekittylon');
+  await go('mall');
+
+  await go('luxe-hallway');
+  for (const h of ['boat-cases', 'owl-portrait']) await use(`h:${h}`);
+  await go('luxe');
+  await ask(WHERE, 'The feather');
+  await bye();
+  for (const h of ['model-boat', 'luxe-desk', 'model-boats', 'round-window', 'armchair']) await use(`h:${h}`);
+  await shot('12-office');
+  await go('luxe-hallway');
+  await go('mall');
+
+  await go('brush');
+  await ask(WHERE, 'How long have you been');
+  await bye();
+  for (const h of ['alvin-computer', 'alvin-phone', 'alvin-jacket', 'poems', 'easel', 'paint-shelf']) await use(`h:${h}`);
+  await shot('13-brush');
+  await go('mall');
+
+  await go('security-room');
+  for (const h of ['screens', 'guard-chair', 'guard-desk', 'cork-board']) await use(`h:${h}`);
+  await shot('14-security-room');
+  await go('mall');
+
+  await go('techcrazee');
+  await ask(WHERE, 'Did you see Montegro', 'Anything strange', 'What sort of issues');
+  await bye();
+  for (const h of ['workbench', 'repair-ticket', 'old-tvs']) await use(`h:${h}`);
+  await use('h:toaster');
+  await pick('Press the button');
+  await shot('15-koalatronics');
+  await go('mall');
+
+  await go('janitor-closet');
+  for (const h of ['smudge', 'closet-floor', 'mop-bucket', 'boxes']) await use(`h:${h}`);
+  await shot('16-supply-closet');
+  await click('.notebook-btn');
+  await shot('17-quests');
+  await page.getByRole('tab', { name: 'Photos' }).click();
+  await shot('18-photos');
+  await click('.nb-close');
+  await go('mall');
+  await use('c:gerald');
+  await stopAt('Here’s how he did it');
+  await click('.card.topic', 'I’ve got the evidence');
+  await picture('Here’s how', '19-accusation');
 }
 
+// ------------------------------------------------------------------ scenes 13 to 17
+if (plays('night')) {
+  if (part !== 'all') await open('?chapter=accusation');
+  await waitFor('Tabby to wake in the night', () => window.__game?.state.flags.includes('event:wide-awake'), null, 120000);
+  await idle();
+  await shot('20-library-at-night');
+  for (const h of ['sleepers', 'gerald-asleep']) await use(`h:${h}`);
+  await go('mall');
+  await shot('21-hall-at-night');
+  await use('exit:brush'); // shut
+  await go('juce');
+  for (const h of ['table-empty', 'chalkboard', 'blenders', 'fruit-jars']) await use(`h:${h}`);
+  await use('h:ipad');
+  await pick('Mango Tango');
+  await has('flags', 'has-juice');
+  await use('h:table');
+  const join = async (a, b, drag) => {
+    const [x, y] = [a, b].map((id) => page.locator(`.board [data-evidence="${id}"]`));
+    if (drag) await x.dragTo(y);
+    else { await x.click(); await y.click(); }
+    await idle();
+  };
+  for (let i = 0; i < 3; i++) await join('photo:footprints', 'photo:toaster');
+  if (!/Hint/.test(await page.locator('.board .ev-line').textContent())) await fail('no hint after three wrong pairs');
+  await join('photo:zoe-phone', 'photo:alvin-phone', true);
+  await has('solved', 'pair:messages');
+  await join('photo:alvin-jacket', 'photo:zoe-phone');
+  await join('photo:supply-closet', 'photo:robo-vacuum');
+  await join('photo:alvin-computer', 'smoothies');
+  await shot('22-table');
+  await join('photo:toaster', 'photo:alvin-computer');
+  await join('photo:security-still', 'photo:feather');
+  await join('photo:boarding-pass', 'm-key');
+  await has('flags', 'case-dug');
+  await go('mall');
+  await go('luxe-hallway');
+  await shot('23-hallway');
+  await use('exit:luxe'); // locked
+  await use('h:crooked-panel');
+  await shot('24-present');
+  await stopAt('An alligator costume hangs');
+  await click('.present [data-evidence="m-key"]');
+  await click('.present .big-btn');
+  await picture('costume', '25-secret-room');
+  await stopAt('Then I’ll be quick');
+  await picture('quick', '26-reveal');
+  await show(['fake-messages'], ['smoothies']);
+  await show(['photo:zoe-phone', 'photo:alvin-phone', 'repair-ticket']);
+  await show(['photo:toaster']);
+  await show(['photo:footprints']);
+  await show(['photo:security-still', 'photo:feather']);
+  await show(['secret-room']);
+  await stopAt('She lifts off the little deck');
+  await show(['model-boat']);
+  await picture('deck', '27-found');
+  await stopAt('Do you want to see my singing toaster');
+  await picture('toaster', '28-police');
+  await stopAt('Boy, do I have a story');
+  await picture('story', '29-bea');
+  await stopAt('less sorrowful');
+  await picture('sorrowful', '30-restored');
+  await waitFor('THE END', () => document.querySelector('.end-screen'), null, 60000);
+  await shot('31-the-end');
+}
+console.log(JSON.stringify({ part, finished: true, errors }));
 await browser.close();
-if (!ended || errors.length) process.exit(1);
+if (errors.length) process.exit(1);

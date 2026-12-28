@@ -42,6 +42,7 @@ export interface LightState {
   neon: number;
   /** 0 to 1: Dead Cute's floor flashing. */
   flash: number;
+  phase: number;
   reducedMotion: boolean;
 }
 
@@ -105,6 +106,7 @@ export class Lighting {
     uTabbyLit: { value: 0 },
     uNeon: { value: 1 },
     uFlash: { value: 0 },
+    uPhase: { value: 0 },
     uTime: { value: 0 },
   };
 
@@ -178,6 +180,7 @@ export class Lighting {
     u.uTabbyLit.value = state.tabbyLit;
     u.uNeon.value = state.neon;
     u.uFlash.value = state.flash;
+    u.uPhase.value = state.phase;
 
     // Sort everything drawn into what it is
     const flat: THREE.Mesh[] = []; // the painting, the pictures on its walls, soft shadows

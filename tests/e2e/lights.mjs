@@ -15,7 +15,8 @@ export function drawLightsLessOften(page, every = 2500) {
         const render = lighting.render.bind(lighting);
         let next = 0;
         lighting.render = (...args) => {
-          if (performance.now() < next) return;
+          if (performance.now() < next && !window.__drawNow) return;
+          window.__drawNow = false;
           render(...args);
           next = performance.now() + every;
         };

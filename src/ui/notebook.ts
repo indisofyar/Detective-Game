@@ -2,7 +2,8 @@ import { artUrl } from '../content/art';
 import { deductions } from '../content/deductions';
 import { photoById } from '../content/photos';
 import { wordById } from '../content/words';
-import { check, photoSentence, photoSentenceId, type GameState } from '../engine/state';
+import { quests } from '../content/quests';
+import { check, photoSentence, photoSentenceId, questDone, type GameState } from '../engine/state';
 import type { Deduction, Photo, WordKind } from '../engine/types';
 import { h, reducedMotion, wait } from './dom';
 import type { Game } from './game';
@@ -17,14 +18,14 @@ const KIND_LABEL: Record<WordKind, string> = {
   time: 'Times',
 };
 
-type Tab = 'cases' | 'photos' | 'words';
-const TAB_LABEL: Record<Tab, string> = { cases: 'Cases', photos: 'Photos', words: 'Words' };
+type Tab = 'quests' | 'cases' | 'photos' | 'words';
+const TAB_LABEL: Record<Tab, string> = { quests: 'Quests', cases: 'Cases', photos: 'Photos', words: 'Words' };
 
 /** Tabby's notebook: case pages to fill in, her photo collection, and word chips. */
 export class Notebook {
   /** Chips placed in blanks, kept while the game is open. */
   private filled: Record<string, Filled> = {};
-  private tab: Tab = 'cases';
+  private tab: Tab = 'quests';
 
   constructor(private game: Game) {}
 
@@ -45,6 +46,7 @@ export class Notebook {
         this.game.busy = false;
         this.game.render();
         resolve();
+        void this.game.settle();
       };
       const view = h('div', { class: 'notebook' },
         h('div', { class: 'nb-paper' },
@@ -60,12 +62,32 @@ export class Notebook {
           ),
         );
         body.replaceChildren(
-          tab === 'cases' ? this.cases((d) => this.page(body, d, close)) : tab === 'photos' ? this.photos((p) => this.photo(body, p)) : this.words(),
+          tab === 'quests' ? this.quests() : tab === 'cases' ? this.cases((d) => this.page(body, d, close)) : tab === 'photos' ? this.photos((p) => this.photo(body, p)) : this.words(),
         );
       };
       show(this.tab);
       this.game.overlayEl.append(view);
     });
+  }
+
+  /** The quests under way first, then the ones that are done, latest first. */
+  private quests(): HTMLElement {
+    const state = this.game.state;
+    const started = quests.filter((q) => check(state, q.start)).reverse();
+    if (!started.length) return h('p', { class: 'muted' }, 'Nothing to do yet.');
+    const [open, done] = [started.filter((q) => !questDone(state, q)), started.filter((q) => questDone(state, q))];
+    return h('div', { class: 'nb-quests' },
+      ...open.map((q) =>
+        h('section', { class: 'quest' },
+          h('h3', {}, q.title),
+          h('ul', {}, ...(q.steps ?? [])
+            .map((step) => ({ step, ok: check(state, step.done) }))
+            .filter(({ step, ok }) => !(step.nudge && ok))
+            .map(({ step, ok }) => h('li', { class: ok ? 'done' : '' }, `${ok ? '✓' : '○'} ${step.label}`))),
+        ),
+      ),
+      ...done.map((q) => h('section', { class: 'quest done' }, h('h3', {}, `✓ ${q.title}`))),
+    );
   }
 
   private words(): HTMLElement {

@@ -41,7 +41,8 @@ export const OVEN: Box = [-170, 360, 75, 590];
 export const OVEN_MOUTH: Pt = [5, 468];
 export const VOLCANO: Box = [794, 209, 915, 304];
 export const GONDOLA: Box = [961, 235, 1073, 342];
-export const OTTAVIO: Box = [1114, 264, 1207, 388];
+/** The staff rota, pinned up beside the kitchen door. */
+export const ROTA: Box = [338, 250, 382, 314];
 /** The garlic, chillies and salami on their rail. */
 export const GARLIC: Box = [912, 100, 1245, 262];
 export const EXIT: Box = [1274, 292, 1426, 611];
@@ -54,7 +55,7 @@ export const STAND = {
   glass: stageToUV(636, 556),
   phone: stageToUV(889, 565),
   windows: stageToUV(645, 500),
-  ottavio: stageToUV(1200, 640),
+  rota: stageToUV(352, 560),
   podium: stageToUV(1330, 740),
   oven: stageToUV(225, 640),
   kitchenDoor: stageToUV(262, 545),
@@ -85,10 +86,11 @@ export const PAINTED: [string, Box, [number, number]][] = [
 ];
 
 /** Pictures hung over the small painted ones: corners clockwise from top left. */
-export const PICTURES: { key: string; art: string; corners: Pt[] }[] = [
+export const PICTURES: { key?: string; art: string; corners: Pt[] }[] = [
   { key: 'h:volcano', art: 'wall.volcano', corners: [[791, 203], [917, 212], [914, 308], [789, 296]] },
   { key: 'h:gondola', art: 'wall.gondola', corners: [[959, 231], [1079, 252], [1074, 346], [956, 327]] },
-  { key: 'h:staff-photo', art: 'wall.ottavio', corners: [[1112, 256], [1212, 274], [1206, 392], [1107, 371]] },
+  { key: 'h:rota', art: 'wall.rota', corners: [[338, 258], [380, 250], [380, 304], [338, 314]] },
+  { art: 'wall.ottavio', corners: [[1112, 256], [1212, 274], [1206, 392], [1107, 371]] },
 ];
 
 /** Furniture with a story: front foot, height in px, and half its footprint in floor (u, v). */

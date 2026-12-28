@@ -4,7 +4,7 @@ import { scenes } from '../src/content/scenes';
 import { describe, expect, it } from 'vitest';
 import { cameraOffset, clampToFloor, onFloor, SCREEN_FLOOR, STAGE_H, STAGE_W, stageToUV, uvToStage, WALK_SPEED, walkStep, type FloorPlan } from '../src/ui/floor';
 import { storeFloors } from '../src/ui/store-floors';
-import { CLUE_TABLE, EXIT, FLOOR_ELLIPSE, GONDOLA, KITCHEN_DOOR, OTTAVIO, OVEN, PODIUM, RESTAURANT_FLOOR, STAND, TABLES, VOLCANO, WINDOWS } from '../src/ui/restaurant';
+import { CLUE_TABLE, EXIT, FLOOR_ELLIPSE, GONDOLA, KITCHEN_DOOR, OVEN, PODIUM, RESTAURANT_FLOOR, ROTA, STAND, TABLES, VOLCANO, WINDOWS } from '../src/ui/restaurant';
 
 const bounds = { x0: -300, y0: -20, x1: 1900, y1: 1000 };
 const big: FloorPlan[] = [
@@ -63,15 +63,16 @@ describe('the mall', () => {
     for (const { u, v, r } of MALL_PROPS.flatMap(footprint)) expect(mallBlocks(u, v, r)).toBe(false);
   });
   it('has a door in the hall for each of its exits', () => {
-    expect(MALL_DOORS.map((d) => [d.to, d.side])).toEqual(mall.exits.map((e) => [e.to, e.side]));
+    expect(Object.fromEntries(MALL_DOORS.map((d) => [d.to, d.side]))).toEqual(Object.fromEntries(mall.exits.map((e) => [e.to, e.side])));
   });
 });
 
 describe('the rooms off the mall', () => {
   it('have a floor each, and it fits the screen, except the long hallway', () => {
-    expect(Object.keys(storeFloors).sort()).toEqual([...Object.values(scenes).filter((s) => s.contained).map((s) => s.id), 'luxe-hallway'].sort());
+    expect(Object.keys(storeFloors).sort()).toEqual([...Object.values(scenes).filter((s) => s.contained).map((s) => s.id), 'luxe-hallway', 'mall-entrance'].sort());
     for (const [id, f] of Object.entries(storeFloors)) {
-      for (const [x, y] of f.points!.map(([u, v]) => uvToStage(u, v))) expect(x >= 0 && y >= 0 && x <= f.bounds.x1 && f.bounds.x1 === (id === 'luxe-hallway' ? 1680 : STAGE_W) && y <= STAGE_H, id).toBe(true);
+      if (!f.points) continue; // the main entrance is a plain rectangle
+      for (const [x, y] of f.points.map(([u, v]) => uvToStage(u, v))) expect(x >= 0 && y >= 0 && x <= f.bounds.x1 && f.bounds.x1 === (id === 'luxe-hallway' ? 1680 : STAGE_W) && y <= STAGE_H, id).toBe(true);
     }
   });
 });
@@ -112,7 +113,7 @@ describe('the round restaurant', () => {
   });
   it('keeps everything inside the painting', () => {
     const b = RESTAURANT_FLOOR.bounds;
-    for (const [x0, y0, x1, y1] of [...WINDOWS, KITCHEN_DOOR, OVEN, VOLCANO, GONDOLA, OTTAVIO, EXIT, PODIUM]) {
+    for (const [x0, y0, x1, y1] of [...WINDOWS, KITCHEN_DOOR, OVEN, VOLCANO, GONDOLA, ROTA, EXIT, PODIUM]) {
       expect(x0 >= b.x0 && y0 >= b.y0 && x1 <= b.x1 && y1 <= b.y1).toBe(true);
     }
   });

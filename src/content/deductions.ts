@@ -5,30 +5,27 @@ import type { Deduction } from '../engine/types';
 
 export const deductions: Deduction[] = [
   {
-    id: 'left-behind',
-    case: 'The Clue of the Missing Earring',
-    title: 'Why did everyone leave without me?',
-    when: { words: ['bea-text'] },
+    id: 'going-out',
+    title: 'Where am I meant to be?',
+    when: { words: ['bea'] },
     parts: [
-      { blank: 'b1', answer: 'bea-text' },
-      ' says she didn’t see me leave. That’s because I was ',
-      { blank: 'b2', answer: 'under-table' },
-      '. But somebody still ticked ',
-      { blank: 'b3', answer: 'all-guests-out' },
-      ' on the checklist.',
+      'I have dinner with ',
+      { blank: 'who', answer: 'bea' },
+      ' at ',
+      { blank: 'where', answer: 'la-dolce-notte' },
+      ' in ',
+      { blank: 'mall', answer: 'starlight-mall' },
+      '. I can catch the bus on ',
+      { blank: 'bus', answer: 'suffolk-st' },
+      '.',
     ],
     hintAfter: 2,
-    hint: 'Nancy Mew always starts with her own two paws: where was I, who wrote to me, and what got signed? The checklist helps with the last one.',
-    wrong: [
-      { blank: 'b3', word: 'ottavio', say: 'Ottavio signed it, I think. But what did he tick?' },
-      { blank: 'b3', word: 'rent-notice', say: 'That was under the checklist, not on it.' },
-    ],
+    hint: 'The calendar says who. The newspaper says where. The bus timetable says how.',
+    wrong: [{ blank: 'where', word: 'starlight-mall', say: 'That’s the whole mall. Which restaurant?' }],
     onSolve: [
+      { flag: 'knows-the-way' },
       { sfx: 'exit.unlock' },
-      { say: [
-        { who: 'tabby', mood: 'worried', text: 'Somebody told Bea I’d gone home. And somebody signed “all guests out” without looking under the table.' },
-        { who: 'tabby', text: 'Right. Let’s get out of here.' },
-      ] },
+      { say: { who: 'tabby', mood: 'happy', text: 'Coat. Bag. Camera. Bus. Let’s go.' } },
     ],
   },
 ];

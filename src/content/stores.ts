@@ -1,42 +1,57 @@
 import type { Conversation, Exit, Scene } from '../engine/types';
 
-// Every room off the main mall area (the doc's Script tab, scenes 3 and 4, and the
-// Rooms list in its Story outline). Tabby walks into them from the mall, and the
-// chapter screen opens each on its own (`rooms` in chapters.ts), as does ?scene=<id>:
-// that is what `contained` marks. The doorways are in the paintings, floors in
-// src/ui/store-floors.ts and furniture in src/ui/stores3d.ts.
+// Every room off the main hall. Tabby walks into them from the hall, and the
+// chapter screen opens most of them on their own (`rooms` in chapters.ts), as does
+// ?scene=<id>: that is what `contained` marks. The doorways are in the paintings,
+// floors in src/ui/store-floors.ts and furniture in src/ui/stores3d.ts.
 //
-// No store has its name on its walls: those go outside, by the entrance.
+// Hotspots marked quiet are just to poke at: they aren't in the script and have no star.
 
 /** The way back out. A room on the left half of the mall has its doorway on its right, and the other way round. */
 const toMall = (side: Exit['side']): Exit => ({ to: 'mall', label: 'Mall', side, spawn: [840, 640] });
+const room = { width: 1697, floor: { top: 505, bottom: 700 } };
+const rect: [number, number, number, number] = [0, 0, 1, 1];
+
+// ------------------------------------------------------------------ Scene 6: Dead Cute
 
 const deadCute: Scene = {
+  ...room,
   id: 'dead-cute',
   name: 'Dead Cute',
   contained: true,
   background: 'bg.dead-cute',
-  width: 1697,
-  floor: { top: 505, bottom: 700 },
   spawn: [1300, 600],
   onFirstEnter: [
-    { say: { who: 'narrator', text: 'Racks of black band shirts, studded belts and stripy arm warmers. In the back corner, a tiny dance floor lights up in squares. Music thumps quietly from behind a DJ deck, where an echidna with a sweeping fringe is bobbing her head.' } },
+    { say: { who: 'narrator', text: 'Racks of black band shirts, studded belts and stripy arm warmers. Music thumps quietly from the DJ deck. Zoe is back behind it, lifting each record and peering underneath, very slowly, as if evidence might be hiding there.' } },
     { talk: 'zoe' },
   ],
   hotspots: [
     {
       id: 'dj-deck',
       label: 'DJ deck',
-      rect: [730, 330, 280, 130],
+      rect,
       look: [{ say: [
         { who: 'tabby', text: 'A playlist called “Sets for when I’m famous”. Track one: “My Heart Is a Locked Shopping Mall”.' },
         { who: 'tabby', mood: 'smug', text: '...That’s a bit on the nose.' },
       ] }],
     },
     {
+      id: 'zoe-phone',
+      label: 'Zoe’s phone',
+      rect,
+      look: [
+        { say: { who: 'narrator', text: 'The last message, from Alvin at 8:50 pm: “smoothie? x”' } },
+        { photo: 'zoe-phone' },
+        { say: [
+          { who: 'zoe', text: 'See? So sweet. He never messages first.' },
+          { who: 'zoe', mood: 'excited', text: 'Marcus fixed my cracked screen last week. Works better than ever now.' },
+        ] },
+      ],
+    },
+    {
       id: 'dance-floor',
       label: 'Dance floor',
-      rect: [430, 480, 470, 150],
+      rect,
       look: [
         { choice: { options: [
           { label: 'Dance', then: [
@@ -56,7 +71,7 @@ const deadCute: Scene = {
     {
       id: 'clothes-racks',
       label: 'Clothes racks',
-      rect: [1080, 330, 230, 240],
+      rect,
       look: [{ say: [
         { who: 'tabby', text: 'Everything is black. Even the price tags are black. How do you read them?' },
         { who: 'zoe', text: 'You don’t. You just feel it.' },
@@ -67,23 +82,69 @@ const deadCute: Scene = {
   exits: [toMall('right')],
 };
 
+const zoe: Conversation = {
+  id: 'zoe',
+  character: 'zoe',
+  intro: [
+    { who: 'zoe', mood: 'excited', text: 'Oh, hey, Tabby! I’m searching my store, like Montegro said. So far I’ve found three guitar picks and a very old lollipop.' },
+    { who: 'tabby', text: 'That’s... a start. Can I chat to you?' },
+    { who: 'zoe', text: 'Totally. Honestly? Being locked in isn’t so bad. There aren’t any grumps around, I can just blast the tunes. I’ve been meaning to work on my DJ sets for ages.' },
+  ],
+  introThen: [
+    { effect: 'dance-flash' },
+    { say: [
+      { who: 'narrator', text: 'She spins a dial. The dance floor flashes purple.' },
+      { who: 'zoe', mood: 'excited', text: 'This one’s called Sad Sunday Morning. It’s great for crying on the dancefloor.' },
+    ] },
+  ],
+  greeting: [],
+  cards: [
+    {
+      id: 'where',
+      label: 'Where were you at the time of the incident?',
+      lines: [
+        { who: 'tabby', text: 'Where were you at the time of the incident?' },
+        { who: 'zoe', text: 'At JUCE, getting smoothies with Alvin. He messaged me around nine, “smoothie? x”, which was sweet, because he never messages first.' },
+        { who: 'zoe', mood: 'sheepish', text: 'Then halfway through his smoothie he went all droopy and wandered off. Just... vanished.' },
+        { who: 'tabby', text: 'Vanished?' },
+        { who: 'zoe', mood: 'sheepish', text: 'When I found him later, he couldn’t remember where he’d been. Not even a little bit. Kind of suspicious, right?' },
+      ],
+      then: [{ give: ['smoothies'] }],
+    },
+    {
+      id: 'alvin',
+      label: 'How well do you know Alvin?',
+      when: { played: ['zoe:where'] },
+      lines: [
+        { who: 'tabby', text: 'How well do you know Alvin?' },
+        { who: 'zoe', mood: 'excited', text: 'He reads his poems at my open mic nights. Sad ones, about Tuesdays. Everyone cries. It’s beautiful.' },
+        { who: 'zoe', text: 'He’s the gentlest alligator in the world. He gets upset if he steps on a leaf. I just can’t see him stealing anything.' },
+      ],
+      then: [{ give: ['zoe-vouches'] }],
+    },
+  ],
+  aboutWord: {},
+  shrug: [{ who: 'zoe', text: 'No idea. But it would make a great song title.' }],
+};
+
+// ------------------------------------------------------------------ Scene 7: DeKittyLon
+
 const sportsStore: Scene = {
+  ...room,
   id: 'sports-store',
   name: 'DeKittyLon',
   contained: true,
   background: 'bg.sports-store',
-  width: 1697,
-  floor: { top: 505, bottom: 700 },
   spawn: [1300, 600],
   onFirstEnter: [
-    { say: { who: 'narrator', text: 'A bright, spotless sports store. Every shoe box is stacked in a perfect pyramid. Every ball sits in its basket with its logo facing forward. Halfway up a ladder, a slender heron in a silk scarf is lining up a box with a ruler.' } },
+    { say: { who: 'narrator', text: 'A bright, spotless sports store. Every ball sits in its basket with its logo facing forward. Freya is meant to be searching for clues, but she has got distracted halfway up a ladder, lining up a shoe box with a ruler.' } },
     { talk: 'freya' },
   ],
   hotspots: [
     {
       id: 'shoe-pyramid',
       label: 'Shoe pyramid',
-      rect: [540, 300, 400, 280],
+      rect,
       look: [
         { say: { who: 'tabby', text: 'Four hundred shoe boxes in a perfect pyramid. Not one out of line.' } },
         { choice: { options: [
@@ -100,55 +161,21 @@ const sportsStore: Scene = {
     {
       id: 'ladder',
       label: 'Ladder',
-      rect: [1020, 300, 130, 260],
+      rect,
       look: [{ say: { who: 'tabby', text: 'A ruler, a spirit level and a little notebook of measurements. This is a lot of maths for a shoe shop.' } }],
+    },
+    {
+      id: 'scarf',
+      label: 'Freya’s scarf',
+      rect,
+      look: [{ say: [
+        { who: 'tabby', text: 'Real silk. Hand-rolled edges. Fancy.' },
+        { who: 'freya', text: 'When you work hard, you should have nice things.' },
+      ] }],
     },
   ],
   characters: [{ character: 'freya', at: [1085, 560], height: 205, facing: 'left', conversation: 'freya' }],
   exits: [toMall('right')],
-};
-
-const zoe: Conversation = {
-  id: 'zoe',
-  character: 'zoe',
-  intro: [
-    { who: 'zoe', mood: 'excited', text: 'OH. Hi! A customer! Hi! Welcome to Dead Cute! Do you like my fringe? I cut it myself. In the dark. Which I think shows.' },
-    { who: 'tabby', text: 'It’s... very committed. I’m Tabby. Are you still open?' },
-    { who: 'zoe', mood: 'sheepish', text: 'Yeah! Well, kinda. I sort of have to be. I was closing up when everything went clunk. I tried the doors and they wouldn’t budge.' },
-    { who: 'zoe', mood: 'excited', text: 'But honestly? Best night ever. There aren’t any naysayers around, I can just blast the tunes.' },
-  ],
-  introThen: [
-    { effect: 'dance-flash' },
-    { say: [
-      { who: 'narrator', text: 'She spins a dial. The dance floor flashes purple.' },
-      { who: 'zoe', text: 'This one’s called Sad Sunday Morning. It’s great for crying on the dancefloor.' },
-    ] },
-  ],
-  greeting: [], // not in the script yet: goes straight to the topics
-  cards: [
-    {
-      id: 'seen-anything',
-      label: 'Have you seen anything?',
-      lines: [
-        { who: 'tabby', text: 'Have you seen anything strange tonight?' },
-        { who: 'zoe', text: 'Strange? Nah. Me and Alvin from the art store got smoothies, and then he sort of... wandered off. And vanished.' },
-        { who: 'tabby', text: 'Vanished?' },
-        { who: 'zoe', mood: 'sheepish', text: 'I found him again later! But he couldn’t remember where he’d been. Not even a bit.' },
-        { who: 'zoe', text: 'Which is so relatable. But also kind of weird?' },
-      ],
-    },
-    {
-      id: 'smoothies',
-      label: 'The smoothies',
-      lines: [
-        { who: 'tabby', text: 'How were the smoothies?' },
-        { who: 'zoe', mood: 'excited', text: 'So good. Mine was black. I don’t know what was in it and I didn’t ask.' },
-        { who: 'zoe', text: 'Alvin had his usual. He yawned the whole way through it, which was rude, because I was telling him about my album.' },
-      ],
-    },
-  ],
-  aboutWord: {},
-  shrug: [{ who: 'zoe', text: 'No idea. But it would make a great song title.' }],
 };
 
 const freya: Conversation = {
@@ -157,74 +184,205 @@ const freya: Conversation = {
   intro: [
     { who: 'freya', text: 'One more millimetre... there. Perfect.' },
     { who: 'narrator', text: 'She notices Tabby and almost drops the ruler.' },
-    { who: 'freya', mood: 'startled', text: 'Oh! Goodness. I didn’t hear you. Are you here about the delivery? I’m nearly done. I’ve only got the left shoes to go.' },
-    { who: 'tabby', text: 'The left shoes?' },
-    { who: 'freya', text: 'The left shoes go on the left. Obviously.' },
-    { who: 'tabby', text: 'I’m Tabby. I’m not here about a delivery. The mall’s closed. We’re locked in.' },
-    { who: 'freya', mood: 'startled', text: 'Closed? Since when?' },
-    { who: 'tabby', text: 'Since about closing time.' },
-    { who: 'narrator', text: 'Freya looks around, as if seeing the dark mall for the first time.' },
-    { who: 'freya', mood: 'distressed', text: 'Oh dear. Oh, that’s dreadful. I was stacking boxes, and once the boxes are going well, one simply doesn’t look up.' },
-    { who: 'freya', text: 'I’m Freya. I do apologise. I’m not usually like this, usually much worse.' },
+    { who: 'freya', mood: 'startled', text: 'Oh! Goodness, you gave me a fright. I was looking for evidence, like Montegro asked, but this box was completely misaligned. I just had to fix it.' },
+    { who: 'tabby', text: 'Makes sense. Did you find anything?' },
+    { who: 'freya', text: 'Nothing out of place really... It’s so unbelievable, first the lock-in, now this.' },
+    { who: 'tabby', text: 'It’s been quite a night.' },
+    { who: 'freya', mood: 'distressed', text: 'It has. Locked in a mall with a thief on the loose, I shan’t sleep a wink.' },
+    { who: 'tabby', text: 'Don’t worry. We’ll find out who did it.' },
+    { who: 'narrator', text: 'She glances towards the centre of the mall, then quickly looks away and straightens her scarf.' },
   ],
-  greeting: [], // not in the script yet: goes straight to the topics
+  greeting: [],
   cards: [
     {
-      id: 'hiding',
-      label: 'What are you hiding?',
+      id: 'where',
+      label: 'Where were you at the time of the incident?',
       lines: [
-        { who: 'tabby', text: 'You keep looking at the door. What are you hiding?' },
-        { who: 'freya', mood: 'startled', text: 'Hiding? Me? I alphabetise my secrets, darling. I don’t hide them.' },
-        { who: 'freya', mood: 'distressed', text: 'Oh, very well. Around nine I heard something near the painting. A soft whirring.' },
-        { who: 'tabby', text: 'A whirring?' },
-        { who: 'freya', mood: 'distressed', text: 'I’ve been meaning to tell Marcus. But I thought I was only being fussy. People do say I’m fussy.' },
-        { who: 'tabby', mood: 'happy', text: 'It’s not fussy. It’s evidence.' },
+        { who: 'tabby', text: 'Where were you at the time of the incident?' },
+        { who: 'freya', text: 'Right here, stacking. I did pop out to the stockroom by the fountain at about nine, for more boxes.' },
       ],
     },
     {
-      id: 'alvin',
-      label: 'Alvin',
+      id: 'noticed',
+      label: 'Did you notice anything around then?',
       lines: [
-        { who: 'tabby', text: 'Do you know Alvin, from the art store?' },
-        { who: 'freya', text: 'Know him? We used to run that store together. He did the poetry and I did the shelves.' },
-        { who: 'freya', text: 'He and Montegro were at school together, you know. Alvin was terribly popular.' },
-        { who: 'tabby', text: 'And Montegro?' },
-        { who: 'freya', text: 'Montegro was... punctual.' },
+        { who: 'tabby', text: 'Did you notice anything around the time of the incident?' },
+        { who: 'narrator', text: 'Freya smooths her scarf. Then she smooths it again.' },
+        { who: 'freya', mood: 'startled', text: 'It’s nothing. It’s probably nothing.' },
+        { who: 'tabby', text: 'Probably?' },
+        { who: 'freya', mood: 'distressed', text: 'Well, Around nine o’clock I was fetching more boxes, and I heard something near the painting. A soft whirring. Like a little motor.' },
+        { who: 'freya', mood: 'distressed', text: 'I wanted to tell Marcus, he knows about machines. But I didn’t want to make a fuss. I’m always making a fuss.' },
+        { who: 'freya', mood: 'distressed', text: 'And now everyone thinks it might be Alvin. He’s an old friend, we used to run BRUSH together. I didn’t want to say anything that might get him into more trouble.' },
       ],
+      then: [{ give: ['whirring'] }],
     },
   ],
   aboutWord: {},
   shrug: [{ who: 'freya', text: 'I’m afraid I couldn’t say. Could you hold it a little straighter, please?' }],
 };
 
-// ------------------------------------------------------------------ the scenes
+// ------------------------------------------------------------------ Scene 8: Montegro's office
+
+const luxe: Scene = {
+  ...room,
+  id: 'luxe',
+  name: 'Montegro’s office',
+  contained: true,
+  background: 'bg.luxe',
+  spawn: [450, 600],
+  onFirstEnter: [
+    { say: { who: 'narrator', text: 'The office is spotless. Not a pen out of place. Model boats line every shelf. Montegro sits at his desk, turning a big model galleon over in his feathers.' } },
+    { talk: 'montegro' },
+  ],
+  hotspots: [
+    {
+      id: 'model-boat',
+      label: 'Model boat',
+      rect,
+      look: [
+        { say: { who: 'montegro', text: 'The Santa Maria. Three hundred and twelve pieces. I was working on her right here when it happened. I had just glued the mast.' } },
+        { give: ['model-boat'] },
+      ],
+    },
+    {
+      id: 'luxe-desk',
+      label: 'Desk',
+      rect,
+      look: [{ say: { who: 'tabby', text: '(thinking) That’s a very, very clean desk.' } }],
+    },
+    {
+      id: 'model-boats',
+      label: 'Shelf of boats',
+      quiet: true,
+      rect,
+      look: [{ say: [
+        { who: 'tabby', text: 'Not a speck of dust on any of them.' },
+        { who: 'montegro', text: 'Please don’t breathe on the rigging.' },
+      ] }],
+    },
+    {
+      id: 'round-window',
+      label: 'Round window',
+      quiet: true,
+      rect,
+      look: [{ say: { who: 'tabby', text: 'A round window, like on a ship. Even the moon looks expensive from in here.' } }],
+    },
+    {
+      id: 'armchair',
+      label: 'Armchair',
+      quiet: true,
+      rect,
+      look: [{ say: { who: 'tabby', mood: 'happy', text: 'I’d like to be reading Nancy Mew in that chair. With a cocoa. Forever.' } }],
+    },
+  ],
+  characters: [{ character: 'montegro', at: [980, 560], height: 182, facing: 'right', conversation: 'montegro' }],
+  exits: [{ to: 'luxe-hallway', label: 'Hallway', side: 'left', spawn: [840, 640] }],
+};
+
+const montegro: Conversation = {
+  id: 'montegro',
+  character: 'montegro',
+  intro: [
+    { who: 'montegro', text: 'Ah. Our detective. Thank you for stepping forward. Not many would, at this hour.' },
+    { who: 'tabby', text: 'Somebody had to. We’re all stuck in here anyway.' },
+    { who: 'montegro', text: 'We’re lucky to have you. You should know what you’re looking for. My parents built Starlight Mall, and when they passed it on to me, the Moaning Lizard came with it. They hung it in that case themselves.' },
+    { who: 'narrator', text: 'He looks out through the glass door, towards the empty case. His voice wobbles, just a little.' },
+    { who: 'montegro', mood: 'sad', text: 'It has been our star attraction ever since. I can’t imagine the mall without it. I couldn’t bear to stand out there and look at it any longer.' },
+    { who: 'tabby', text: 'I’m so sorry. Let’s work to get it back to you.' },
+    { who: 'montegro', text: 'Yes, let’s. Thank you.' },
+  ],
+  greeting: [{ who: 'montegro', text: 'Do come in. Slowly, if you would. The glue is still wet.' }],
+  cards: [
+    {
+      id: 'where',
+      label: 'Where were you at the time of the incident?',
+      lines: [
+        { who: 'tabby', text: 'Where were you at the time of the incident?' },
+        { who: 'montegro', text: 'In here, working on my model boat. I didn’t hear a thing until I came out and saw the case.' },
+        { who: 'tabby', text: 'Can anyone vouch for you?' },
+        { who: 'montegro', text: 'Marcus can, I believe. He saw me go in earlier.' },
+      ],
+      then: [{ give: ['model-boat'] }],
+    },
+    {
+      id: 'feather',
+      label: 'The feather',
+      when: { photos: ['feather'] },
+      lines: [
+        { who: 'tabby', text: 'I found a feather caught in the broken glass.' },
+        { who: 'montegro', mood: 'surprised', text: 'Pigeons. They get in through the skylights. Dreadful creatures.' },
+      ],
+    },
+  ],
+  aboutWord: {},
+  shrug: [{ who: 'montegro', text: 'I’m afraid that means nothing to me. I’m sorry. I do wish I were more use.' }],
+};
+
+// ------------------------------------------------------------------ Scene 9: BRUSH
 
 const brush: Scene = {
+  ...room,
   id: 'brush',
   name: 'BRUSH',
   contained: true,
   background: 'bg.brush',
-  width: 1697,
-  floor: { top: 505, bottom: 700 },
   spawn: [400, 600],
   onFirstEnter: [
-    { say: { who: 'narrator', text: 'An art store with paint on everything, including the floor. An alligator with round glasses is looking at a canvas as if it might say something first.' } },
+    { say: { who: 'narrator', text: 'A cosy shop full of easels, paint tubes and half-finished canvases. Poems are pinned up between the paintings. An alligator in round glasses is by the computer, very calm, very still.' } },
     { talk: 'alvin' },
   ],
   hotspots: [
     {
       id: 'alvin-computer',
       label: 'Alvin’s computer',
-      rect: [1050, 300, 150, 120],
+      rect,
+      look: [
+        { say: { who: 'narrator', text: 'A folder on the desktop, simply called “reference”. Inside: close-up photos of the Moaning Lizard’s display case from every angle, and a map of the mall with every camera marked.' } },
+        { photo: 'alvin-computer' },
+        { say: [
+          { who: 'tabby', text: 'Artists need reference, I suppose. But why would a painter need to know where the cameras are?' },
+          { who: 'narrator', text: 'In small print under the folder: “Last opened 9:05 pm.”' },
+        ] },
+        { give: ['painting-files'] },
+      ],
+    },
+    {
+      id: 'alvin-phone',
+      label: 'Alvin’s phone',
+      rect,
+      look: [
+        { say: { who: 'narrator', text: 'A message from Zoe at 8:50 pm: “smoothie? x”' } },
+        { photo: 'alvin-phone' },
+        { say: { who: 'alvin', text: 'Marcus updated it for me on Monday. I don’t understand phones. They don’t understand me either.' } },
+      ],
+    },
+    {
+      id: 'alvin-jacket',
+      label: 'Alvin’s jacket',
+      rect,
+      look: [
+        { say: { who: 'narrator', text: 'Dusty, with a pointy purple leaf stuck to the sleeve.' } },
+        { photo: 'alvin-jacket' },
+        { say: [
+          { who: 'tabby', text: 'Been gardening?' },
+          { who: 'alvin', text: 'I don’t garden. Plants don’t like me.' },
+        ] },
+      ],
+    },
+    {
+      id: 'poems',
+      label: 'Poems',
+      rect,
       look: [{ say: [
-        { who: 'tabby', text: 'He’s left it on. Last search: “how to steal a painting quietly”.' },
-        { who: 'tabby', mood: 'worried', text: 'Huh. That’s either very bad, or very bad at being sneaky.' },
+        { who: 'tabby', text: '“Ode to a Quiet Tuesday.” “Ode to Another Quiet Tuesday.”' },
+        { who: 'alvin', mood: 'dreamy', text: 'I like Tuesdays.' },
       ] }],
     },
     {
       id: 'easel',
       label: 'Easel',
-      rect: [660, 260, 160, 220],
+      quiet: true,
+      rect,
       look: [{ say: [
         { who: 'tabby', text: 'It’s called “Untitled, Because I Was Interrupted”.' },
         { who: 'alvin', mood: 'dreamy', text: 'It’s about being interrupted.' },
@@ -233,7 +391,8 @@ const brush: Scene = {
     {
       id: 'paint-shelf',
       label: 'Paint shelf',
-      rect: [1150, 130, 250, 180],
+      quiet: true,
+      rect,
       look: [{ say: { who: 'tabby', text: 'Four greens: Moss, Regret, Tuesday and Green.' } }],
     },
   ],
@@ -241,41 +400,156 @@ const brush: Scene = {
   exits: [toMall('left')],
 };
 
+const alvin: Conversation = {
+  id: 'alvin',
+  character: 'alvin',
+  intro: [
+    { who: 'alvin', text: 'Good evening. You must be the detective. Word travels fast in a locked mall.' },
+    { who: 'tabby', text: 'I’m Tabby. Can I ask you a few questions?' },
+    { who: 'alvin', text: 'Of course. Ask whatever you like. I have nothing to hide. I just don’t have many answers.' },
+  ],
+  greeting: [],
+  cards: [
+    {
+      id: 'where',
+      label: 'Where were you at the time of the incident?',
+      lines: [
+        { who: 'tabby', text: 'Where were you at the time of the incident?' },
+        { who: 'alvin', mood: 'worried', text: 'That’s the strange part. Zoe messaged me out of the blue, asking if I wanted a smoothie. I remember getting one with her at JUCE. Then... nothing. The next thing I knew, I was walking back here with dust on my jacket.' },
+        { who: 'alvin', mood: 'dreamy', text: 'It’s like a page has been torn out of my diary.' },
+        { who: 'tabby', text: 'Seems a little suspicious.' },
+      ],
+      then: [{ give: ['alvin-forgot'] }],
+    },
+    {
+      id: 'how-long',
+      label: 'How long have you been at Starlight Mall?',
+      lines: [
+        { who: 'tabby', text: 'How long have you been at Starlight Mall?' },
+        { who: 'alvin', text: 'Five years, since I opened BRUSH. I knew Montegro from school and he was kind to me, helped me get set up initially. But nowadays he hardly says a word to me.' },
+      ],
+      then: [{ give: ['school'] }],
+    },
+  ],
+  aboutWord: {},
+  shrug: [{ who: 'alvin', mood: 'dreamy', text: 'I’ve nothing to say about it. But I might paint it.' }],
+};
+
+// ------------------------------------------------------------------ Scene 10: the security room
+
+const securityRoom: Scene = {
+  ...room,
+  id: 'security-room',
+  name: 'Security room',
+  contained: true,
+  background: 'bg.security-room',
+  spawn: [1250, 600],
+  onFirstEnter: [
+    { say: { who: 'tabby', text: '(thinking) If anything saw what happened at nine, it’s these screens.' } },
+  ],
+  hotspots: [
+    {
+      id: 'screens',
+      label: 'Camera screens',
+      rect,
+      look: [
+        { sfx: 'keypad.press', wait: 300 },
+        { say: [
+          { who: 'narrator', text: 'Tabby scrolls the footage back. 8:55... 8:58... 9:02 pm. A large green figure with a long tail smashes the glass, lifts the Moaning Lizard out of its case and waddles off screen.' },
+          { who: 'tabby', text: 'A big green figure. With a tail. I’d better get a picture of this for Gerald.' },
+        ] },
+        { photo: 'security-still' },
+        { say: { who: 'tabby', text: 'There’s something shiny under the tail. Probably just the lighting.' } },
+        { give: ['alligator', 'nine-oh-two'] },
+      ],
+    },
+    {
+      id: 'guard-chair',
+      label: 'Gerald’s chair',
+      rect,
+      look: [{ say: { who: 'tabby', text: 'The dent is exactly Gerald-shaped. Years of hard work went into that dent.' } }],
+    },
+    {
+      id: 'guard-desk',
+      label: 'Wordwheel printout',
+      rect,
+      look: [
+        { sfx: 'paper' },
+        { say: [
+          { who: 'narrator', text: 'A Wordwheel puzzle, printed out and covered in crossings-out. In the corner, in pen: “Started 9:10 pm. STILL STUCK.”' },
+          { who: 'tabby', text: 'So Gerald was seeing off the last shoppers at nine, then sat down to this. Nobody was watching the screens when it happened.' },
+        ] },
+        { give: ['gerald-away'] },
+      ],
+    },
+    {
+      id: 'cork-board',
+      label: 'Cork board',
+      quiet: true,
+      rect,
+      look: [{ say: { who: 'tabby', text: 'The night guard rota. Monday: Gerald. Tuesday: Gerald. Wednesday: Gerald, with a little sad face.' } }],
+    },
+  ],
+  characters: [],
+  exits: [toMall('right')],
+};
+
+// ------------------------------------------------------------------ Scene 11: Koalatronics
+
 const techcrazee: Scene = {
+  ...room,
   id: 'techcrazee',
   name: 'Koalatronics',
   contained: true,
   background: 'bg.techcrazee',
-  width: 1697,
-  floor: { top: 505, bottom: 700 },
   spawn: [400, 600],
   onFirstEnter: [
-    { say: { who: 'narrator', text: 'Cables hang from the ceiling and every gadget is humming a slightly different note. A koala in goggles is soldering something that was working perfectly well before.' } },
+    { say: { who: 'narrator', text: 'A cluttered electronics shop. Wires hang from the ceiling, and half-built gadgets blink on every shelf. A koala in goggles has a soldering iron in one hand and a circuit board in the other. He is fast asleep.' } },
     { talk: 'marcus' },
   ],
   hotspots: [
     {
-      id: 'workbench',
-      label: 'Workbench',
-      rect: [1150, 380, 300, 220],
-      look: [{ say: [
-        { who: 'tabby', text: 'A circuit board with a face drawn on it. The label says “Kevin”.' },
-        { who: 'marcus', text: 'Don’t touch Kevin. Kevin’s resting.' },
-      ] }],
+      id: 'toaster',
+      label: 'Singing toaster',
+      rect,
+      look: [
+        { choice: { options: [
+          { label: 'Press the button', then: [
+            { nudge: 'toaster' },
+            { say: [
+              { who: 'narrator', text: 'The toaster sings one line of an opera, then pops out a slice of bread.' },
+              { who: 'tabby', mood: 'smug', text: 'Dramatic.' },
+            ] },
+          ] },
+          { label: 'Leave it', then: [{ say: { who: 'marcus', text: 'Probably for the best. It only knows one song.' } }] },
+        ] } },
+      ],
     },
     {
-      id: 'robo-vacuum',
-      label: 'Robo vacuum',
-      rect: [480, 440, 220, 120],
-      look: [{ say: [
-        { who: 'tabby', text: 'A robo vacuum. It’s bumping into my boot. Now it’s backing up. Now it’s bumping into my boot again.' },
-        { who: 'tabby', text: 'It’s quite strong, for a vacuum.' },
-      ] }],
+      id: 'workbench',
+      label: 'Workbench',
+      rect,
+      look: [{ say: { who: 'tabby', text: 'Remote controls, a lot of remote controls. And a sticky note: “WAKE UP, MARCUS.”' } }],
+    },
+    {
+      id: 'repair-ticket',
+      label: 'Repair ticket',
+      rect,
+      look: [
+        { sfx: 'paper' },
+        { say: [
+          { who: 'narrator', text: 'A repair ticket in Marcus’s scrawly handwriting: “ROBO VACUUM, mall property. Fault: drives off on its own late at night. Goes places it shouldn’t. Doesn’t respond to its own remote???”' },
+          { who: 'tabby', text: 'The mall’s cleaning robot, driving about on its own. And not listening to its own remote. So whose remote is it listening to?' },
+          { who: 'marcus', mood: 'asleep', text: '...Told you. Weeks now. Or I dreamt it. One of the two.' },
+        ] },
+        { give: ['repair-ticket'] },
+      ],
     },
     {
       id: 'old-tvs',
       label: 'Old TVs',
-      rect: [1090, 260, 380, 150],
+      quiet: true,
+      rect,
       look: [{ say: { who: 'tabby', text: 'All of these are older than me, and one of them is on. It isn’t plugged in.' } }],
     },
   ],
@@ -283,428 +557,121 @@ const techcrazee: Scene = {
   exits: [toMall('left')],
 };
 
-const juce: Scene = {
-  id: 'juce',
-  name: 'JUCE',
-  contained: true,
-  background: 'bg.juce',
-  width: 1697,
-  floor: { top: 505, bottom: 700 },
-  spawn: [500, 600],
-  onFirstEnter: [
-    { say: { who: 'narrator', text: 'A smoothie bar with a floor like half an orange. There’s nobody behind the counter, just a big robot arm holding a smoothie very carefully. A tablet on the bar lights up and smiles.' } },
-    { talk: 'juce-robot' },
-  ],
-  hotspots: [
-    {
-      id: 'juice-arm',
-      label: 'Robot arm',
-      rect: [900, 200, 220, 200],
-      look: [{ say: [
-        { who: 'tabby', text: 'It’s taller than me, and it hasn’t spilled a drop.' },
-        { who: 'juce-robot', mood: 'delighted', text: 'THAT IS MY ARM. I ONLY NEED THE ONE.' },
-      ] }],
-    },
-    {
-      id: 'blenders',
-      label: 'Blenders',
-      rect: [760, 380, 180, 110],
-      look: [{ say: { who: 'tabby', text: 'Two blenders. One pink, one green. The green one smells like a garden that’s trying to put me to sleep.' } }],
-    },
-    {
-      id: 'fruit-jars',
-      label: 'Jars',
-      rect: [1220, 200, 260, 150],
-      look: [{ say: [
-        { who: 'tabby', text: 'Strawberry, mango, kiwi, dragonfruit, and one that just says “Purple”.' },
-        { who: 'juce-robot', mood: 'delighted', text: 'PURPLE IS OUR BESTSELLER.' },
-      ] }],
-    },
-  ],
-  characters: [{ character: 'juce-robot', at: [930, 560], height: 70, facing: 'right', conversation: 'juce-robot' }],
-  exits: [toMall('left')],
-};
-
-const janitorCloset: Scene = {
-  id: 'janitor-closet',
-  name: 'Janitor’s closet',
-  contained: true,
-  background: 'bg.janitor-closet',
-  width: 1697,
-  floor: { top: 505, bottom: 700 },
-  spawn: [600, 620],
-  onFirstEnter: [
-    { say: { who: 'tabby', text: 'A supply closet. One light bulb, no windows, and a strong smell of lemon.' } },
-  ],
-  hotspots: [
-    {
-      id: 'smudge',
-      label: 'Smudge on the wall',
-      rect: [900, 290, 120, 110],
-      look: [{ say: [
-        { who: 'tabby', text: 'There’s a big smudge on the back wall. Dust, and... is that sweat?' },
-        { who: 'tabby', text: 'As if somebody leaned here for a long time. Somebody quite large.' },
-        { who: 'tabby', mood: 'smug', text: 'Who takes a nap in a closet? I can’t judge. I took one under a table.' },
-      ] }],
-    },
-    {
-      id: 'mop-bucket',
-      label: 'Mop bucket',
-      rect: [800, 500, 130, 110],
-      look: [{ say: { who: 'tabby', text: 'Somebody has written “To mop, or not to mop” round the rim. In very neat handwriting.' } }],
-    },
-    {
-      id: 'boxes',
-      label: 'Boxes',
-      rect: [1100, 440, 140, 150],
-      look: [{ say: { who: 'tabby', text: 'Toilet paper. Enough to last the whole mall until spring.' } }],
-    },
-    {
-      id: 'closet-floor',
-      label: 'Marks on the floor',
-      rect: [600, 560, 160, 80],
-      look: [{ say: [
-        { who: 'tabby', text: 'Two thin tracks in the dust, coming in from the door and going straight back out.' },
-        { who: 'tabby', text: 'Small wheels. Not the bucket’s, those are wider.' },
-      ] }],
-    },
-  ],
-  characters: [],
-  exits: [toMall('left')],
-};
-
-const luxe: Scene = {
-  id: 'luxe',
-  name: 'LUXE',
-  contained: true,
-  background: 'bg.luxe',
-  width: 1697,
-  floor: { top: 505, bottom: 700 },
-  spawn: [450, 600],
-  onFirstEnter: [
-    { say: { who: 'narrator', text: 'The manager’s office. Everything is polished, everything matches, and nothing is out of place. A tall owl in beautiful robes looks up from a very small boat.' } },
-    { talk: 'montegro' },
-  ],
-  hotspots: [
-    {
-      id: 'luxe-desk',
-      label: 'Desk',
-      rect: [700, 430, 330, 190],
-      look: [{ say: [
-        { who: 'tabby', text: 'A lamp, a boat, and not one piece of paper.' },
-        { who: 'tabby', text: 'Who runs a whole mall without any paper?' },
-      ] }],
-    },
-    {
-      id: 'model-boats',
-      label: 'Model boats',
-      rect: [1100, 250, 330, 160],
-      look: [{ say: [
-        { who: 'tabby', text: 'Three model boats, and not a speck of dust on any of them.' },
-        { who: 'montegro', text: 'Please don’t breathe on the rigging.' },
-      ] }],
-    },
-    {
-      id: 'round-window',
-      label: 'Round window',
-      rect: [660, 130, 330, 240],
-      look: [{ say: { who: 'tabby', text: 'A round window, like on a ship. Even the moon looks expensive from in here.' } }],
-    },
-    {
-      id: 'armchair',
-      label: 'Armchair',
-      rect: [1250, 440, 170, 180],
-      look: [{ say: { who: 'tabby', mood: 'happy', text: 'I’d like to be reading Nancy Mew in that chair. With a cocoa. Forever.' } }],
-    },
-  ],
-  characters: [{ character: 'montegro', at: [980, 560], height: 182, facing: 'right', conversation: 'montegro' }],
-  exits: [{ to: 'luxe-hallway', label: 'Hallway', side: 'left', spawn: [840, 640] }],
-};
-
-// What's behind the mall's small, plain door: shabby at the mall's end, grand at
-// the manager's. Its lines are first drafts, not from the script.
-const luxeHallway: Scene = {
-  id: 'luxe-hallway',
-  name: 'Back hallway',
-  background: 'bg.luxe-hallway',
-  width: 1697,
-  floor: { top: 505, bottom: 700 },
-  spawn: [450, 600],
-  onFirstEnter: [
-    { say: [
-      { who: 'tabby', text: 'So that’s what the small door is hiding. A very long hallway.' },
-      { who: 'tabby', mood: 'smug', text: 'Shabby at my end, velvet at the other. Somebody only decorated the half they look at.' },
-    ] },
-  ],
-  hotspots: [
-    {
-      id: 'notice-board',
-      label: 'Notice board',
-      rect: [470, 210, 130, 120],
-      look: [{ say: { who: 'tabby', text: 'Old staff rotas, and a stern note about who keeps eating whose yoghurt.' } }],
-    },
-    {
-      id: 'fuse-cupboard',
-      label: 'Cupboard',
-      rect: [680, 265, 100, 215],
-      look: [{ say: { who: 'tabby', text: 'Locked. It’s humming to itself, the way fuse boxes do.' } }],
-    },
-    {
-      id: 'boat-picture',
-      label: 'Boat picture',
-      rect: [857, 205, 110, 118],
-      look: [{ say: { who: 'tabby', text: 'A small boat on a flat sea. Somebody finds this very relaxing.' } }],
-    },
-    {
-      id: 'owl-portrait',
-      label: 'Portrait',
-      rect: [1047, 196, 132, 141],
-      look: [{ say: [
-        { who: 'tabby', text: 'An owl in splendid robes. The manager, I’d guess.' },
-        { who: 'tabby', mood: 'worried', text: 'The eyes follow you. All the way down the carpet.' },
-      ] }],
-    },
-  ],
-  characters: [],
-  exits: [toMall('left'), { to: 'luxe', label: 'Grand doors', side: 'right', spawn: [840, 640] }],
-};
-
-const securityRoom: Scene = {
-  id: 'security-room',
-  name: 'Security room',
-  contained: true,
-  background: 'bg.security-room',
-  width: 1697,
-  floor: { top: 505, bottom: 700 },
-  spawn: [1250, 600],
-  onFirstEnter: [
-    { say: { who: 'tabby', text: 'The security room. Eight screens, and nobody watching a single one of them.' } },
-  ],
-  hotspots: [
-    {
-      id: 'screens',
-      label: 'Screens',
-      rect: [210, 150, 770, 270],
-      look: [{ say: [
-        { who: 'tabby', text: 'Seven empty corridors and one screen full of fuzz.' },
-        { who: 'tabby', text: 'If anybody walked past tonight, these saw it. Even if Gerald didn’t.' },
-      ] }],
-    },
-    {
-      id: 'guard-desk',
-      label: 'Gerald’s desk',
-      rect: [470, 430, 320, 170],
-      look: [{ say: [
-        { who: 'tabby', text: 'A half-finished Wordwheel. He’s got “NAP”, “PAN” and, for some reason, “PANTS”.' },
-        { who: 'tabby', text: 'There’s no S in this puzzle, Gerald.' },
-      ] }],
-    },
-    {
-      id: 'cork-board',
-      label: 'Cork board',
-      rect: [1020, 220, 190, 120],
-      look: [{ say: { who: 'tabby', text: 'The night guard rota. Monday: Gerald. Tuesday: Gerald. Wednesday: Gerald, with a little sad face.' } }],
-    },
-    {
-      id: 'guard-chair',
-      label: 'Chair',
-      rect: [980, 440, 120, 160],
-      look: [{ say: { who: 'tabby', text: 'It’s got a perfect sheepdog-shaped dent in it.' } }],
-    },
-  ],
-  characters: [],
-  exits: [toMall('right')],
-};
-
-// ----------------------------------------------------------- the conversations
-
-const alvin: Conversation = {
-  id: 'alvin',
-  character: 'alvin',
-  intro: [
-    { who: 'alvin', mood: 'dreamy', text: 'Don’t mind me. I’m listening to the blue.' },
-    { who: 'tabby', text: 'What’s it saying?' },
-    { who: 'alvin', text: 'Mostly “more white”. I’m Alvin. Welcome to my store.' },
-    { who: 'tabby', text: 'Tabby. I got locked in. I think we all did.' },
-    { who: 'alvin', text: 'Ah. I wondered why it had gone so quiet. I thought it was just my mood.' },
-  ],
-  greeting: [{ who: 'alvin', text: 'Back again. Like a tide, but in a coat.' }],
-  cards: [
-    {
-      id: 'nine-oclock',
-      label: 'Where were you at nine?',
-      lines: [
-        { who: 'tabby', text: 'Where were you at nine o’clock?' },
-        { who: 'alvin', text: 'I had a smoothie with Zoe. And after that...' },
-        { who: 'alvin', mood: 'worried', text: 'After that there’s a gap. Like a painting someone’s taken off the wall. I can see the pale square where it was.' },
-        { who: 'tabby', text: 'And then?' },
-        { who: 'alvin', mood: 'worried', text: 'And then it was ten, and my back was dusty.' },
-      ],
-    },
-    {
-      id: 'painting',
-      label: 'The Moaning Lizard',
-      lines: [
-        { who: 'tabby', text: 'What do you think of the Moaning Lizard?' },
-        { who: 'alvin', mood: 'dreamy', text: 'I eat my lunch in front of her every day. She looks the way a Monday feels.' },
-        { who: 'alvin', text: 'I’d never want her for myself. Who would I complain to about owning her?' },
-      ],
-    },
-  ],
-  aboutWord: {},
-  shrug: [{ who: 'alvin', mood: 'dreamy', text: 'I’ve nothing to say about it. But I might paint it.' }],
-};
-
 const marcus: Conversation = {
   id: 'marcus',
   character: 'marcus',
   intro: [
-    { who: 'marcus', mood: 'thrilled', text: 'Perfect timing! Hold this wire. No, not that one. NOT that one.' },
-    { who: 'tabby', mood: 'worried', text: 'What happens with that one?' },
-    { who: 'marcus', text: 'Your fur goes sort of outwards. I’m Marcus! What can I fix for you?' },
-    { who: 'tabby', text: 'I’m Tabby. Can you fix the front doors? We’re locked in till nine.' },
-    { who: 'marcus', text: 'Those? They’re from the eighties. You can’t fix the eighties.' },
+    { who: 'tabby', text: 'Hello?' },
+    { who: 'marcus', mood: 'asleep', text: '...' },
+    { who: 'tabby', mood: 'worried', text: 'HELLO?' },
+    { who: 'marcus', mood: 'thrilled', text: 'Resistor! The answer’s a resistor. Oh. Hi. I’m Marcus. Was I asleep?' },
+    { who: 'tabby', text: 'A bit. I’m Tabby. I’m looking into the stolen painting.' },
+    { who: 'marcus', text: 'Terrible business. I’ve been here all evening, fixing... (he yawns) ...fixing this...' },
+    { who: 'marcus', mood: 'asleep', text: '...' },
+    { who: 'marcus', text: '...a toaster that sings. Sorry. Where was I?' },
   ],
-  greeting: [{ who: 'marcus', text: 'Hey, Tabby! Mind the wires. All of them.' }],
+  greeting: [],
   cards: [
     {
-      id: 'vacuum',
-      label: 'The robo vacuum',
+      id: 'where',
+      label: 'Where were you at the time of the incident?',
       lines: [
-        { who: 'tabby', text: 'What’s going on with the robo vacuum?' },
-        { who: 'marcus', mood: 'suspicious', text: 'You’ve noticed. Good. It’s been acting up for weeks. Zooming round the mall on its own.' },
-        { who: 'tabby', text: 'Is it broken?' },
-        { who: 'marcus', mood: 'suspicious', text: 'I’ve had it apart three times. There’s nothing wrong with it. That’s what scares me.' },
+        { who: 'tabby', text: 'Where were you at the time of the incident?' },
+        { who: 'marcus', text: 'Here, fixing the singing toaster. I think. I might have had a little nap in the middle.' },
+        { who: 'tabby', text: 'Can anyone vouch for you?' },
+        { who: 'marcus', text: 'The security footage should show where I am. I also have this photo I took at the time of the theft, of my singing toaster.' },
+      ],
+      then: [
+        { photo: 'toaster' },
+        { say: { who: 'tabby', text: '...That is a very nice toaster.' } },
+        { give: ['singing-toaster'] },
       ],
     },
     {
-      id: 'nine-oclock',
-      label: 'Where were you at nine?',
+      id: 'montegro',
+      label: 'Did you see Montegro go into his office?',
+      when: { played: ['montegro:where'] },
       lines: [
-        { who: 'tabby', text: 'Where were you at nine o’clock?' },
-        { who: 'marcus', text: 'Right here at the bench. What day is it?' },
-        { who: 'tabby', text: 'The 23rd.' },
-        { who: 'marcus', mood: 'thrilled', text: 'Of DECEMBER?!' },
+        { who: 'tabby', text: 'Did you see Montegro go into his office?' },
+        { who: 'marcus', text: 'Montegro? Oh. Yes. Definitely. Just before nine. He waved. (He yawns.) Very friendly wave.' },
       ],
+    },
+    {
+      id: 'strange',
+      label: 'Anything strange lately?',
+      lines: [
+        { who: 'tabby', text: 'Anything strange lately?' },
+        { who: 'marcus', text: 'Strange? Not really. It’s the same as it ever was around here.' },
+        { who: 'tabby', text: 'And how is it usually?' },
+        { who: 'marcus', text: 'Well it’s ok, there can just be a bit of tension between the different store owners.' },
+      ],
+    },
+    {
+      id: 'issues',
+      label: 'What sort of issues are there between them?',
+      when: { played: ['marcus:strange'] },
+      lines: [
+        { who: 'tabby', text: 'What sort of issues are there between the different store owners?' },
+        { who: 'marcus', text: 'Oh, the usual. Freya says Zoe’s music makes her shoe boxes wobble. Zoe says DeKittyLon is “aggressively beige”.' },
+        { who: 'marcus', text: 'But mostly everyone’s grumpy about the rent. It’s gone up twice this year. Montegro says it’s for “improvements”.' },
+        { who: 'tabby', text: 'What improvements?' },
+        { who: 'marcus', mood: 'suspicious', text: 'That’s the thing. The escalator’s been broken since March. Half the fountain lights don’t work. And I fixed the mall’s security cameras in the summer, and I’m still waiting to be paid. (He yawns.) Nobody’s seen any improvements. Except the painting, I suppose.' },
+      ],
+      then: [{ give: ['rent-up'] }],
     },
   ],
   aboutWord: {},
   shrug: [{ who: 'marcus', text: 'Does it have a battery? No? Then I can’t help you.' }],
 };
 
-const juceRobot: Conversation = {
-  id: 'juce-robot',
-  character: 'juce-robot',
-  intro: [
-    { who: 'juce-robot', mood: 'delighted', text: 'WELCOME TO JUCE. YOU LOOK THIRSTY. EVERYONE LOOKS THIRSTY.' },
-    { who: 'tabby', text: 'You’re open? It’s the middle of the night.' },
-    { who: 'juce-robot', text: 'WE ARE OPEN 24 HOURS A DAY, 7 DAYS A WEEK. WE NEVER CLOSE.' },
-    { who: 'juce-robot', text: 'I HAVE ASKED.' },
-  ],
-  greeting: [{ who: 'juce-robot', mood: 'delighted', text: 'WELCOME BACK, RETURNING THIRSTY PERSON.' }],
-  cards: [
-    {
-      id: 'orders',
-      label: 'Tonight’s orders',
-      lines: [
-        { who: 'tabby', text: 'Who’s been in tonight?' },
-        { who: 'juce-robot', text: 'TWO SMOOTHIES. ONE ECHIDNA. ONE ALLIGATOR.' },
-        { who: 'juce-robot', text: 'ONE EXTRA INGREDIENT. NOT ON THE MENU.' },
-        { who: 'tabby', text: 'Not on the menu? Who asked for it?' },
-        { who: 'juce-robot', mood: 'glitching', text: 'IT WAS ADDED BY... BY... BZZT. HAVE A FRUITY DAY.' },
-        { who: 'tabby', mood: 'smug', text: 'Well, that’s not suspicious at all.' },
-      ],
-    },
-    {
-      id: 'smoothie',
-      label: 'One smoothie, please',
-      lines: [
-        { who: 'tabby', text: 'Could I get a smoothie?' },
-        { who: 'juce-robot', mood: 'delighted', text: 'CERTAINLY. THAT WILL BE FOURTEEN DOLLARS.' },
-        { who: 'tabby', mood: 'worried', text: 'I’m suddenly not thirsty.' },
-      ],
-    },
-  ],
-  aboutWord: {},
-  shrug: [{ who: 'juce-robot', text: 'THAT IS NOT A FRUIT.' }],
-};
+// ------------------------------------------------------------------ Scene 12: Alex, who mops the hall outside, and the supply closet
 
-const montegro: Conversation = {
-  id: 'montegro',
-  character: 'montegro',
-  intro: [
-    { who: 'montegro', mood: 'surprised', text: 'Oh. Forgive me. I don’t get many visitors, and I had just glued the mast.' },
-    { who: 'tabby', text: 'Sorry. I’m Tabby. Is this your office?' },
-    { who: 'montegro', text: 'It was my parents’, as was the mall. I’m Montegro. I look after it now, as best I can.' },
-  ],
-  greeting: [{ who: 'montegro', text: 'Do come in. Slowly, if you would. The glue is still wet.' }],
-  cards: [
-    {
-      id: 'painting',
-      label: 'The Moaning Lizard',
-      lines: [
-        { who: 'tabby', text: 'Tell me about the painting.' },
-        { who: 'montegro', mood: 'sad', text: 'My parents brought the Moaning Lizard here themselves. People came from everywhere to see her. I can’t believe she’s gone.' },
-        { who: 'tabby', text: 'Could anybody have taken it?' },
-        { who: 'montegro', text: 'I don’t see how. She sits in a locked glass case. It only opens with a pin code, and that’s kept in the security room.' },
-        { who: 'tabby', text: 'So whoever took it had the code.' },
-        { who: 'montegro', mood: 'sad', text: 'I’m afraid so. It’s a dreadful thing to think about one’s own mall.' },
-      ],
-    },
-    {
-      id: 'boats',
-      label: 'The boats',
-      lines: [
-        { who: 'tabby', text: 'You really like boats.' },
-        { who: 'montegro', text: 'This one is the Santa Maria. Three hundred and twelve pieces. A boat only asks that you be patient with it.' },
-        { who: 'tabby', text: 'Do you ever go out on a real one?' },
-        { who: 'montegro', mood: 'surprised', text: 'Goodness, no. I get dreadfully seasick.' },
-      ],
-    },
-    {
-      id: 'alvin',
-      label: 'Alvin',
-      lines: [
-        { who: 'tabby', text: 'Do you know Alvin, from the art store?' },
-        { who: 'montegro', text: 'We were at school together. Everybody knew Alvin.' },
-        { who: 'montegro', text: 'I don’t suppose he’d remember me.' },
-      ],
-    },
-  ],
-  aboutWord: {},
-  shrug: [{ who: 'montegro', text: 'I’m afraid that means nothing to me. I’m sorry. I do wish I were more use.' }],
-};
-
-// Alex mops the main corridor, so he stands in the mall itself, not in one of these rooms.
 const alex: Conversation = {
   id: 'alex',
   character: 'alex',
   intro: [
-    { who: 'alex', mood: 'performing', text: 'To mop, or not to mop! That is the question!' },
-    { who: 'tabby', text: 'I think you’ve got to mop. You’re the janitor.' },
-    { who: 'alex', text: 'You’re not wrong. I’m Alex. That was Will Snakespeare. The bit about mopping was me.' },
+    { who: 'narrator', text: 'A green tree frog in janitor’s overalls swishes a mop in slow, elegant figures of eight. The floor smells of lemons.' },
+    { who: 'alex', mood: 'performing', text: '“Something is rotten in the state of Starlight Mall.” Snakespeare. More or less.' },
+    { who: 'tabby', text: 'Hi. I’m Tabby.' },
+    { who: 'alex', text: 'Alex. Mind the wet floor. I spend all night making floors shiny, and everybody walks on them anyway.' },
   ],
-  greeting: [{ who: 'alex', mood: 'performing', text: 'Shall I compare thee to a freshly mopped floor? Mind out, it’s slippery.' }],
+  greeting: [],
   cards: [
     {
-      id: 'footprints',
-      when: { flags: ['painting-stolen'] }, // not in the game yet
-      label: 'The footprints',
+      id: 'where',
+      label: 'Where were you at the time of the incident?',
       lines: [
-        { who: 'tabby', text: 'What do you make of the footprints by the painting?' },
-        { who: 'alex', text: 'I know footprints. I’ve mopped up thousands. And those are wrong.' },
-        { who: 'alex', mood: 'worried', text: 'They stop. Right in the middle of the floor. Nobody just stops.' },
-        { who: 'alex', mood: 'worried', text: 'And they’re headed the wrong way. There’s nothing over there. Not even a bin.' },
+        { who: 'tabby', text: 'Where were you at the time of the incident?' },
+        { who: 'alex', text: 'On my rounds. I mopped the entrance foyer around nine, while Gerald was shooing the last shoppers out, then I went off down the far end of the mall. You can tell by how shiny it is down there. Nothing happens on my floors without me knowing. Every scuff, every print.' },
       ],
     },
     {
-      id: 'books',
-      label: 'What are you reading?',
+      id: 'footprints',
+      label: 'The footprints',
+      when: { played: ['alex:where'], photos: ['footprints'] },
       lines: [
-        { who: 'tabby', text: 'Is that a book in your pocket?' },
-        { who: 'alex', text: 'Franz Catfka. A fellow wakes up one morning and he’s turned into a person.' },
-        { who: 'tabby', mood: 'worried', text: 'That’s horrible.' },
-        { who: 'alex', text: 'I know. No tail or anything.' },
+        { who: 'narrator', text: 'Alex leans on his mop and studies the photo for a long time.' },
+        { who: 'alex', text: 'When you mop floors as long as I have, you learn to read footprints like books. These are a very strange book.' },
+        { who: 'alex', mood: 'worried', text: 'Every print is perfectly crisp and pressed in evenly. No scuffed heel, no dragged toe. Like each one was stamped by hand, not walked.' },
+        { who: 'alex', mood: 'worried', text: 'They’re all exactly the same distance apart, too. And look. They stop dead in the middle of the floor, pointing away from the painting.' },
+      ],
+      then: [{ give: ['stamped-footprints'] }],
+    },
+    {
+      id: 'anything-else',
+      label: 'Anything else?',
+      lines: [
+        { who: 'tabby', text: 'Anything else?' },
+        { who: 'alex', text: 'Funny you should ask. Found these in the bin by the fountain on my last round. No idea whose they are.' },
+        { who: 'narrator', text: 'He hands her a crumpled boarding pass and a small brass key on a ribbon.' },
+      ],
+      then: [
+        { photo: 'boarding-pass' },
+        { say: [
+          { who: 'tabby', text: 'A flight at 11 am on the 18th. And a little key with an “M” on it.' },
+          { who: 'alex', text: 'Lost property, I expect. People leave all sorts behind in a mall.' },
+        ] },
+        { give: ['boarding-pass', 'm-key'] },
       ],
     },
   ],
@@ -712,6 +679,205 @@ const alex: Conversation = {
   shrug: [{ who: 'alex', text: 'Couldn’t tell you. If it’s not on the floor, I don’t see it.' }],
 };
 
+const janitorCloset: Scene = {
+  ...room,
+  id: 'janitor-closet',
+  name: 'Supply closet',
+  contained: true,
+  background: 'bg.janitor-closet',
+  spawn: [600, 620],
+  hotspots: [
+    {
+      id: 'smudge',
+      label: 'Smudge on the wall',
+      rect,
+      look: [
+        { say: { who: 'narrator', text: 'Mops and buckets. A big smudge in the dust on the back wall, and little wheel tracks leading up to the door.' } },
+        { photo: 'supply-closet' },
+        { say: { who: 'alex', text: '(from outside) Someone’s been napping in my closet. Again.' } },
+        { give: ['closet'] },
+      ],
+    },
+    {
+      id: 'closet-floor',
+      label: 'Marks on the floor',
+      quiet: true,
+      rect,
+      look: [{ say: { who: 'tabby', text: 'Two thin tracks in the dust. Small wheels. Not the bucket’s, those are wider.' } }],
+    },
+    {
+      id: 'mop-bucket',
+      label: 'Mop bucket',
+      quiet: true,
+      rect,
+      look: [{ say: { who: 'tabby', text: 'Somebody has written “To mop, or not to mop” round the rim. In very neat handwriting.' } }],
+    },
+    {
+      id: 'boxes',
+      label: 'Boxes',
+      quiet: true,
+      rect,
+      look: [{ say: { who: 'tabby', text: 'Toilet paper. Enough to last the whole mall until spring.' } }],
+    },
+  ],
+  characters: [],
+  exits: [toMall('left')],
+};
+
+// ------------------------------------------------------------------ Scene 14: JUCE
+
+const juce: Scene = {
+  ...room,
+  id: 'juce',
+  name: 'JUCE',
+  contained: true,
+  background: 'bg.juce',
+  spawn: [500, 600],
+  onFirstEnter: [
+    { say: { who: 'narrator', text: 'A bright little smoothie bar, closed for the night with its lights still on. Two empty cups sit where Zoe and Alvin left them. An ordering iPad stands on the counter.' } },
+  ],
+  hotspots: [
+    {
+      id: 'ipad',
+      label: 'Ordering iPad',
+      rect,
+      when: { notFlags: ['has-juice'] },
+      look: [
+        { choice: {
+          options: ['Mango Tango', 'Berry Nice', 'Kale Me Maybe'].map((label) => ({ label, then: [] })),
+        } },
+        { sfx: 'keypad.press', wait: 300 },
+        { say: { who: 'narrator', text: 'Tabby taps her order, takes the matching jug from the fridge behind the counter and pours herself a cup.' } },
+        { sfx: 'glass.clink' },
+        { say: { who: 'tabby', mood: 'happy', text: 'Yum, this is just what I needed.' } },
+        { flag: 'has-juice' },
+      ],
+    },
+    {
+      id: 'chalkboard',
+      label: 'Sign by the till',
+      rect,
+      look: [{ say: [
+        { who: 'narrator', text: '“Juice of the day: Mango Tango! Two-for-one on Tuesdays. Please put your cups back on the counter. Love, the JUCE team x”' },
+        { who: 'tabby', text: 'Mango Tango. I’d have picked that if I’d seen it first.' },
+      ] }],
+    },
+    {
+      id: 'table-empty',
+      label: 'Table',
+      quiet: true,
+      rect,
+      when: { notFlags: ['has-juice'] },
+      look: [{ say: { who: 'tabby', text: 'A good table for thinking at. Juice first, though.' } }],
+    },
+    {
+      id: 'table',
+      label: 'Table',
+      rect,
+      when: { flags: ['has-juice'], notFlags: ['case-dug'] },
+      look: [
+        { say: { who: 'narrator', text: 'Tabby sits down with her juice and spreads every photo out across the table.' } },
+        { tip: 'Drag two photos together to connect them. Each right pair unlocks a new thought.' },
+        { board: true },
+      ],
+    },
+    {
+      id: 'blenders',
+      label: 'Blenders',
+      quiet: true,
+      rect,
+      look: [{ say: { who: 'tabby', text: 'Two blenders. One pink, one green. Both very clean.' } }],
+    },
+    {
+      id: 'fruit-jars',
+      label: 'Jars',
+      quiet: true,
+      rect,
+      look: [{ say: { who: 'tabby', text: 'Strawberry, mango, kiwi, dragonfruit, and one that just says “Purple”.' } }],
+    },
+  ],
+  events: [
+    {
+      id: 'all-paired',
+      when: { solved: ['pair:drowsamba', 'pair:messages', 'pair:closet', 'pair:planted', 'pair:laptop', 'pair:robe', 'pair:flight'], notFlags: ['case-dug'] },
+      then: [
+        { flag: 'case-dug' },
+        { say: { who: 'tabby', text: '(thinking) Feathers. A lovely robe. A key with an M on it. And only one door in this mall that needs a key like that.' } },
+        { sfx: 'exit.unlock' },
+        { tip: 'The hallway outside Montegro’s office is open.' },
+      ],
+    },
+  ],
+  characters: [],
+  exits: [toMall('left')],
+};
+
+// ------------------------------------------------------------------ Scene 15: the hallway outside Montegro's office
+
+const luxeHallway: Scene = {
+  ...room,
+  id: 'luxe-hallway',
+  name: 'Montegro’s hallway',
+  background: 'bg.luxe-hallway',
+  spawn: [450, 600],
+  events: [
+    {
+      id: 'something-crooked',
+      when: { flags: ['case-dug'] },
+      then: [{ say: { who: 'tabby', text: '(thinking) Everything in this hallway is perfect. Except that.' } }],
+    },
+  ],
+  hotspots: [
+    {
+      id: 'crooked-panel',
+      label: 'Crooked panel',
+      rect,
+      when: { flags: ['case-dug'] },
+      look: [
+        { nudge: 'crooked-panel' },
+        { say: { who: 'narrator', text: 'Behind the panel: a small brass keyhole.' } },
+        { present: { prompt: 'What fits a small brass keyhole?', answer: ['m-key'], hint: 'Alex found it in the bin by the fountain.' } },
+        { sfx: 'exit.unlock', wait: 500 },
+        { say: { who: 'narrator', text: 'Click. The panel swings open onto a tiny secret room.' } },
+        { closeUp: 'secret-room' },
+        { wait: 700 },
+        { say: [
+          { who: 'narrator', text: 'An alligator costume hangs on a hook, with brown feathers caught in the zip. Beside it: a remote control labelled VACUUM, a packet of Drowsamba, and an insurance claim for the Moaning Lizard, filled in and dated 16th October. The day before it was stolen.' },
+          { who: 'tabby', mood: 'smug', text: 'Hello, you.' },
+        ] },
+        { give: ['secret-room'] },
+        { closeUp: null },
+        { say: [
+          { who: 'narrator', text: 'She looks at the clock on her phone. 8:30 am.' },
+          { who: 'tabby', text: 'I think I know what happened.' },
+        ] },
+        { flag: 'morning' },
+        { goto: 'mall' },
+      ],
+    },
+    {
+      id: 'boat-cases',
+      label: 'Model boats',
+      quiet: true,
+      rect,
+      look: [{ say: { who: 'tabby', text: 'Little boats in little glass cases. Dusted this morning, by the look of them.' } }],
+    },
+    {
+      id: 'owl-portrait',
+      label: 'Portrait',
+      quiet: true,
+      rect,
+      look: [{ say: { who: 'tabby', mood: 'worried', text: 'Montegro, in splendid robes. The eyes follow you. All the way down the carpet.' } }],
+    },
+  ],
+  characters: [],
+  exits: [
+    toMall('left'),
+    { to: 'luxe', label: 'Montegro’s office', side: 'right', spawn: [840, 640], when: { notFlags: ['night'] } },
+    { to: 'luxe', label: 'Montegro’s office', side: 'right', spawn: [840, 640], when: { flags: ['night'] }, shut: [{ who: 'tabby', text: '(thinking) Locked. It’s not the office I’m after, anyway.' }] },
+  ],
+};
+
 const rooms = [deadCute, sportsStore, brush, techcrazee, juce, janitorCloset, luxe, luxeHallway, securityRoom];
 export const storeScenes: Record<string, Scene> = Object.fromEntries(rooms.map((s) => [s.id, s]));
-export const storeConversations: Record<string, Conversation> = { zoe, freya, alvin, marcus, 'juce-robot': juceRobot, montegro, alex };
+export const storeConversations: Record<string, Conversation> = { zoe, freya, alvin, marcus, montegro, alex };

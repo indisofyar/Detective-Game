@@ -1,4 +1,4 @@
-import { STAGE_H, STAGE_W, stageToUV, type FloorPlan } from './floor';
+import { HALF_H, HALF_W, STAGE_H, STAGE_W, stageToUV, type FloorPlan } from './floor';
 
 // The shape of each room's floor, traced from its painting in stage px (the same
 // px as the 1280 x 720 screen), going round the edge. See the mall's floor plan.
@@ -65,4 +65,11 @@ function floorOf(id: string, outline: [number, number][]): FloorPlan {
   };
 }
 
-export const storeFloors: Record<string, FloorPlan> = Object.fromEntries(Object.entries(outlines).map(([id, o]) => [id, floorOf(id, o)]));
+/** The main entrance is a long rectangle: how much longer than it is deep, in floor units, and how far that moves things on its right in stage px. */
+const FOYER_EXTRA = 4 / 7;
+export const FOYER_SHIFT = { u: FOYER_EXTRA, x: FOYER_EXTRA * HALF_W, y: FOYER_EXTRA * HALF_H };
+
+export const storeFloors: Record<string, FloorPlan> = {
+  ...Object.fromEntries(Object.entries(outlines).map(([id, o]) => [id, floorOf(id, o)])),
+  'mall-entrance': { shape: 'rect', uMax: 1 + FOYER_EXTRA, vMax: 1, bounds: { x0: 0, y0: 0, x1: 1562, y1: 814 } },
+};

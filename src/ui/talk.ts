@@ -15,7 +15,14 @@ import { sound } from './sound';
  * word from her notebook, to question them, and the cards come up in the same box.
  */
 export class Talk {
+  private leaving = false;
+
   constructor(private game: Game) {}
+
+  /** Ends the conversation once the card being played is over. */
+  leave(): void {
+    this.leaving = true;
+  }
 
   async open(id: string): Promise<void> {
     const conv = conversations[id];
@@ -70,7 +77,8 @@ export class Talk {
 
     // The card loop: wait for a card, play it, repeat until Leave.
     let tab: 'topics' | 'words' = 'topics';
-    while (!(firstTalk && conv.introEnds)) {
+    this.leaving = false;
+    while (!(firstTalk && conv.introEnds) && !this.leaving) {
       for (const layer of [view, front]) layer.classList.remove('nobody');
       show(conv.character, mood);
       tray.hidden = false;

@@ -71,6 +71,7 @@ export const MALL_DOORS: MallDoor[] = [
   door('janitor-closet', 'back', 0.511, 0.2, 240, 'right'),
   door('juce', 'back', 0.726, 0.68, 320, 'right'),
   door('techcrazee', 'right', 0.177, 0.55, 330, 'right'),
+  door('library', 'right', 0.499, 0.5, 300, 'right'),
   door('luxe-hallway', 'right', 0.822, 0.19, 240, 'right'),
   {
     to: 'mall-entrance',
@@ -149,11 +150,53 @@ export const MALL_PROPS: MallProp[] = [
   { art: 'prop.mall-hall-bench', at: [-430, 1118], wide: 300, foot: [140, 16], key: 'h:bench' },
   { art: 'prop.mall-hall-bench', at: [1710, 1118], wide: 300, foot: [140, 16] },
   { art: 'prop.mall-hall-directory', at: [120, 1322], wide: 125, foot: [58, 16], key: 'h:directory' },
+  { art: 'prop.mop-bucket', at: [1490, 1245], wide: 92, foot: [36, 12], key: 'h:mop-bucket' },
 ];
 
-/** People in the hall: where their feet are and where Tabby talks to them, in stage px, and how tall they are. */
-export const MALL_PEOPLE: { who: string; at: XY; stand: XY; height: number }[] = [
-  { who: 'alex', at: [1395, 1215], stand: [1290, 1235], height: 176 },
+const [FX, FY] = uvToStage(...FOUNTAIN.at);
+
+/** The string of flags along the balcony: its middle, its bottom and how wide it is, and the part of it to tap. */
+export const BUNTING: [number, number, number] = [640, 342, 1400];
+export const BUNTING_TAP: [number, number, number, number] = [180, 236, 420, 330];
+/** Things on the hall's floor, in stage px. */
+export const FOOTPRINTS: XY = [470, 1302];
+export const VACUUM: XY = [880, 1316];
+export const CHARGER: XY = [880, 1318];
+
+/** A person in the hall: where their feet are in stage px, and how tall they are. */
+interface Person {
+  who: string;
+  /** Their id in the scene, if one character is in more than one place. */
+  id?: string;
+  at: XY;
+  /** How far the floor under them is raised. */
+  up?: number;
+  /** Where Tabby talks to them, for the ones who have something to say. */
+  stand?: UV;
+  height: number;
+}
+
+/** On the fountain's platform, this far to the right of the painting. */
+const onPlatform = (right: number): Pick<Person, 'at' | 'up'> => ({ at: [FX + right * Math.SQRT2 * HALF_W, FY + 0.1 * Math.SQRT2 * HALF_H], up: 42 });
+
+/** Everyone round the case: once when it's found empty, and once for the reveal. */
+const crowd: Person[] = [
+  { who: 'montegro', ...onPlatform(-0.33), height: 182 },
+  { who: 'zoe', at: [250, 1290], height: 178 },
+  { who: 'freya', at: [380, 1318], height: 205 },
+  { who: 'marcus', at: [510, 1330], height: 165 },
+  { who: 'alex', at: [770, 1330], height: 176 },
+  { who: 'alvin', at: [900, 1318], height: 205 },
+  { who: 'gerald', at: [1030, 1290], height: 198 },
+];
+
+export const MALL_PEOPLE: Person[] = [
+  { who: 'alex', at: [1395, 1215], stand: stageToUV(1290, 1235), height: 176 },
+  { who: 'gerald', ...onPlatform(0.33), stand: besideFountain(0.24, 0.34), height: 198 },
+  ...crowd.map((p) => ({ ...p, id: `${p.who}@gathering` })),
+  ...crowd.map((p) => ({ ...p, id: `${p.who}@reveal` })),
+  { who: 'officers', at: [1180, 1310], height: 200 },
+  { who: 'bea', at: [545, 1345], height: 160 },
 ];
 
 /** Round obstacles that cover a prop's foot, which may be long and lie across both floor directions. */

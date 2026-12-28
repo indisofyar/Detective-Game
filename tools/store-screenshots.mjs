@@ -29,21 +29,19 @@ async function settle(page) {
 
 const shots = [
   { name: '1-title', go: '', ready: (p) => p.locator('.title-screen').waitFor() },
-  { name: '2-restaurant', go: '?chapter=case-page', ready: settle },
+  { name: '2-restaurant', go: '?chapter=wake-up', ready: settle },
   {
-    name: '3-case-page',
-    go: '?chapter=case-page',
+    name: '3-photos',
+    go: '?chapter=juice',
     ready: async (p) => {
       await settle(p);
       await p.locator('.notebook-btn').click();
-      await p.waitForTimeout(800);
-      if (!(await p.locator('.case-page').count())) await p.locator('.nb-cases button').first().click();
-      await p.locator('.case-page').waitFor();
+      await p.getByRole('tab', { name: 'Photos' }).click();
     },
   },
   {
     name: '4-gerald',
-    go: '?chapter=gerald',
+    go: '?scene=mall-entrance',
     ready: async (p) => {
       // Step through the narration to Gerald's first line, then let it finish typing.
       const geraldLine = p.locator('.say:visible', { has: p.locator('.say-name', { hasText: 'Gerald' }) });

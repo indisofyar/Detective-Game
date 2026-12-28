@@ -5,10 +5,12 @@ import { characters } from '../src/content/characters';
 import { conversations } from '../src/content/conversations';
 import { deductions } from '../src/content/deductions';
 import { photoById, photos } from '../src/content/photos';
-import { START_SCENE, coldOpen, scenes } from '../src/content/scenes';
+import { boardItems, pairs } from '../src/content/board';
+import { quests } from '../src/content/quests';
+import { START_SCENE, scenes } from '../src/content/scenes';
 import { sounds } from '../src/content/sounds';
 import { words } from '../src/content/words';
-import { blanksOf, check, newGame, photoSentence, submitSentence, takePhoto } from '../src/engine/state';
+import { blanksOf, check, evidence, newGame, openQuests, pairId, photoSentence, presentsRight, submitSentence, takePhoto } from '../src/engine/state';
 import type { Action, Condition, Line } from '../src/engine/types';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -16,7 +18,7 @@ import { join } from 'node:path';
 const wordIds = new Set(words.map((w) => w.id));
 
 // Collect every reference in the content so typos fail the build.
-function walkActions(actions: Action[] | undefined, out: { words: string[]; art: string[]; scenes: string[]; talks: string[]; photos: string[]; lines: Line[] }) {
+function walkActions(actions: Action[] | undefined, out: { words: string[]; art: string[]; scenes: string[]; talks: string[]; photos: string[]; lines: Line[]; flags: string[]; evidence: string[] }) {
   for (const a of actions ?? []) {
     if ('say' in a) out.lines.push(...(Array.isArray(a.say) ? a.say : [a.say]));
     if ('give' in a) out.words.push(...a.give);
@@ -24,6 +26,8 @@ function walkActions(actions: Action[] | undefined, out: { words: string[]; art:
     if ('talk' in a) out.talks.push(a.talk);
     if ('photo' in a) { out.photos.push(a.photo); if (a.line) out.lines.push(a.line); }
     if ('photoReel' in a) out.art.push(...a.photoReel);
+    if ('flag' in a) out.flags.push(a.flag);
+    if ('present' in a) out.evidence.push(...a.present.answer.flat());
     if ('choice' in a) for (const o of a.choice.options) walkActions(o.then, out);
   }
 }
@@ -31,18 +35,21 @@ function condWords(c?: Condition) {
   return c?.words ?? [];
 }
 
-const refs = { words: [] as string[], art: [] as string[], scenes: [] as string[], talks: [] as string[], photos: [] as string[], lines: [] as Line[] };
-walkActions(coldOpen, refs);
+const refs = { words: [] as string[], art: [] as string[], scenes: [] as string[], talks: [] as string[], photos: [] as string[], lines: [] as Line[], flags: [] as string[], evidence: [] as string[] };
+for (const p of pairs) { walkActions(p.then, refs); refs.evidence.push(...p.items); }
+refs.evidence.push(...boardItems);
+for (const q of quests) refs.words.push(...condWords(q.start), ...condWords(q.done), ...(q.steps ?? []).flatMap((x) => condWords(x.done)));
 for (const s of Object.values(scenes)) {
   refs.art.push(s.background, ...(s.backgroundWhen ?? []).map((b) => b.art));
   walkActions(s.onFirstEnter, refs);
+  for (const e of s.events ?? []) { walkActions(e.then, refs); refs.words.push(...condWords(e.when)); }
   for (const hs of s.hotspots) {
     if (hs.art) refs.art.push(hs.art);
     walkActions(hs.look, refs);
     refs.words.push(...condWords(hs.when));
   }
   for (const c of s.characters) {
-    refs.talks.push(c.conversation);
+    if (c.conversation) refs.talks.push(c.conversation);
   }
   for (const e of s.exits) {
     walkActions(e.locked?.then, refs);
@@ -101,9 +108,28 @@ describe('content references', () => {
     });
     expect(bad).toEqual([]);
   });
+  it('every piece of evidence asked for or on the table can be collected', () => {
+    const got = new Set([...refs.photos.map((p) => `photo:${p}`), ...refs.words]);
+    expect(refs.evidence.filter((e) => !got.has(e))).toEqual([]);
+  });
+  it('every flag the story waits for is set somewhere', () => {
+    const set = new Set([...refs.flags, ...Object.values(conversations).map((c) => `met:${c.id}`), ...Object.values(scenes).flatMap((s) => (s.events ?? []).map((e) => `event:${e.id}`))]);
+    const waits = Object.values(scenes).flatMap((s) => [
+      ...s.hotspots.map((x) => x.when), ...s.characters.map((x) => x.when), ...s.exits.flatMap((x) => [x.when, x.locked?.when]),
+      ...(s.events ?? []).map((x) => x.when), ...Object.values(s.show ?? {}),
+    ]);
+    waits.push(...quests.flatMap((q) => [q.start, q.done, ...(q.steps ?? []).map((x) => x.done)]));
+    expect([...new Set(waits.flatMap((w) => [...(w?.flags ?? []), ...(w?.notFlags ?? [])]))].filter((f) => !set.has(f))).toEqual([]);
+  });
+  it('an event that moves to another scene does so last', () => {
+    for (const s of Object.values(scenes)) for (const e of s.events ?? []) {
+      const at = e.then.findIndex((a) => 'goto' in a);
+      expect(at === -1 || at === e.then.length - 1, `${s.id}/${e.id}`).toBe(true);
+    }
+  });
   it('the restaurant shows what happens instead of narrating it', () => {
-    const out = { words: [], art: [], scenes: [], talks: [], photos: [], lines: [] as Line[] };
-    walkActions(coldOpen, out);
+    const out = { words: [], art: [], scenes: [], talks: [], photos: [], lines: [] as Line[], flags: [], evidence: [] };
+    for (const e of scenes.trattoria.events ?? []) walkActions(e.then, out);
     for (const hs of scenes.trattoria.hotspots) {
       walkActions(hs.look, out);
     }
@@ -149,21 +175,20 @@ describe('contained scenes', () => {
     expect(ids.has(START_SCENE)).toBe(false);
     expect(chapters.filter((c) => ids.has(c.state().scene))).toEqual([]);
     for (const s of contained) expect(s.exits.map((e) => e.to), s.id).toEqual([s.id === 'luxe' ? 'luxe-hallway' : 'mall']);
-    for (const s of Object.values(scenes)) if (s.id !== 'mall') expect(s.exits.map((e) => e.to).filter((to) => ids.has(to)), s.id).toEqual(s.id === 'luxe-hallway' ? ['luxe'] : []);
+    for (const s of Object.values(scenes)) if (s.id !== 'mall') expect([...new Set(s.exits.map((e) => e.to).filter((to) => ids.has(to)))], s.id).toEqual(s.id === 'luxe-hallway' ? ['luxe'] : []);
   });
 });
 
 describe('deductions', () => {
   it('reports how many blanks are right, and offers the hint after enough tries', () => {
-    const d = deductions.find((x) => x.id === 'left-behind')!;
-    const s = newGame('trattoria');
-    const r1 = submitSentence(s, d, { b1: 'bea-text', b2: 'ottavio' });
-    expect(r1).toMatchObject({ correct: 1, total: 3, solved: false, showHint: false });
-    const r2 = submitSentence(s, d, { b1: 'bea-text' });
-    expect(r2.showHint).toBe(true);
+    const d = deductions.find((x) => x.id === 'going-out')!;
+    const s = newGame('owlgilvy');
+    const r1 = submitSentence(s, d, { who: 'bea', where: 'starlight-mall' });
+    expect(r1).toMatchObject({ correct: 1, total: 4, solved: false, showHint: false });
+    expect(submitSentence(s, d, { who: 'bea' }).showHint).toBe(true);
     const full = Object.fromEntries(blanksOf(d).map((b) => [b.blank, b.answer]));
     expect(submitSentence(s, d, full).solved).toBe(true);
-    expect(s.solved).toContain('left-behind');
+    expect(s.solved).toContain('going-out');
   });
 });
 
@@ -172,8 +197,7 @@ describe('photos', () => {
     expect([...refs.photos].sort()).toEqual(photos.map((p) => p.id).sort());
   });
   it('have a sentence whose words can all be found, and quips that name real blanks and words', () => {
-    const given = new Set<string>();
-    for (const s of Object.values(scenes)) for (const hs of s.hotspots) for (const a of hs.look) if ('give' in a) a.give.forEach((w) => given.add(w));
+    const given = new Set(refs.words);
     for (const p of photos) {
       const blanks = blanksOf(p);
       expect(blanks.length, p.id).toBeGreaterThan(0);
@@ -190,6 +214,35 @@ describe('photos', () => {
     expect(submitSentence(s, sentence, { a: 'ottavio' }).solved).toBe(false);
     expect(submitSentence(s, sentence, { a: 'ottavio', b: 'all-guests-out', c: 'under-table' }).solved).toBe(true);
     expect(s.solved).toEqual(['photo:checklist']);
+  });
+});
+
+describe('evidence', () => {
+  it('is joined in pairs that are all on the table', () => {
+    for (const p of pairs) for (const id of p.items) expect(boardItems, p.id).toContain(id);
+    expect(new Set(pairs.map((p) => [...p.items].sort().join())).size).toBe(pairs.length);
+    const all = pairs.map((p) => pairId(p.id));
+    expect([...(scenes.juce.events?.[0].when.solved ?? [])].sort()).toEqual(all.sort());
+  });
+  it('proves a point in any order, and takes either of two when both show it', () => {
+    expect(presentsRight(['b', 'a'], ['a', 'b'])).toBe(true);
+    expect(presentsRight(['a'], ['a', 'b'])).toBe(false);
+    expect(presentsRight(['a', 'c'], ['a', 'b'])).toBe(false);
+    expect(presentsRight(['c'], [['b', 'c']])).toBe(true);
+  });
+  it('is all there by the reveal', () => {
+    const have = evidence(chapters.find((c) => c.id === 'reveal')!.state());
+    expect(refs.evidence.filter((e) => !have.includes(e))).toEqual([]);
+  });
+});
+
+describe('quests', () => {
+  it('always give the player something to do from the office to the table at JUCE', () => {
+    for (const id of ['wake-up', 'entrance', 'juice']) {
+      const st = chapters.find((c) => c.id === id)!.state();
+      if (id === 'juice') st.flags.push('night-walk');
+      expect(openQuests(st, quests).length, id).toBeGreaterThan(0);
+    }
   });
 });
 

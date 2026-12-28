@@ -1,5 +1,5 @@
 import { getItem, removeItem, setItem } from './storage';
-import type { Condition, Photo, Sentence } from './types';
+import type { Condition, Photo, Quest, Sentence } from './types';
 
 export interface GameState {
   version: 2;
@@ -20,7 +20,7 @@ export interface GameState {
 }
 
 /** Bump when the story changes enough that an old save would no longer make sense. */
-export const SAVE_KEY = 'tabby-slice-save-v3';
+export const SAVE_KEY = 'tabby-slice-save-v4';
 
 export function newGame(startScene: string): GameState {
   return {
@@ -42,7 +42,9 @@ export function check(state: GameState, cond: Condition | undefined): boolean {
     has(state.flags, cond.flags) &&
     (cond.notFlags ?? []).every((f) => !state.flags.includes(f)) &&
     has(state.words, cond.words) &&
-    has(state.solved, cond.solved)
+    has(state.solved, cond.solved) &&
+    has(state.photos, cond.photos) &&
+    has(state.played, cond.played)
   );
 }
 
@@ -55,6 +57,31 @@ export function giveWords(state: GameState, ids: string[]): string[] {
 
 export function setFlag(state: GameState, flag: string): void {
   if (!state.flags.includes(flag)) state.flags.push(flag);
+}
+
+export const pairId = (id: string) => `pair:${id}`;
+
+/** Every piece of evidence Tabby has: 'photo:<id>' for each photo, then the words in her notebook. */
+export function evidence(state: GameState): string[] {
+  return [...state.photos.map((id) => `photo:${id}`), ...state.words];
+}
+
+/** True if these are exactly the answers asked for, in any order. */
+export function presentsRight(picked: string[], answer: (string | string[])[]): boolean {
+  return (
+    picked.length === answer.length &&
+    answer.every((a) => (Array.isArray(a) ? a : [a]).some((id) => picked.includes(id)))
+  );
+}
+
+export function questDone(state: GameState, q: Quest): boolean {
+  if (q.done) return check(state, q.done);
+  return (q.steps ?? []).every((s) => check(state, s.done));
+}
+
+/** The quests under way, newest last. */
+export function openQuests(state: GameState, quests: Quest[]): Quest[] {
+  return quests.filter((q) => check(state, q.start) && !questDone(state, q));
 }
 
 export interface DeductionResult {

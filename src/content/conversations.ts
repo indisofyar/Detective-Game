@@ -1,4 +1,5 @@
-import type { Conversation } from '../engine/types';
+import type { Condition, Conversation } from '../engine/types';
+import { EVIDENCE } from './quests';
 import { storeConversations } from './stores';
 
 // Card conversations. Each character has:
@@ -15,10 +16,11 @@ import { storeConversations } from './stores';
 // than about anything going on in the mall.
 
 const doors = [
-  { who: 'gerald', text: 'They’re old things, from the 80s. Someone tripped the protocol that puts them on lock. It’s an old quirk, nothing to worry about. The failsafe should kick in around 9 and we’ll be out of here.' },
+  { who: 'gerald', text: 'They’re old things, from the 80s. Someone tripped the protocol that puts them on lock. Probably a pigeon sneezed near an alarm out in the hall. It’s an old quirk, nothing to worry about. The failsafe should kick in around 9AM and we’ll be out of here.' },
 ];
 const wordwheel = [{ who: 'gerald', text: 'The daily word puzzle. Today’s is a stinker.' }];
 
+/** Scene 4, at his desk by the shutters. */
 const gerald: Conversation = {
   id: 'gerald',
   character: 'gerald',
@@ -26,17 +28,17 @@ const gerald: Conversation = {
     { who: 'gerald', mood: 'sleepy', text: 'Five letters. Starts with S. “A long, deep rest.” Snore? No. Sleep? Tried sleep...' },
     { who: 'narrator', text: 'He notices Tabby and nearly falls off his chair.' },
     { who: 'gerald', mood: 'nervous', text: 'Customer! We’re closed. Very closed. How did you get in?' },
-    { who: 'tabby', text: 'I never got out. I woke up in the Italian restaurant, under the table.' },
-    { who: 'gerald', text: 'Now why would you do that? Sleeping under a table. Didn’t you ever learn how to use a bed?' },
+    { who: 'tabby', text: 'I never left. I woke up in the Italian restaurant, under a table.' },
+    { who: 'gerald', text: 'Now why would you do that? Sleeping under a table. Don’t you know about beds?' },
     { who: 'tabby', mood: 'worried', text: 'I didn’t mean to. I’m not even sure how I got there. Can you let me out, please?' },
-    { who: 'gerald', text: 'I would, but the doors are jammed. I can’t get out myself.' },
+    { who: 'gerald', text: 'Well I would, but the doors are jammed. I can’t get out myself.' },
     { who: 'tabby', mood: 'worried', text: 'What? What do you mean, the doors are jammed?' },
     ...doors,
     { who: 'tabby', mood: 'worried', text: 'What am I supposed to do till then?' },
     { who: 'gerald', text: 'Beats me. Now excuse me, I’ve got to get back to my Wordwheel.' },
     { who: 'tabby', text: 'Wordwheel?' },
     ...wordwheel,
-    { who: 'tabby', mood: 'worried', text: '...' },
+    { who: 'tabby', mood: 'worried', text: 'Well, that’s incredibly unhelpful' },
   ],
   introEnds: true,
   greeting: [{ who: 'gerald', mood: 'sleepy', text: 'Five letters. Starts with S...' }],
@@ -44,12 +46,50 @@ const gerald: Conversation = {
     { id: 'doors', label: 'The jammed doors', lines: doors },
     { id: 'wordwheel', label: 'Wordwheel?', lines: wordwheel },
   ],
-  aboutWord: {
-    lockdown: [{ lines: doors }],
-    'all-guests-out': [{ lines: [{ who: 'gerald', text: 'He hands me that checklist every night. He’s never made a mistake on it before.' }] }],
-    ottavio: [{ lines: [{ who: 'gerald', text: 'Ottavio, the maître d’. Signs everything with that big loop.' }] }],
-  },
+  aboutWord: { lockdown: [{ lines: doors }] },
   shrug: [{ who: 'gerald', text: 'Hmm. How many letters is it?' }],
 };
 
-export const conversations: Record<string, Conversation> = { gerald, ...storeConversations };
+const everyoneAsked = ['zoe', 'freya', 'montegro', 'gerald-case', 'alvin', 'marcus', 'alex'].map((w) => `${w}:where`);
+const allEvidence: Condition = {
+  played: everyoneAsked,
+  photos: EVIDENCE.flatMap((e) => e.done.photos ?? []),
+  words: EVIDENCE.flatMap((e) => e.done.words ?? []),
+};
+
+/** Scenes 8 and 13, guarding the crime scene. */
+const geraldCase: Conversation = {
+  id: 'gerald-case',
+  character: 'gerald',
+  intro: [
+    { who: 'narrator', text: 'Gerald paces round the case with his tablet, guarding the crime scene. Every so often he sneaks a go at the Wordwheel.' },
+  ],
+  greeting: [],
+  cards: [
+    {
+      id: 'evidence',
+      label: 'I’ve got the evidence',
+      when: allEvidence,
+      lines: [
+        { who: 'narrator', text: 'Tabby hands her notebook to Gerald. He reads it, very slowly, moving his lips.' },
+        { who: 'gerald', text: 'Alligator on camera. Footprints. Files on his computer. Can’t remember where he was. That’s it, then. I think we’ve got our man.' },
+        { who: 'gerald', text: 'Let’s bring everyone to the library.' },
+      ],
+      then: [{ flag: 'evidence-given' }, { leave: true }],
+    },
+    {
+      id: 'where',
+      label: 'Where were you at the time of the incident?',
+      lines: [
+        { who: 'tabby', text: 'Where were you at the time of the incident?' },
+        { who: 'gerald', text: 'I was at the mall’s entrance. Ushering the last customers out of the building.' },
+        { who: 'tabby', text: 'Can anyone vouch for you?' },
+        { who: 'gerald', text: 'I think Alex would have spotted me.' },
+      ],
+    },
+  ],
+  aboutWord: {},
+  shrug: [{ who: 'gerald', text: 'Bring it to me when you’ve got the lot. I can do collecting. I can’t do it in bits.' }],
+};
+
+export const conversations: Record<string, Conversation> = { gerald, 'gerald-case': geraldCase, ...storeConversations };

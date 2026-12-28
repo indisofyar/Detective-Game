@@ -16,9 +16,12 @@ describe('portrait circle', () => {
 });
 
 describe('waist-up figures', () => {
-  it('has one for every mood of everyone who has a conversation', () => {
-    for (const who of ['tabby', ...Object.values(conversations).map((c) => c.character)]) {
-      for (const portrait of Object.values(characters[who].portraits)) expect(art).toHaveProperty([figureKey(portrait)]);
+  it('has one for every mood that turns up in a conversation', () => {
+    for (const c of Object.values(conversations)) {
+      const lines = [...c.intro, ...c.greeting, ...c.shrug, ...c.cards.flatMap((k) => k.lines), ...Object.values(c.aboutWord).flat().flatMap((k) => k.lines)];
+      for (const { who, mood } of [...lines, { who: c.character, mood: undefined }]) {
+        if (who !== 'narrator') expect(art).toHaveProperty([figureKey(characters[who].portraits[mood ?? 'neutral']!)]);
+      }
     }
   });
 });

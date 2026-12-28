@@ -35,6 +35,7 @@ uniform vec4 uBox[14];
 uniform float uBoxFoot[14];
 uniform int uBoxes;
 uniform float uTabbyLit, uNeon, uFlash;
+uniform float uPhase; // 0 before the theft, 1 the investigation, 2 the night
 vec3 P, N, raw;
 vec2 S;
 bool isFloor, isSprite;

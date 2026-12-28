@@ -22,7 +22,7 @@ import {
 import { Lighting } from './lighting';
 import { view } from './view';
 import * as hall from './mall';
-import { storeFloors } from './store-floors';
+import { FOYER_SHIFT, storeFloors } from './store-floors';
 import { Cutouts, type ScreenBox } from './cutouts';
 import { buildStore, HALLWAY_DOORS, type StoreKit, type StoreRoom } from './stores3d';
 import {
@@ -59,6 +59,8 @@ export interface RoomExit3D {
 }
 
 interface ObstacleUV {
+  /** The thing it belongs to: it's not in the way while that is hidden. */
+  key?: string;
   u: number;
   v: number;
   ru: number;
@@ -67,6 +69,7 @@ interface ObstacleUV {
 
 /** A round obstacle: its middle and radius in floor units. */
 interface RoundUV {
+  key?: string;
   u: number;
   v: number;
   r: number;
@@ -120,6 +123,8 @@ const DINNER_ZOOM = 1.9;
 const VIEW_SECONDS = 3.2;
 /** The quicker move in to the water glass, and back. */
 const GLASS_VIEW_SECONDS = 1;
+/** The camera's move to somewhere else in the room. */
+const LOOK_SECONDS = 1.4;
 
 const SPIN_SECONDS = 1.3;
 
@@ -221,6 +226,8 @@ export class Room3D {
   captioned = false;
   /** Where the camera looks instead of following Tabby, in stage px. */
   private focus: [number, number] | null = null;
+  /** That spot is the middle of the screen exactly, even if it shows some of what's past the painting. */
+  private framed = false;
   private lookingAtGlass = false;
   /** The water glass while it falls. */
   private glass: { mesh: THREE.Mesh; lands: layout.Pt; puddle: THREE.Mesh } | null = null;
@@ -246,6 +253,12 @@ export class Room3D {
   private camSnap = true;
   private camZoom = 1.0;
   private targetZoom = 1.0;
+  /** Little animations that run every frame while the room is up. */
+  private movers: ((dt: number, reducedMotion: boolean) => void)[] = [];
+  /** The robo vacuum in the main hall, on its way out. */
+  private zoomAway: (() => Promise<void>) | null = null;
+  /** How far the story has got: 0 before the theft, 1 the investigation, 2 the night. */
+  private phase = 0;
   /** A slow move under way: where it began, and how far along it is (0 to 1). */
   private camMove: { zoom: number; x: number; y: number; k: number } | null = null;
   private camOffsetX = 0;
@@ -323,11 +336,12 @@ export class Room3D {
   }
 
   /** Builds the 2.5D illustrated diorama for the given scene id. */
-  loadScene(sc: Scene, opts: { spawn?: [number, number]; lightsOut?: boolean; showGerald?: boolean; mood?: RoomMood } = {}): void {
+  loadScene(sc: Scene, opts: { spawn?: [number, number]; mood?: RoomMood; phase?: number } = {}): void {
     this.clearRoom();
     this.floor = Room3D.floorFor(sc.id);
     this.camSnap = true;
-    this.lightsOut = !!opts.lightsOut;
+    this.lightsOut = false;
+    this.phase = opts.phase ?? 0;
     this.neonActive = false;
     this.mood = opts.mood ?? (sc.id === 'trattoria' ? 'dark' : 'normal');
 
@@ -335,16 +349,17 @@ export class Room3D {
     if (this.store) {
       const { doorSide, door } = this.store;
       if (sc.id === 'luxe-hallway') for (const [to, d] of Object.entries(HALLWAY_DOORS)) this.addStoreDoor(to, d.side, d.at, d.x);
-      else if (doorSide && door) this.addStoreDoor(sc.exits[0]?.to ?? 'mall', doorSide, door);
+      else if (doorSide && door) this.addStoreDoor(sc.exits[0]?.to ?? 'mall', doorSide, door, this.store.doorX, 60);
       this.pos.set(...(opts.spawn ?? this.store.spawn));
     } else if (sc.id === 'mall') {
       this.buildMall();
-      this.pos.set(...(opts.spawn ?? hall.MALL_DOORS.at(-1)!.spawn));
+      // She first comes in from the restaurant, and after that from the main entrance.
+      this.pos.set(...(opts.spawn ?? hall.MALL_DOORS.at(this.phase ? -1 : 0)!.spawn));
     } else if (sc.id === 'trattoria') {
       this.buildTrattoria();
       this.pos.set(...(opts.spawn ?? layout.STAND.wake));
     } else {
-      this.buildMallEntrance(opts.showGerald ?? true);
+      this.buildMallEntrance();
       this.pos.set(opts.spawn ? opts.spawn[0] : 0.36, opts.spawn ? opts.spawn[1] : 0.60);
     }
 
@@ -403,7 +418,7 @@ export class Room3D {
 
   /** True while the room's own lights are on (room-lights.ts). At dinner it is lit by its warm glow alone. */
   get lit(): boolean {
-    return this.lighting.ready && this.mood !== 'dinner' && !this.lightsOut;
+    return this.lighting.ready && this.mood !== 'dinner' && this.mood !== 'morning' && !this.lightsOut;
   }
 
   setRoomMood(mood: RoomMood): void {
@@ -472,9 +487,22 @@ export class Room3D {
     // The camera looks 160 above this: at the faces, or from the glass down to the floor, with the caption below.
     const seconds = view === 'glass' || this.lookingAtGlass ? GLASS_VIEW_SECONDS : VIEW_SECONDS;
     this.lookingAtGlass = view === 'glass';
-    this.focus = view === 'room' ? null : view === 'table' ? [x, y + 110] : [x - 70, y + 140];
-    this.targetZoom = view === 'room' ? 1 : DINNER_ZOOM;
-    if (Math.abs(this.camZoom - this.targetZoom) < 0.01) return;
+    const at: [number, number] | null = view === 'room' ? null : view === 'table' ? [x, y + 110] : [x - 70, y + 140];
+    this.moveCamera(at, view === 'room' ? 1 : DINNER_ZOOM, seconds);
+  }
+
+  /** Looks at a spot in the room, given in stage px, or goes back to following Tabby. */
+  lookAt(at: [number, number] | null, zoom = 1): void {
+    this.moveCamera(at, at ? zoom : 1, LOOK_SECONDS);
+    this.framed = !!at;
+  }
+
+  private moveCamera(at: [number, number] | null, zoom: number, seconds: number): void {
+    const same = String(at) === String(this.focus);
+    this.focus = at;
+    this.framed = false;
+    this.targetZoom = zoom;
+    if (same) return;
     const move = { zoom: this.camZoom, x: this.camOffsetX, y: this.camOffsetY, k: 0 };
     this.camMove = move;
     void this.tween(seconds, (k) => (move.k = k * k * (3 - 2 * k))).then(() => {
@@ -490,6 +518,7 @@ export class Room3D {
     else if (moment === 'stretch') await this.stretch();
     else if (moment === 'glass-tip') await this.tipGlass();
     else if (moment === 'glass-smash') await this.smashGlass();
+    else if (moment === 'vacuum-zoom') await this.zoomAway?.();
     else if (moment === 'neon-buzz') {
       this.setNeonFlicker(true);
       await this.tween(2, () => {});
@@ -504,7 +533,9 @@ export class Room3D {
       void this.tween(2.4, (k) => (mat.opacity = Math.sin(Math.PI * Math.sqrt(k)) * (0.75 + 0.15 * Math.sin(k * 40))));
     }
     for (const o of this.targetObjs.get(key) ?? []) {
-      void this.tween(1.1, (k) => (o.rotation.z = Math.sin(k * Math.PI * 6) * 0.05 * (1 - k)));
+      const wide = ((o as THREE.Mesh).geometry as THREE.PlaneGeometry)?.parameters?.width ?? 100;
+      const far = Math.min(0.05, 12 / wide); // a long string of flags only sways
+      void this.tween(1.1, (k) => (o.rotation.z = Math.sin(k * Math.PI * 6) * far * (1 - k)));
     }
   }
 
@@ -763,9 +794,9 @@ export class Room3D {
   }
 
   /** Where Tabby appears in a scene, by the door she came through. Undefined leaves it to the room itself. */
-  spawnForScene(sceneId: string, from?: string): [number, number] | undefined {
+  spawnForScene(sceneId: string, from?: string, late = false): [number, number] | undefined {
     if (sceneId === 'trattoria') return from ? layout.STAND.fromMall : layout.STAND.wake;
-    if (sceneId === 'mall') return hall.MALL_DOORS.find((d) => d.to === from)?.spawn;
+    if (sceneId === 'mall') return late ? hall.MALL_DOORS.at(-1)!.spawn : hall.MALL_DOORS.find((d) => d.to === from)?.spawn; // in the morning everyone is by the fountain
     if (sceneId === 'luxe-hallway') return HALLWAY_DOORS[from ?? 'mall']?.spawn;
     if (sceneId === 'mall-entrance') return from === 'mall' ? [0.34, 0.6] : [0.36, 0.6];
     return undefined;
@@ -1017,6 +1048,7 @@ export class Room3D {
     }
 
     this.store?.update(dt, this.animTime, reducedMotion, this.pos);
+    for (const m of this.movers) m(dt, reducedMotion);
 
     const [tx, ty] = uvToStage(this.pos.x, this.pos.y);
     for (const { mesh, y, box } of this.screens) {
@@ -1036,6 +1068,7 @@ export class Room3D {
     else this.camZoom += (this.targetZoom - this.camZoom) * k;
     const [px, py] = uvToStage(this.pos.x, this.pos.y);
     let [offX, offY] = cameraOffset(this.floor, ...(this.focus ?? [px, py]), this.camZoom, view.w, view.h);
+    if (this.framed && this.focus) [offX, offY] = [this.focus[0] - STAGE_W / 2, this.focus[1] - STAGE_H / 2];
     // At the front of a big room she'd be behind the dialogue card: look lower, past the edge of the floor.
     if (this.captioned && !this.focus && !fitsScreen(this.floor)) offY += Math.max(0, py - offY - CAPTION_TOP);
     // A new room starts on Tabby instead of sliding over to her.
@@ -1069,6 +1102,7 @@ export class Room3D {
       tabbyLit: this.tabbyLit,
       neon: this.neonActive ? (dip ? 0.5 : 2.4) : 1,
       flash: this.store?.flash?.() ?? 0,
+      phase: this.phase,
       reducedMotion,
     }, dt);
   }
@@ -1496,9 +1530,10 @@ export class Room3D {
   private collides(u: number, v: number): boolean {
     const r = 0.045; // Tabby's own footprint
     for (const o of this.obstacles) {
+      if (o.key && this.hiddenTargets.has(o.key)) continue;
       if (Math.abs(u - o.u) < o.ru + r && Math.abs(v - o.v) < o.rv + r) return true;
     }
-    for (const o of this.rounds) if (Math.hypot(u - o.u, v - o.v) < o.r + r) return true;
+    for (const o of this.rounds) if (!(o.key && this.hiddenTargets.has(o.key)) && Math.hypot(u - o.u, v - o.v) < o.r + r) return true;
     return this.blocked?.(u, v, r) ?? false;
   }
 
@@ -1507,8 +1542,13 @@ export class Room3D {
       this.roomGroup.remove(this.roomGroup.children[0]);
     }
     for (const t of this.tweens.splice(0)) t.done();
+    this.hiddenTargets.clear();
+    this.movers = [];
+    this.zoomAway = null;
     this.pose = { art: null, squash: 1, lean: 0, behind: false };
     this.focus = null;
+    this.framed = false;
+    this.targetZoom = this.camZoom = 1;
     this.lookingAtGlass = false;
     this.glass = null;
     this.camMove = null;
@@ -1786,7 +1826,7 @@ export class Room3D {
     const wallThing = (key: string, [bx0, by0, bx1, by1]: layout.Box, stand: [number, number]) =>
       thing(key, [bx0, by0], [bx1, by1], stand, new THREE.Vector3((bx0 + bx1) / 2, by0 - 6, 0));
     wallThing('h:checklist', layout.PODIUM, STAND.podium);
-    wallThing('h:staff-photo', layout.OTTAVIO, STAND.ottavio);
+    wallThing('h:rota', layout.ROTA, STAND.rota);
     wallThing('h:windows', layout.WINDOWS[1], STAND.windows);
     const [wx0, wy0, wx1, wy1] = layout.WINDOWS[0];
     this.clickRects.push({ x0: wx0, y0: wy0, x1: wx1, y1: wy1, targetKey: 'h:windows' });
@@ -1796,7 +1836,8 @@ export class Room3D {
     // Pictures on the wall, each hung from the middle of its top edge
     for (const { key, art, corners } of layout.PICTURES) {
       if (!aspectOf(this.getArtTexture(art))) continue;
-      this.ownedBy(key, this.addPicture(art, corners));
+      const picture = this.addPicture(art, corners);
+      if (key) this.ownedBy(key, picture);
     }
 
     // Things standing on the floor
@@ -1852,110 +1893,48 @@ export class Room3D {
   }
 
   // =========================================================================
-  // Scene 2: Starlight Mall Main Entrance (Widened B3 Reference Plate!)
+  // Scenes 4 and 5: the mall's main entrance, a long lobby with Gerald's desk in it
   // =========================================================================
 
-  private buildMallEntrance(showGerald: boolean): void {
-    this.addBackdrop('bg.mall-entrance');
+  private buildMallEntrance(): void {
+    this.addBackdrop('bg.foyer');
+    // The room was once a square. It's longer now, so everything on its right has moved along by this much.
+    const { u: du, x: dx, y: dy } = FOYER_SHIFT;
 
-    // --- Real B3 Depth-Sorted Foreground Cutout Props ---
-    // Wooden mall bench aligned to the widened 18.5° isometric floor plane, neatly hugging the front-right edge
-    this.addForegroundProp({
-      artKey: 'prop.mall-bench',
-      u: 0.89,
-      v: 0.56,
-      height: 124,
-      scaleX: 1.315,
-      obstacle: [0.08, 0.15],
-      walkTo: true,
-    });
-
-    // Potted palm tucked cleanly beside the near end of the bench as a cohesive mall seating nook
-    const [pX, pY] = this.addForegroundProp({
-      artKey: 'prop.mall-palm',
-      u: 0.88,
-      v: 0.85,
-      height: 100,
-      obstacle: [0.06, 0.06],
-      targetKey: 'h:palm',
-    });
-    // Also allow clicking the left potted palm baked against the left wall!
+    // The bench and a potted palm along the front right edge
+    this.addForegroundProp({ artKey: 'prop.mall-bench', u: 0.89 + du, v: 0.56, height: 124, scaleX: 1.315, obstacle: [0.08, 0.15], walkTo: true });
+    const [pX, pY] = this.addForegroundProp({ artKey: 'prop.mall-palm', u: 0.88 + du, v: 0.85, height: 100, obstacle: [0.06, 0.06], targetKey: 'h:palm' });
+    // The palm painted against the left wall is the same one to look at.
     this.clickRects.push({ x0: 151, y0: 263, x1: 312, y1: 497, targetKey: 'h:palm' });
-    this.targets.set('h:palm', {
-      key: 'h:palm',
-      stand: [0.76, 0.82],
-      anchor: new THREE.Vector3(pX, pY - 108, 0),
-      depth: () => pY * 0.05,
-    });
+    this.targets.set('h:palm', { key: 'h:palm', stand: [0.76 + du, 0.82], anchor: new THREE.Vector3(pX, pY - 108, 0), depth: () => pY * 0.05 });
 
-    // --- Gerald (full-body B3 shaggy sheepdog paper standee) ---
-    // Behind his desk, by the shutters
-    const geraldU = 0.43;
-    const geraldV = 0.2;
-    const geraldTex = this.getArtTexture(characters.gerald.sprite);
-    const gerald = this.createSpriteEntity(geraldTex, null, 198, true);
-    const [gX, gY] = this.syncEntityTransform(gerald, geraldU, geraldV);
-    gerald.group.visible = showGerald;
-    this.roomGroup.add(gerald.group);
-    this.actors.set('gerald', gerald);
-
-    // The security desk, in front of Gerald, with his computer on it.
-    const deskU = 0.5;
-    const deskV = 0.34;
-    const [dX, dY] = this.addForegroundProp({
-      artKey: 'prop.security-desk',
-      u: deskU,
-      v: deskV,
-      height: DESK.h,
-      scaleX: DESK.scaleX,
-      obstacle: [0.095, 0.095],
-    });
-    const scrX = dX + DESK.screen[0];
-    const scrY = dY + DESK.screen[1];
+    // Gerald behind the security desk, by the shutters, with his tablet on it
+    const [geraldU, geraldV] = [0.43 + du, 0.2];
+    const [gX, gY] = uvToStage(geraldU, geraldV);
+    this.addActor('gerald', gX, gY, 198, gY * 0.05);
+    this.obstacles.push({ key: 'c:gerald', u: geraldU - 0.03, v: geraldV - 0.03, ru: 0.05, rv: 0.05 });
+    const [deskU, deskV] = [0.5 + du, 0.34];
+    const [dX, dY] = this.addForegroundProp({ artKey: 'prop.security-desk', u: deskU, v: deskV, height: DESK.h, scaleX: DESK.scaleX, obstacle: [0.095, 0.095] });
+    const [scrX, scrY] = [dX + DESK.screen[0], dY + DESK.screen[1]];
     this.clickRects.push({ x0: scrX - 32, y0: scrY - 30, x1: scrX + 32, y1: scrY + 26, targetKey: 'h:computer' });
-    this.targets.set('h:computer', {
-      key: 'h:computer',
-      stand: [deskU - 0.14, deskV + 0.16],
-      anchor: new THREE.Vector3(scrX, scrY - 28, 0),
-      depth: () => dY * 0.05,
-    });
-    this.obstacles.push({ u: geraldU - 0.03, v: geraldV - 0.03, ru: 0.05, rv: 0.05 });
+    this.targets.set('h:computer', { key: 'h:computer', stand: [deskU - 0.14, deskV + 0.16], anchor: new THREE.Vector3(scrX, scrY - 28, 0), depth: () => dY * 0.05 });
     this.clickRects.push({ x0: gX - 58, y0: gY - 196, x1: gX + 64, y1: gY, targetKey: 'c:gerald' });
-    this.targets.set('c:gerald', {
-      key: 'c:gerald',
-      stand: [deskU - 0.02, deskV + 0.19],
-      anchor: new THREE.Vector3(gX, gY - 204, 0),
-    });
+    this.targets.set('c:gerald', { key: 'c:gerald', stand: [deskU - 0.02, deskV + 0.19], anchor: new THREE.Vector3(gX, gY - 204, 0) });
 
-    // --- Background Mall Wall Props ---
-    // Corrugated security shutters + STARLIGHT MALL entrance
-    this.clickRects.push({ x0: 731, y0: 168, x1: 1016, y1: 459, targetKey: 'h:shutters' });
-    this.targets.set('h:shutters', {
-      key: 'h:shutters',
-      stand: [0.64, 0.13],
-      anchor: new THREE.Vector3(875, 190, 0),
-    });
+    // Painted on the right wall: the shutters, and the door panel beside them
+    const painted = (key: string, [x0, y0, x1, y1]: [number, number, number, number], stand: [number, number]) => {
+      this.clickRects.push({ x0: x0 + dx, y0: y0 + dy, x1: x1 + dx, y1: y1 + dy, targetKey: key });
+      this.targets.set(key, { key, stand: [stand[0] + du, stand[1]], anchor: new THREE.Vector3((x0 + x1) / 2 + dx, y0 + dy - 4, 0) });
+    };
+    painted('h:shutters', [731, 168, 1016, 459], [0.64, 0.13]);
+    painted('h:panel', [1018, 305, 1078, 392], [0.9, 0.12]);
 
-    // Security keypad panel
-    this.clickRects.push({ x0: 1018, y0: 305, x1: 1078, y1: 392, targetKey: 'h:panel' });
-    this.targets.set('h:panel', {
-      key: 'h:panel',
-      stand: [0.9, 0.12],
-      anchor: new THREE.Vector3(1048, 300, 0),
-    });
-
-    // Corner floor lamp obstacle so Tabby walks cleanly around the lamp base
+    // The floor lamp in the corner
     this.obstacles.push({ u: 0.07, v: 0.23, ru: 0.05, rv: 0.05 });
 
-    // The way into the mall's main hall (recessed blush-pink doorway on left wall)
+    // The pink doorway to the main hall, on the left wall
     this.clickRects.push({ x0: 312, y0: 225, x1: 420, y1: 440, exitTo: 'mall' });
-    this.exits.push({
-      to: 'mall',
-      side: 'left',
-      pos: [0.14, 0.56],
-      radius: 0.16,
-      anchor: new THREE.Vector3(366, 218, 0),
-    });
+    this.exits.push({ to: 'mall', side: 'left', pos: [0.14, 0.56], radius: 0.16, anchor: new THREE.Vector3(366, 218, 0) });
   }
 
   // =========================================================================
@@ -1995,33 +1974,94 @@ export class Room3D {
       this.clickRects.push({ x0: box[0], y0: box[1], x1: box[2], y1: box[3], targetKey: key });
       this.targets.set(key, { key, stand: pos, spark, anchor: new THREE.Vector3((box[0] + box[2]) / 2, box[1] - 6, 0), depth: () => y * 0.05 });
     };
+    // Before the theft a rope keeps everybody off the steps, so the whole fountain is in the way.
+    if (!this.phase) {
+      const [u0, v0] = at;
+      this.blocked = (u, v, r) => Math.hypot(u - u0, v - v0) < hall.FOUNTAIN.r + r || hall.mallBlocks(u, v, r);
+    }
     // Only the water is the fountain: a tap on the steps or the platform walks there.
     const water = (x: number, y: number): [number, number, number, number] => [fx + x - 105, fy + y - 38, fx + x + 105, fy + y + 38];
     for (const [x, y] of [[-425, -100], [425, -100], [425, 112]]) {
       const [x0, y0, x1, y1] = water(x, y);
-      this.clickRects.push({ x0, y0, x1, y1, targetKey: 'h:fountain' });
+      for (const targetKey of ['h:fountain', 'h:fountain-basin']) this.clickRects.push({ x0, y0, x1, y1, targetKey });
     }
-    target('h:fountain', water(-425, 112), hall.besideFountain(-0.62, 0.95), fy);
+    for (const key of ['h:fountain', 'h:fountain-basin']) target(key, water(-425, 112), hall.besideFountain(-0.62, 0.95), fy);
 
     const [px, top] = [hall.PAINTING.wide, steps[steps.length - 1][1]];
-    const painting = stand('prop.mall-hall-painting', fx, fy, px, hall.PAINTING.foot[1] * front - top);
-    const tall = (painting.geometry as THREE.PlaneGeometry).parameters.height;
-    this.screens.push({ mesh: painting, y: fy, box: [fx - px * 0.6, fy - top - tall, fx + px * 0.6, fy] });
-    target('h:painting', [fx - px * 0.45, fy - top - tall, fx + px * 0.45, fy - top], hall.besideFountain(0, 0.27), fy);
+    // The painting's case, in its three states: covered up, smashed, and with the painting back in it.
+    let tall = 0;
+    for (const how of ['dark', 'smashed', 'restored']) {
+      const mesh = stand(`prop.case-${how}`, fx, fy, px, hall.PAINTING.foot[1] * front - top);
+      tall = (mesh.geometry as THREE.PlaneGeometry).parameters.height;
+      this.screens.push({ mesh, y: fy, box: [fx - px * 0.6, fy - top - tall, fx + px * 0.6, fy] });
+      this.ownedBy(`x:case-${how}`, mesh);
+    }
+    const caseBox: [number, number, number, number] = [fx - px * 0.45, fy - top - tall, fx + px * 0.45, fy - top];
+    target('h:case-dark', caseBox, hall.besideFountain(0, 1.12), fy);
+    target('h:case-smashed', caseBox, hall.besideFountain(-0.08, 0.27), fy, [fx - px * 0.2, fy - top - tall * 0.45]);
+    const [gx, gy] = [fx + px * 0.17, fy - top - tall * 0.72]; // the jagged edge with something caught on it
+    target('h:broken-glass', [gx - 36, gy - 36, gx + 36, gy + 36], hall.besideFountain(0.12, 0.27), fy);
+    const rope = stand('prop.rope', fx, fy + front + 10, 300, 6);
+    this.ownedBy('x:rope', rope);
 
-    for (const { who, at: [x, y], stand: near, height } of hall.MALL_PEOPLE) {
-      shade(x, y, height * 0.8, 26);
-      this.addActor(who, x, y, height, y * 0.05);
+    // Flags along the balcony, left over from the unveiling
+    const [bx, by, bw] = hall.BUNTING;
+    const flags = this.getArtTexture('wall.bunting');
+    const bunting = this.addFlatSprite(flags, bx, by, bw, bw / (aspectOf(flags) ?? 1), -21);
+    this.ownedBy('h:bunting', bunting);
+    target('h:bunting', hall.BUNTING_TAP, stageToUV((hall.BUNTING_TAP[0] + hall.BUNTING_TAP[2]) / 2, 720), 0);
+
+    // Clawed prints on the floor
+    const [px0, py0] = hall.FOOTPRINTS;
+    const prints = this.getArtTexture('prop.footprints');
+    this.ownedBy('h:footprints', this.addFlatSprite(prints, px0, py0 + 24, 270, 270 / (aspectOf(prints) ?? 1), -9));
+    target('h:footprints', [px0 - 135, py0 - 26, px0 + 135, py0 + 26], stageToUV(px0 + 40, py0 + 50), 0);
+
+    // The robo vacuum: loose before the theft, and on its charger after it
+    const [vx, vy] = hall.VACUUM;
+    const vacuum = stand('prop.robo-vacuum', vx, vy, 96, 14);
+    const home = vacuum.position.clone();
+    let gone = false;
+    this.ownedBy('h:vacuum', vacuum);
+    target('h:vacuum', [vx - 90, vy - 70, vx + 90, vy + 24], stageToUV(vx - 120, vy + 10), vy);
+    this.rounds.push({ key: 'h:vacuum', u: stageToUV(vx, vy)[0], v: stageToUV(vx, vy)[1], r: 0.1 });
+    this.movers.push((_dt, reducedMotion) => {
+      if (gone) return;
+      const a = reducedMotion ? 0 : this.animTime * 0.9 + Math.sin(this.animTime * 1.8) * 0.25;
+      vacuum.position.set(home.x + Math.cos(a) * 45, home.y - Math.sin(a) * 14, (vy + Math.sin(a) * 14) * 0.05);
+      vacuum.userData.foot = vy + Math.sin(a) * 14;
+    });
+    this.zoomAway = async () => {
+      gone = true;
+      const { x: from, y } = vacuum.position;
+      const shape = vacuum.scale.x;
+      await this.tween(1, (k) => (vacuum.scale.x = shape * (Math.abs(Math.cos(k * Math.PI * 4)) * 0.9 + 0.1))); // a spin
+      await this.tween(1.1, (k) => vacuum.position.set(from + 1500 * k * k * k, y + Math.sin(k * 24) * 5, vacuum.position.z));
+    };
+    const [cx, cy] = hall.CHARGER;
+    this.ownedBy('h:vacuum-docked', stand('prop.vacuum-docked', cx, cy, 104, 14));
+    this.rounds.push({ key: 'h:vacuum-docked', u: stageToUV(cx, cy)[0], v: stageToUV(cx, cy)[1], r: 0.08 });
+    target('h:vacuum-docked', [cx - 50, cy - 88, cx + 50, cy + 14], stageToUV(cx - 100, cy + 24), cy);
+
+    // Who is here, and when, is in the scene (src/content/mall.ts).
+    for (const { who, id = who, at: [x, y], up = 0, stand: near, height } of hall.MALL_PEOPLE) {
+      const key = `c:${id}`;
+      const shadow = this.addFlatSprite(this.shadowTex, x, y - up + 13, height * 0.8, 26, up ? -9 : -20);
+      (shadow.material as THREE.MeshBasicMaterial).opacity = 0.45;
+      const group = this.addActor(who, x, y - up, height, y * 0.05, key);
+      group.traverse((o) => (o.userData.foot = y));
+      this.ownedBy(key, shadow);
       const [u, v] = stageToUV(x, y);
-      this.rounds.push({ u, v, r: 0.07 });
-      target(`c:${who}`, [x - height * 0.42, y - height, x + height * 0.42, y], stageToUV(...near), y);
+      this.rounds.push({ key, u, v, r: 0.07 });
+      if (near) target(key, [x - height * 0.36, y - up - height, x + height * 0.36, y - up], near, y);
     }
 
     for (const p of hall.MALL_PROPS) {
       const [x, y] = p.at;
       shade(x, y + 3, p.foot[0] * 2.7, p.foot[1] * 3.4);
       const mesh = stand(p.art, x, y, p.wide, p.foot[1]);
-      this.rounds.push(...hall.footprint(p));
+      this.rounds.push(...hall.footprint(p).map((r) => ({ ...r, key: p.key })));
+      if (p.key) this.ownedBy(p.key, mesh);
       const { height } = (mesh.geometry as THREE.PlaneGeometry).parameters;
       if (height > TABBY_H) this.screens.push({ mesh, y, box: [x - p.wide * 0.4, y - height, x + p.wide * 0.4, y] });
       const box: [number, number, number, number] = [x - p.wide * 0.4, y + p.foot[1] - height * 0.95, x + p.wide * 0.4, y + p.foot[1]];
@@ -2036,21 +2076,21 @@ export class Room3D {
   // =========================================================================
 
   /** A way out of a store. The doorway itself is in the store's own painting. */
-  private addStoreDoor(to: string, side: 'left' | 'right', pos: [number, number], middle?: number): void {
+  private addStoreDoor(to: string, side: 'left' | 'right', pos: [number, number], middle?: number, half = 85): void {
     const [px, y] = uvToStage(...pos);
     const x = middle ?? px;
-    const half = middle ? 85 : 60;
     this.clickRects.push({ x0: x - half, y0: y - 220, x1: x + half, y1: y, exitTo: to });
     // In a long room, a label only shows near its door, or it would hang at the edge of the screen.
-    this.exits.push({ to, side, pos, radius: 0.1, anchor: new THREE.Vector3(x, y - 236, 0), labelWithin: middle ? 0.9 : undefined });
+    this.exits.push({ to, side, pos, radius: 0.1, anchor: new THREE.Vector3(x, y - 236, 0), labelWithin: half === 85 ? 0.9 : undefined });
   }
 
   /** Somebody who stands with their feet at stage (x, y). */
-  private addActor(id: string, x: number, y: number, height: number, z: number): THREE.Group {
+  private addActor(id: string, x: number, y: number, height: number, z: number, key = `c:${id}`): THREE.Group {
     const ent = this.createSpriteEntity(this.getArtTexture(characters[id].sprite), null, height, false);
     ent.group.position.set(x, STAGE_H - y, z);
     this.roomGroup.add(ent.group);
-    this.actors.set(id, ent);
+    this.actors.set(key, ent);
+    this.ownedBy(key, ent.group);
     return ent.group;
   }
 
@@ -2062,8 +2102,10 @@ export class Room3D {
       backdrop: (key) => this.addBackdrop(key),
       sprite: (tex, x, y, w, hgt, z) => this.addFlatSprite(tex, x, y, w, hgt, z),
       actor: (id, x, y, height, z) => this.addActor(id, x, y, height, z),
-      obstacle: ({ u, v }) =>
-        this.obstacles.push({ u: (u[0] + u[1]) / 2, v: (v[0] + v[1]) / 2, ru: (u[1] - u[0]) / 2, rv: (v[1] - v[0]) / 2 }),
+      own: (key, ...objs) => this.ownedBy(key, ...objs),
+      phase: this.phase,
+      obstacle: ({ u, v }, key) =>
+        this.obstacles.push({ key, u: (u[0] + u[1]) / 2, v: (v[0] + v[1]) / 2, ru: (u[1] - u[0]) / 2, rv: (v[1] - v[0]) / 2 }),
       tap: ([x0, y0, x1, y1], targetKey, walk) => this.clickRects.push({ x0, y0, x1, y1, targetKey, walk }),
       target: (key, stand, [x, y], spark, depth) => this.targets.set(key, { key, stand, spark, depth, anchor: new THREE.Vector3(x, y, 0) }),
     };

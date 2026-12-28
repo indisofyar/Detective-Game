@@ -44,6 +44,9 @@ const vec4 SHOPS[6]=vec4[6](vec4(-1351,-1050,236,1),vec4(-1018,-717,236,0),vec4(
 const vec3 SHOP_LIGHT[6]=vec3[6](vec3(.65,.36,.13),vec3(1.08,.36,.85),vec3(.88,.99,1.02),vec3(.66,.48,.2),vec3(1.35,.51,.32),vec3(.3,.95,.9));
 // Which wall each is on: 0 left, 1 back, 2 right. The right wall mirrors the left one.
 const int SHOP_WALL[6]=int[6](0,0,0,1,1,2);
+// How much of it is on: before the theft only Dead Cute is really going, and at night only JUCE.
+const float SHOP_ON[18]=float[18](.5,1.2,.06,.06,.06,.06, 1.,1.,1.,1.,.7,1., .08,.08,.05,.05,1.2,.06);
+float shopOn(int i){ return SHOP_ON[i+6*int(uPhase+.5)]; }
 float shopFoot(float x,int w){ return w==1?656.:1002.-((w==2?1280.-x:x)+1382.)*.3353; }
 /** Straight out from a wall to p: the x it starts from, and how far it is. */
 vec2 shopWall(vec3 p,int w){
@@ -56,7 +59,7 @@ void room(inout vec3 E,inout vec3 A,inout vec3 amb,inout vec3 around){
   vec2 from[3]=vec2[3](shopWall(P,0),shopWall(P,1),shopWall(P,2));
   int near_=S.x<-350.?0:S.x>1630.?2:1; bool wall=!isSprite&&P.z>2.&&abs(from[near_].y)<8.;
   for(int i=0;i<6;i++){
-    vec4 shop=SHOPS[i]; int w=SHOP_WALL[i]; float mid=(shop.x+shop.y)*.5,x=from[w].x,far=from[w].y,sign=w==1?70.:102.; vec3 c=SHOP_LIGHT[i];
+    vec4 shop=SHOPS[i]; int w=SHOP_WALL[i]; float mid=(shop.x+shop.y)*.5,x=from[w].x,far=from[w].y,sign=w==1?70.:102.; vec3 c=SHOP_LIGHT[i]*shopOn(i);
     if(wall){ if(w==near_)E+=c*(band(S.x,shop.x,shop.y,2.)*band(P.z,2.,shop.z,2.)+1.1*exp(-pow((S.x-mid)/sign,2.)-pow((P.z-270.)/24.,2.))); continue; }
     if(far<1.||far>900.)continue;
     float soft=8.+far*.18,f=band(x,shop.x-far*.25,shop.y+far*.25,soft)*exp(-far/190.); if(f<.004)continue;
@@ -70,7 +73,7 @@ void room(inout vec3 E,inout vec3 A,inout vec3 amb,inout vec3 around){
     float q0=max(0.,-o.y/d.y),q1=min(260.,235.-P.z),x0=o.x+d.x*q0,x1=o.x+d.x*q1;
     if(q1<=q0||o.y+d.y*q0>400.||max(x0,x1)<shop.x-30.||min(x0,x1)>shop.y+30.)continue;
     float a=0.; for(int k=0;k<5;k++){ float q=mix(q0,q1,(float(k)+haze)/5.); vec2 at=o+d*q; a+=band(P.z+q,-5.,215.-at.y*.62,20.)*exp(-at.y/150.)*band(at.x,shop.x,shop.y,30.); }
-    A+=SHOP_LIGHT[i]*a/5.*(q1-q0)/260.*.05; }
+    A+=SHOP_LIGHT[i]*shopOn(i)*a/5.*(q1-q0)/260.*.05; }
   // The fountain, lit from under the water
   vec2 mid=vec2(640,1040),size=vec2(606,212); vec3 teal=vec3(.12,.85,.9);
   float water=isSprite?0.:(1.-smoothstep(.9,1.,length((S-mid)/size)))*smoothstep(.12,.25,raw.b-raw.r);
@@ -78,10 +81,11 @@ void room(inout vec3 E,inout vec3 A,inout vec3 amb,inout vec3 around){
   float near=exp(-pow(max(0.,length((P.xy-mid)/size)-.75),2.)*3.2);
   if(water<.5&&near>.01) E+=teal*near*(.13+1.05*caustic(vec2(P.x*.0034+P.z*.002,P.y*.007-P.z*.0035),uTime*.38))*(isFloor?.6:1.);
   A+=teal*.05*halo(vec2(640,1010),520.);
-  // One dusty beam on the covered painting
+  // One dusty beam on the painting's case: off until everyone is called to the fountain
+  float beam=uPhase<.5?.1:uPhase<1.5?1.:.45;
   vec3 L=vec3(900,1290,900),to=vec3(645,1050,60),white=vec3(1.,.93,.78);
-  float k=cone(P,L,to,.028); if(k>0.)E+=white*.85*k*(isFloor?1.:.8+.5*N.x)*sh(P,L);
-  if(abs(S.x-690.)<330.){ float a=0.; AIR(14,560., a+=cone(p,L,to,.03)*dust(p)*(p.z<800.?1.:0.); ) A+=white*a/14.*.13; }
+  float k=cone(P,L,to,.028); if(k>0.)E+=white*.85*beam*k*(isFloor?1.:.8+.5*N.x)*sh(P,L);
+  if(abs(S.x-690.)<330.){ float a=0.; AIR(14,560., a+=cone(p,L,to,.03)*dust(p)*(p.z<800.?1.:0.); ) A+=white*beam*a/14.*.13; }
 }`;
 
 /** Gerald's little island of light in a big dark lobby. */
@@ -95,7 +99,7 @@ void room(inout vec3 E,inout vec3 A,inout vec3 amb,inout vec3 around){
   A+=warm*f*(.2*halo(vec2(555,214),60.)+.06*halo(vec2(555,240),190.));
   // Gerald's screen, changing as he types
   float s=.82+.18*step(.5,noise(vec2(uTime*1.1,8.)))+.06*sin(uTime*5.); vec3 blue=vec3(.35,.75,1.);
-  E+=lamp(vec3(676,474,112),330.,blue*2.*s); A+=blue*s*(.28*halo(vec2(666,356),38.)+.05*halo(vec2(680,350),120.));
+  E+=lamp(vec3(958,568,112),330.,blue*2.*s); A+=blue*s*(.28*halo(vec2(948,450),38.)+.05*halo(vec2(962,444),120.));
   // The doorway to the mall
   float ne=(.92+.08*sin(uTime*2.2))*uNeon; vec3 pink=vec3(1.,.36,.6);
   #define DOOR(p) vec2 q=throughSlant(p,317.,447.,-.34,vec2(-.75,.62)); float d=band(q.x,324.,404.,6.+max(0.,p.y-430.)*.05)*band(q.y,-20.,196.,10.);
@@ -103,8 +107,8 @@ void room(inout vec3 E,inout vec3 A,inout vec3 amb,inout vec3 around){
   if(!isSprite)E+=pink*1.5*ne*band(S.x,318.,398.,4.)*band(S.y,232.,425.,8.)*step(P.y,470.);
   float a=0.; AIR(10,220., DOOR(p) a+=d*dust(p); ) A+=pink*ne*(a/10.*.16+.06*halo(vec2(360,330),130.));
   // The door panel's slow red light: still locked
-  float r=.25+.75*pow(.5+.5*sin(uTime*1.9),3.); vec3 R=vec3(1046,482,140);
-  E+=lamp(R,300.,vec3(1.,.09,.07)*1.8*r); A+=vec3(1.,.1,.12)*r*(.6*halo(vec2(1048,336),12.)+.12*halo(vec2(1048,340),60.));
+  float r=.25+.75*pow(.5+.5*sin(uTime*1.9),3.); vec3 R=vec3(1328,576,140);
+  E+=lamp(R,300.,vec3(1.,.09,.07)*1.8*r); A+=vec3(1.,.1,.12)*r*(.6*halo(vec2(1330,430),12.)+.12*halo(vec2(1330,434),60.));
 }`;
 
 /** Dark in the middle, with the mall's light at one end and the grand doors' lamps at the other. */
@@ -295,10 +299,22 @@ void room(inout vec3 E,inout vec3 A,inout vec3 amb,inout vec3 around){
     A+=vec3(1.,.9,.6)*g*((exp(-k.x/1.6-k.y/9.)+exp(-k.y/1.6-k.x/9.))*1.4+.25*halo(c,18.)); }
 }`;
 
+/** Lamplight for the accusation. Later, only the moon and the crack of light round the meeting room door. */
+const library = `
+void room(inout vec3 E,inout vec3 A,inout vec3 amb,inout vec3 around){
+  bool late=uPhase>1.5; amb=late?vec3(.13,.15,.29):vec3(.36,.3,.3);
+  vec3 warm=vec3(1.,.74,.42),L=vec3(640,470,330); float f=.97+.03*sin(uTime*1.3);
+  if(!late){ E+=lamp(L,1100.,warm*2.1*f)*sh(P,L); A+=warm*f*.05*halo(vec2(640,150),260.); }
+  else {
+    vec3 moon=vec3(.5,.62,1.),M=vec3(330,650,560); E+=moon*1.1*cone(P,M,vec3(660,500,0),.05)*sh(P,M);
+    vec3 D=vec3(985,470,95); E+=lamp(D,420.,warm*1.2*f)*sh(P,D); if(!isSprite)E+=warm*1.4*rect(S,vec2(982,307),vec2(38,48),8.); }
+}`;
+
 export const roomLights: Record<string, RoomLights> = {
   trattoria: { glsl: trattoria },
   mall: { glsl: mall },
   'mall-entrance': { glsl: mallEntrance },
+  library: { glsl: library },
   'luxe-hallway': { glsl: hallway },
   brush: { glsl: brush },
   techcrazee: { glsl: techcrazee },

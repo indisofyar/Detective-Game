@@ -3,21 +3,21 @@ import type { CloseUp } from '../engine/types';
 import { h } from './dom';
 
 // What Tabby is looking at, drawn big behind the dialogue card. Changing from
-// one to a related one (checklist to envelope, reflection to bump) keeps the
+// one to a related one (reflection to bump) keeps the
 // same picture and animates the difference.
+
+const picture = (id: string, alt: string) => h('div', { class: 'cu-picture' }, h('img', { src: artUrl(`closeup.${id}`), alt }));
 
 const views: Record<CloseUp, () => HTMLElement> = {
   checklist: () =>
     h('div', { class: 'cu-podium' },
       h('img', { src: artUrl('closeup.desk'), alt: '' }),
-      h('img', { class: 'cu-envelope', src: artUrl('closeup.envelope'), alt: 'An envelope stamped FINAL NOTICE' }),
       h('img', { class: 'cu-clipboard', src: artUrl('closeup.clipboard'), alt: 'Closing checklist: lights, ovens, till and all guests out, all ticked and signed with a looping O' }),
     ),
-  'final-notice': () => views.checklist(),
-  ottavio: () => h('div', { class: 'cu-portrait' },
-    h('img', { src: artUrl('wall.ottavio'), alt: 'Ottavio, a heron in a waistcoat, holding an old cookbook' }),
-    h('div', { class: 'cu-plaque' }, 'Ottavio'),
-  ),
+  calendar: () => picture('calendar', 'A wall calendar for October. The 17th is circled three times in red pen: “Dinner w/ Bea!!”'),
+  newspaper: () => picture('newspaper', 'A newspaper with the headline “MOANING LIZARD UNVEILED AT STARLIGHT MALL”, over a photo of a very sorrowful lizard in a grand gold frame'),
+  'secret-room': () => picture('secret-room', 'A tiny secret room: an alligator costume on a hook, a remote control labelled VACUUM, a packet of Drowsamba and an insurance claim'),
+  'galleon-open': () => picture('galleon-open', 'The model galleon with its deck lifted off, and the painting rolled up inside the hull'),
   reflection: () =>
     h('div', { class: 'cu-window' },
       h('img', { class: 'cu-self smug', src: artUrl('portrait.tabby.smug'), alt: 'Tabby’s reflection' }),
@@ -27,7 +27,7 @@ const views: Record<CloseUp, () => HTMLElement> = {
   bump: () => views.reflection(),
 };
 
-const sameThing: Partial<Record<CloseUp, CloseUp>> = { 'final-notice': 'checklist', bump: 'reflection' };
+const sameThing: Partial<Record<CloseUp, CloseUp>> = { bump: 'reflection' };
 
 export class CloseUpLayer {
   private el: HTMLElement | null = null;

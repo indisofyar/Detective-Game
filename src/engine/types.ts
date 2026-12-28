@@ -20,6 +20,10 @@ export interface Condition {
   notFlags?: string[];
   words?: string[];
   solved?: string[];
+  /** Photos in her collection. */
+  photos?: string[];
+  /** Talk cards already played, as "conversationId:cardId". */
+  played?: string[];
 }
 
 export type Speaker = 'tabby' | 'narrator' | string; // or a character id
@@ -33,7 +37,8 @@ export interface Line {
   sfx?: SoundKey;
 }
 
-export type RoomMood = 'dinner' | 'dark' | 'normal';
+/** 'morning' is daylight: the room as it was painted, with no lights of its own. */
+export type RoomMood = 'dinner' | 'dark' | 'normal' | 'morning';
 
 /** Both of them (Tabby happy, or mid-moan), Tabby alone (happy, or losing her earring), or just her tail poking out from under the cloth. */
 export type DinnerTable = 'happy' | 'both' | 'waiting' | 'tabby';
@@ -44,10 +49,10 @@ export type Effect = 'blackout' | 'flash' | 'neon' | 'fade-to-black' | 'fade-fro
 export type StoreEffect = 'dance-flash' | 'dance-spin' | 'nudge-box' | 'straighten-box';
 
 /** Things that happen in the restaurant without a caption (Room3D.play). */
-export type Moment = 'earring-drop' | 'duck' | 'cloth-twitch' | 'crawl-out' | 'stretch' | 'glass-tip' | 'glass-smash' | 'neon-buzz';
+export type Moment = 'earring-drop' | 'duck' | 'cloth-twitch' | 'crawl-out' | 'stretch' | 'glass-tip' | 'glass-smash' | 'neon-buzz' | 'vacuum-zoom';
 
 /** Something Tabby holds up close: it fills the screen behind the dialogue (src/ui/closeup.ts). */
-export type CloseUp = 'checklist' | 'final-notice' | 'ottavio' | 'reflection' | 'bump';
+export type CloseUp = 'checklist' | 'reflection' | 'bump' | 'calendar' | 'newspaper' | 'secret-room' | 'galleon-open';
 
 export type Action =
   | { say: Line | Line[] }
@@ -68,8 +73,16 @@ export type Action =
   /** The name of the place, over the room, for a moment. */
   | { placeName: string; sub?: string }
   | { closeUp: CloseUp | null }
-  /** Tabby photographs this for her collection (src/content/photos.ts). Does nothing if she already has. `line` replaces her usual one. */
+  /** The player taps the camera and Tabby photographs this for her collection (src/content/photos.ts). Does nothing if she already has. */
   | { photo: string; line?: Line }
+  /** A tutorial prompt, at the top of the screen for a while. */
+  | { tip: string }
+  /** The camera looks at a stage point at this zoom, or goes back to following Tabby. */
+  | { look: [number, number] | null; zoom?: number }
+  /** Tabby lays her photos out and joins them in pairs (src/content/board.ts), until every pair is found or the player leaves. */
+  | { board: true }
+  /** The player shows a piece of evidence: each answer is a word id or 'photo:<id>', or a list of either that will all do. */
+  | { present: { prompt: string; answer: (string | string[])[]; hint: string } }
   /** Makes the notebook button pulse until it's used. */
   | { pulse: 'notebook' }
   | { wait: number }
@@ -83,6 +96,8 @@ export type Action =
   | { choice: { prompt?: string; options: { label: string; then: Action[] }[] } }
   /** Plays a sound; `wait` holds the next action for that many ms. */
   | { sfx: SoundKey; wait?: number }
+  /** Ends the conversation this card belongs to. */
+  | { leave: true }
   | { end: true };
 
 // World coordinates: every scene is a strip 720px tall and `width` px wide
@@ -106,13 +121,16 @@ export interface Hotspot {
 
 export interface CharacterPlacement {
   character: string;
+  /** Tells two placements of one character in a room apart. Its key in the room is c:<id>. The character's own id if left out. */
+  id?: string;
   /** Where their feet are, in world px. */
   at: [number, number];
   /** Drawn height in px at the front of the floor. */
   height: number;
   facing?: 'left' | 'right';
   when?: Condition;
-  conversation: string;
+  /** Left out for someone who is only there for a cut scene. */
+  conversation?: string;
 }
 
 export interface Exit {
@@ -154,9 +172,49 @@ export interface Scene {
   spawn: [number, number];
   /** Run once, the first time the player enters. */
   onFirstEnter?: Action[];
+  /**
+   * Story moments. Whenever nothing else is going on, the first one that hasn't been
+   * played and whose condition holds plays, then the next. One that's cut short by
+   * closing the game plays again from its start. A goto must be its last action.
+   */
+  events?: SceneEvent[];
+  /** When to show the room's drawings that aren't a hotspot or a character, by their key in the room ('x:<name>'). */
+  show?: Record<string, Condition>;
   hotspots: Hotspot[];
   characters: CharacterPlacement[];
   exits: Exit[];
+}
+
+export interface SceneEvent {
+  id: string;
+  when: Condition;
+  /** Hides the buttons while it plays. */
+  cinematic?: boolean;
+  then: Action[];
+}
+
+export interface QuestStep {
+  label: string;
+  done: Condition;
+  /** Only listed until it's done, for a nudge toward something that was missed. */
+  nudge?: boolean;
+}
+
+/** Something to do, shown under the name of the place and on the Quests page of the notebook. */
+export interface Quest {
+  id: string;
+  title: string;
+  start: Condition;
+  /** Left out when it's done once every step is. */
+  done?: Condition;
+  steps?: QuestStep[];
+}
+
+/** Two pieces of evidence that belong together: word ids, or 'photo:<id>'. */
+export interface EvidencePair {
+  id: string;
+  items: [string, string];
+  then: Action[];
 }
 
 export interface Character {

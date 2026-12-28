@@ -2,11 +2,12 @@ import { artUrl } from '../content/art';
 import { characters } from '../content/characters';
 import { deductions } from '../content/deductions';
 import { photoById, photos } from '../content/photos';
-import { coldOpen, scenes } from '../content/scenes';
+import { quests } from '../content/quests';
+import { scenes } from '../content/scenes';
 import { voices } from '../content/sounds';
 import { wordById } from '../content/words';
-import { check, clearSave, giveWords, photoSentenceId, save, setFlag, takePhoto, type GameState } from '../engine/state';
-import type { Action, CharacterPlacement, Effect, Exit, Hotspot, Line, RoomMood, Scene } from '../engine/types';
+import { check, clearSave, giveWords, openQuests, photoSentenceId, questDone, save, setFlag, takePhoto, type GameState } from '../engine/state';
+import type { Action, CharacterPlacement, Effect, Exit, Hotspot, Line, RoomMood, Scene, SceneEvent } from '../engine/types';
 import { chapterColumns } from './chapters';
 import { h, nextTap, reducedMotion, toStagePoint, wait } from './dom';
 import { clampToFloor, STAGE_H, STAGE_W, walkStep } from './floor';
@@ -15,6 +16,7 @@ import { paintedClock } from './clock';
 import { namePlate, paperSheet } from './paper';
 import { roundPortrait } from './portrait';
 import { CloseUpLayer } from './closeup';
+import { Board, present } from './evidence';
 import { Notebook, photoPrint } from './notebook';
 import type { ScreenBox } from './cutouts';
 import { Room3D } from './room3d';
@@ -70,6 +72,8 @@ export class Game {
   private hovered: Target | null = null;
   private lastFrame = 0;
   private exiting = false;
+  /** The story moment that's playing, if any. */
+  private event: SceneEvent | null = null;
   private promptKey: string | null = null;
 
   /** `visit`: opened at one room from the chapter list, so the player's own save is left alone. */
@@ -83,6 +87,7 @@ export class Game {
     this.notebook = new Notebook(this);
     this.talk = new Talk(this);
     for (const d of deductions) if (check(state, d.when)) this.seenCases.add(d.id);
+    this.syncQuests(false); // what's already under way or done isn't news
 
     this.viewport.addEventListener('click', (e) => this.onTapWorld(e));
     this.viewport.addEventListener('pointermove', (e) => this.onMouseMove(e));
@@ -96,21 +101,12 @@ export class Game {
     return scenes[this.state.scene];
   }
 
-  async start(isNewGame: boolean): Promise<void> {
+  async start(): Promise<void> {
     const savedPos = this.state.pos;
     // Old saves may hold a spot that's no longer on this room's floor.
     const onFloor = savedPos && Math.hypot(...clampToFloor(Room3D.floorFor(this.state.scene), ...savedPos).map((c, i) => c - savedPos[i])) < 0.04;
-    const valid3D = onFloor ? savedPos : undefined;
-    const initialMood: RoomMood | undefined = isNewGame && this.state.scene === 'trattoria' ? 'dinner' : undefined;
-    this.loadCurrentScene(valid3D, initialMood);
+    this.loadCurrentScene(onFloor ? savedPos : undefined);
     requestAnimationFrame((t) => this.frame(t));
-    if (isNewGame) {
-      this.busy = true;
-      this.stage.classList.add('cinematic');
-      await this.run(coldOpen);
-      this.stage.classList.remove('cinematic');
-      this.busy = false;
-    }
     await this.enterScene();
   }
 
@@ -120,7 +116,10 @@ export class Game {
     for (const a of actions) {
       if ('say' in a) await this.say(Array.isArray(a.say) ? a.say : [a.say]);
       else if ('give' in a) this.give(a.give);
-      else if ('flag' in a) setFlag(this.state, a.flag);
+      else if ('flag' in a) {
+        setFlag(this.state, a.flag);
+        this.render(); // who and what is in the room may hang on it
+      }
       else if ('goto' in a) await this.goto(a.goto);
       else if ('talk' in a) {
         this.talkOpen = true;
@@ -136,6 +135,11 @@ export class Game {
       else if ('closeUp' in a) this.closeUp.show(a.closeUp);
       else if ('photo' in a) await this.document(a.photo, a.line);
       else if ('pulse' in a) this.pulseNotebook();
+      else if ('tip' in a) this.tip(a.tip);
+      else if ('look' in a) this.room.lookAt(a.look, a.zoom);
+      else if ('board' in a) await new Board(this).open();
+      else if ('present' in a) await present(this, a.present);
+      else if ('leave' in a) this.talk.leave();
       else if ('photoReel' in a) await this.photoReel(a.photoReel);
       else if ('title' in a) await this.titleCard(a.title, a.sub);
       else if ('textCard' in a) await this.textCard(a.textCard, a.sub, a.style, a.hold);
@@ -172,7 +176,29 @@ export class Game {
     this.renderHud();
   }
 
+  /** Notes which quests have started, moved on or finished since the last time, and says so. */
+  private syncQuests(announce = true): void {
+    const { state } = this;
+    const news = (flag: string, title: string, text: string, sfx?: 'word.new' | 'case.solved') => {
+      if (state.flags.includes(flag)) return;
+      setFlag(state, flag);
+      if (!announce) return;
+      if (sfx) sound.play(sfx);
+      this.toast(title, [text], 'quest');
+    };
+    for (const q of quests) {
+      if (!check(state, q.start)) continue;
+      const done = questDone(state, q);
+      if (!done) news(`quest:${q.id}`, 'New quest', q.title, 'word.new');
+      if (state.flags.includes(`quest:${q.id}`) || !announce) {
+        for (const step of q.steps ?? []) if (!step.nudge && !done && check(state, step.done)) news(`quest:${q.id}:${step.label}`, 'Quest step', step.label);
+      }
+      if (done) news(`quest-done:${q.id}`, 'Quest complete', q.title, 'case.solved');
+    }
+  }
+
   persist(): void {
+    this.syncQuests();
     this.state.pos = [Number(this.room.pos.x.toFixed(2)), Number(this.room.pos.y.toFixed(2))];
     if (!this.visit) save(this.state);
     this.renderHud();
@@ -238,16 +264,24 @@ export class Game {
     el.textContent = text;
   }
 
-  toast(title: string, items: string[]): void {
+  /** A tutorial prompt: it stays up long enough to read. */
+  private tip(text: string): void {
+    this.toast('Tip', [text], 'tip', 7000);
+  }
+
+  toast(title: string, items: string[], kind: 'word' | 'quest' | 'tip' = 'word', stay = 2800): void {
+    // Two at a time, or a busy moment buries the room. Tips stay.
+    const others = [...this.toastEl.querySelectorAll('.toast:not(.tip)')];
+    if (others.length > 1) others[0].remove();
     const t = h(
       'div',
-      { class: 'toast' },
+      { class: `toast ${kind}` },
       h('div', { class: 'toast-title' }, title),
       h('div', { class: 'toast-items' }, ...items.map((s) => h('span', { class: 'chip' }, s))),
     );
     this.toastEl.append(t);
-    setTimeout(() => t.classList.add('out'), 2800);
-    setTimeout(() => t.remove(), 3400);
+    setTimeout(() => t.classList.add('out'), stay);
+    setTimeout(() => t.remove(), stay + 600);
   }
 
   // ------------------------------------------------------------------ scenes
@@ -258,21 +292,22 @@ export class Game {
     this.keys.clear();
     this.viewport.classList.add('fade');
     await wait(reducedMotion() ? 0 : 260);
-    const spawn = this.room.spawnForScene(sceneId, this.state.scene);
+    const spawn = this.room.spawnForScene(sceneId, this.state.scene, this.state.flags.includes('morning'));
     this.state.scene = sceneId;
     this.loadCurrentScene(spawn);
     this.persist();
     this.viewport.classList.remove('fade');
-    await this.enterScene();
+    // If this happened in the middle of something, whoever started it carries on with the story when it's over.
+    if (!this.event) await this.enterScene();
   }
 
-  private loadCurrentScene(spawn?: [number, number], mood?: RoomMood): void {
+  private loadCurrentScene(spawn?: [number, number]): void {
     const s = this.scene;
-    const lightsOut = this.state.flags.includes('lights-out');
-    const showGerald = s.characters.some((c) => c.character === 'gerald' && check(this.state, c.when));
-    const effectiveMood: RoomMood = mood ?? (s.id === 'trattoria' ? 'dark' : 'normal');
-    this.room.loadScene(s, { spawn, lightsOut, showGerald, mood: effectiveMood });
-    this.syncStageMood(lightsOut ? 'dark' : effectiveMood);
+    const has = (flag: string) => this.state.flags.includes(flag);
+    const mood: RoomMood = s.id === 'trattoria' ? (has('woke') ? 'dark' : 'dinner') : has('morning') ? 'morning' : 'normal';
+    const phase = has('night') ? 2 : has('theft') ? 1 : 0;
+    this.room.loadScene(s, { spawn, mood, phase });
+    this.syncStageMood(mood);
     this.render();
   }
 
@@ -302,6 +337,32 @@ export class Game {
         this.render();
       }
     }
+    await this.settle();
+  }
+
+  /** Plays the story moments that are due, one after another. Call it whenever something has just finished. */
+  async settle(): Promise<void> {
+    if (this.event) return;
+    const due = () => this.scene.events?.find((e) => !this.state.flags.includes(`event:${e.id}`) && check(this.state, e.when));
+    for (let e = due(); e; e = due()) {
+      this.event = e;
+      this.busy = true;
+      this.goal = null;
+      this.keys.clear();
+      this.stage.classList.toggle('cinematic', !!e.cinematic);
+      const moves = e.then.findIndex((a) => 'goto' in a);
+      const before = moves < 0 ? e.then : e.then.slice(0, moves);
+      await this.run(before);
+      setFlag(this.state, `event:${e.id}`);
+      const from = this.scene;
+      if (moves >= 0) await this.run(e.then.slice(moves));
+      this.persist();
+      this.stage.classList.remove('cinematic');
+      this.busy = false;
+      this.event = null;
+      this.render();
+      if (moves >= 0 || this.scene !== from) return this.enterScene();
+    }
   }
 
   render(): void {
@@ -320,12 +381,14 @@ export class Game {
       if (!shown) continue;
       this.targets.push(this.hotspotTarget(hs));
     }
+    for (const [key, when] of Object.entries(s.show ?? {})) this.room.setTargetVisible(key, check(this.state, when));
     // Tabby pockets the earring when she looks under the table.
     this.room.setTargetVisible('x:earring', !this.state.flags.includes('has-earring'));
     this.room.setTargetVisible('x:puddle', this.state.flags.includes('glass-pushed'));
     for (const c of s.characters) {
-      if (!check(this.state, c.when)) continue;
-      this.targets.push(this.actorTarget(c));
+      const shown = check(this.state, c.when);
+      this.room.setTargetVisible(`c:${c.id ?? c.character}`, shown);
+      if (shown && c.conversation) this.targets.push(this.actorTarget(c, c.conversation));
     }
 
     // Little glints on everything Tabby can look at (the tutorial says "tap anything that sparkles").
@@ -366,19 +429,24 @@ export class Game {
     };
   }
 
-  private actorTarget(c: CharacterPlacement): Target {
+  private actorTarget(c: CharacterPlacement, conversation: string): Target {
     const ch = characters[c.character];
     return {
-      key: `c:${c.character}`,
+      key: `c:${c.id ?? c.character}`,
       label: ch.name,
       verb: 'Talk',
-      use: () => this.talkTo(c.conversation),
+      use: () => this.talkTo(conversation),
     };
   }
 
   renderHud(): void {
+    const quest = openQuests(this.state, quests).at(-1);
+    const step = quest?.steps?.find((q) => !check(this.state, q.done));
     this.hudEl.replaceChildren(
-      h('div', { class: 'place' }, this.scene.name),
+      h('div', { class: 'where' },
+        h('div', { class: 'place' }, this.scene.name),
+        quest ? h('div', { class: 'quest-line' }, h('b', {}, quest.title), step ? h('span', {}, step.label) : '') : '',
+      ),
       h(
         'div',
         { class: 'hud-buttons' },
@@ -741,6 +809,7 @@ export class Game {
       this.busy = false;
     }
     this.render();
+    await this.settle();
   }
 
   private async useExit(exit: Exit): Promise<void> {
@@ -763,6 +832,7 @@ export class Game {
       this.busy = false;
     }
     this.exiting = false;
+    await this.settle();
   }
 
   async talkTo(conversation: string): Promise<void> {
@@ -864,7 +934,8 @@ export class Game {
     const photo = photoById.get(id);
     if (!photo) throw new Error(`No photo "${id}"`);
     if (this.state.photos.includes(id)) return;
-    await this.say([line ?? { who: 'tabby', text: 'I better document this.' }]);
+    if (line) await this.say([line]);
+    await this.pressCamera();
     takePhoto(this.state, id);
     this.persist();
     const motion = !reducedMotion();
@@ -891,6 +962,20 @@ export class Game {
     this.notebook.openAt('photos');
     this.notebookUnseen = true;
     this.renderHud();
+  }
+
+  /** The camera button: the player takes the photo. */
+  private pressCamera(): Promise<void> {
+    return new Promise((resolve) => {
+      const btn = h('button', { class: 'camera-btn', 'aria-label': 'Take a photo' }, cameraIcon(), h('span', {}, 'Take a photo'));
+      const layer = h('div', { class: 'camera-layer' }, h('div', { class: 'viewfinder', 'aria-hidden': 'true' }), btn);
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        layer.remove();
+        resolve();
+      });
+      this.overlayEl.append(layer);
+    });
   }
 
   private pulseNotebook(): void {
@@ -995,7 +1080,7 @@ export class Game {
     const end = h(
       'div',
       { class: 'end-screen' },
-      h('div', { class: 'title-big neon-text' }, 'To be continued…'),
+      h('div', { class: 'title-big neon-text' }, 'THE END'),
       h('p', {}, 'Thanks for playing.'),
       h('p', { class: 'muted' }, `Words found: ${this.state.words.length}. Photos explained: ${photos.filter((p) => this.state.solved.includes(photoSentenceId(p.id))).length} of ${photos.length}.`),
       h(
@@ -1024,6 +1109,8 @@ const svgIcon = (path: string) => {
   s.innerHTML = path;
   return s;
 };
+const cameraIcon = () =>
+  svgIcon('<path d="M4 8h4l1.5-2.5h5L16 8h4v11H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.4" fill="none" stroke="currentColor" stroke-width="1.8"/>');
 const pauseIcon = () => svgIcon('<path d="M8 5v14M16 5v14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>');
 const notebookIcon = () =>
   svgIcon('<path d="M6 3h12v18H6z M9 3v18 M11 8h5 M11 12h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>');

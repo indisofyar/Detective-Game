@@ -9,6 +9,7 @@ the size the game expects. What happens depends on the target:
   b3/*.png (props)    green screen cut out, trimmed, scaled to fill edge to edge;
                       refused if its shape is more than 8% off, since it would look squashed
   characters/*.png    green screen cut out, trimmed, scaled to fit, standing on the bottom edge
+  figures/*.webp      the same, with the cream sticker outline of the room standees added
 
 Needs Pillow and numpy.
 """
@@ -34,6 +35,18 @@ def cut_out(im):
     return out
 
 
+def sticker(im, w, h, edge=6):
+    """Fits a character on a w x h canvas with a cream outline all the way round."""
+    k = min((w - edge * 2) / im.width, (h - edge * 2) / im.height)
+    im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+    canvas = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    canvas.paste(im, ((w - im.width) // 2, h - edge - im.height))
+    shape = canvas.getchannel('A').filter(ImageFilter.MaxFilter(edge * 2 + 1)).filter(ImageFilter.GaussianBlur(1))
+    backing = Image.new('RGBA', (w, h), (251, 245, 232, 255))
+    backing.putalpha(shape)
+    return Image.alpha_composite(backing, canvas)
+
+
 def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
@@ -55,6 +68,10 @@ def main():
         if not box:
             sys.exit('Nothing left after cutting out the background.')
         im = im.crop(box)
+        if dest.parent.name == 'figures':
+            sticker(im, w, h).save(dest, quality=90)
+            print(f'{dest}  {w} x {h}')
+            return
         if dest.parent.name == 'characters':
             k = min(w / im.width, h / im.height)
             im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)

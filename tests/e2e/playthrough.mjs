@@ -101,6 +101,8 @@ async function use(key) {
     return null;
   }, key);
   if (problem) await fail(problem);
+  // The thing is only where it will be tapped once the camera has moved to Tabby.
+  await waitFor('the camera to reach Tabby', () => { const { camSnap, camMove } = window.__game.room; return !camSnap && !camMove; });
   await page.waitForTimeout(350);
   const at = await page.evaluate((key) => {
     const { room } = window.__game;

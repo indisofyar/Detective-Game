@@ -86,6 +86,13 @@ void room(inout vec3 E,inout vec3 A,inout vec3 amb,inout vec3 around){
   vec3 L=vec3(900,1290,900),to=vec3(645,1050,60),white=vec3(1.,.93,.78);
   float k=cone(P,L,to,.028); if(k>0.)E+=white*.85*beam*k*(isFloor?1.:.8+.5*N.x)*sh(P,L);
   if(abs(S.x-690.)<330.){ float a=0.; AIR(14,560., a+=cone(p,L,to,.03)*dust(p)*(p.z<800.?1.:0.); ) A+=white*beam*a/14.*.13; }
+  // The beam misses the people round the fountain, so after the theft each of them has a soft glow of their own
+  if(uPhase>.5&&uPhase<1.5){
+    vec3 cosy=vec3(1.,.86,.66);
+    if(isPerson)E+=cosy*(.5+.5*pow(1.-people(S.x,S.y,2.6),1.5));
+    else {
+      A+=cosy*.12*mix(people(S.x,S.y,5.),people(S.x,S.y,6.),.45);
+      if(isFloor){ float f=0.; for(int i=0;i<4;i++)f+=people(S.x,S.y-14.-float(i)*16.,4.6); E+=cosy*.24*f; } } }
 }`;
 
 /** Gerald's little island of light in a big dark lobby. */

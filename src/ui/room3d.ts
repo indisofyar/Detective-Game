@@ -2044,12 +2044,13 @@ export class Room3D {
     target('h:vacuum-docked', [cx - 50, cy - 88, cx + 50, cy + 14], stageToUV(cx - 100, cy + 24), cy);
 
     // Who is here, and when, is in the scene (src/content/mall.ts).
-    for (const { who, id = who, at: [x, y], up = 0, stand: near, height } of hall.MALL_PEOPLE) {
+    for (const { who, id = who, at: [x, y], up = 0, stand: near, height, flip } of hall.MALL_PEOPLE) {
       const key = `c:${id}`;
       const shadow = this.addFlatSprite(this.shadowTex, x, y - up + 13, height * 0.8, 26, up ? -9 : -20);
       (shadow.material as THREE.MeshBasicMaterial).opacity = 0.45;
       const group = this.addActor(who, x, y - up, height, y * 0.05, key);
       group.traverse((o) => (o.userData.foot = y));
+      if (flip) group.scale.x = -1;
       this.ownedBy(key, shadow);
       const [u, v] = stageToUV(x, y);
       this.rounds.push({ key, u, v, r: 0.07 });
@@ -2091,6 +2092,7 @@ export class Room3D {
     this.roomGroup.add(ent.group);
     this.actors.set(key, ent);
     this.ownedBy(key, ent.group);
+    ent.mesh.userData.isPerson = true;
     return ent.group;
   }
 

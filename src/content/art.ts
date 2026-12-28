@@ -33,7 +33,6 @@ export const art = {
   'prop.mall-hall-palm': 'art/mall/palm.png',
   'prop.mall-hall-bench': 'art/mall/bench.png',
   'prop.mall-hall-directory': 'art/mall/directory.png',
-  'prop.mall-hall-lamp': 'art/mall/globe-lamp.png',
   'prop.mall-hall-bin': 'art/mall/bin.png',
 
   // B3 depth-sorted isometric foreground prop cutouts (transparent PNG)

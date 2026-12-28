@@ -39,7 +39,6 @@ uniform float uPhase; // 0 before the theft, 1 the investigation, 2 the night
 vec3 P, N, raw;
 vec2 S;
 bool isFloor, isSprite, isPerson;
-uniform float uLook; uniform vec4 uSpeaker;
 const float DEEP=2.6; // the floor is drawn foreshortened by this much
 
 float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
@@ -56,7 +55,7 @@ float dust(vec3 p){ return .65+.7*noise(vec2(p.x*.02+uTime*.12,(p.y-p.z)*.02-uTi
 
 /** The shapes that cast shadows, at a stage point: x everything but Tabby, y Tabby. A higher blur is softer. */
 vec2 shape(float x,float y,float blur){ vec2 q=(vec2(x,y)-uCastView.xy)/uCastView.zw; return textureLod(uCast,vec2(q.x,1.-q.y),blur).rg; }
-/** How much of the people drawn round a stage point there is. */
+/** How much of a person (Tabby too) is drawn round a stage point. */
 float people(float x,float y,float blur){ vec2 q=(vec2(x,y)-uCastView.xy)/uCastView.zw; return textureLod(uCast,vec2(q.x,1.-q.y),blur).b; }
 /** How much light from L reaches p past Tabby: 1 is all of it. */
 float shTabby(vec3 p,vec3 L){

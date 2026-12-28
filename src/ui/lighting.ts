@@ -109,8 +109,6 @@ export class Lighting {
     uFlash: { value: 0 },
     uPhase: { value: 0 },
     uTime: { value: 0 },
-    uLook: { value: 0 },
-    uSpeaker: { value: new THREE.Vector4() },
   };
 
   /** `shadow` is the picture of the soft shadows drawn under things: part of the floor, not a standing thing. */
@@ -184,9 +182,6 @@ export class Lighting {
     u.uNeon.value = state.neon;
     u.uFlash.value = state.flash;
     u.uPhase.value = state.phase;
-    const dbg = window as unknown as { __look?: number; __speaker?: number[] };
-    u.uLook.value = dbg.__look ?? 0;
-    u.uSpeaker.value.set(...((dbg.__speaker ?? [0, 0, 0, 0]) as [number, number, number, number]));
 
     // Sort everything drawn into what it is
     const flat: THREE.Mesh[] = []; // the painting, the pictures on its walls, soft shadows

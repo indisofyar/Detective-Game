@@ -46,6 +46,12 @@ The third argument is the height to scale to (720 for sprites, 600 for
 portraits). Add `sig` as a fourth argument to clear a signature in the bottom
 corner.
 
+## The Moaning Lizard
+
+The painting itself is `tools/moaning-lizard.jpeg` (made in Gemini). It is seen in
+three pictures: the newspaper, the mended case and the open galleon. To change it,
+swap that file and run `python3 tools/moaning-lizard.py tools/moaning-lizard.jpeg`.
+
 ## The look that isn't in the pictures
 
 Grain, vignette, halation glow, the neon glow at the end, colours and fonts live

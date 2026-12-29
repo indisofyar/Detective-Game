@@ -54,7 +54,7 @@ const gathered: Action[] = [
     { who: 'gerald', text: 'Help with what?' },
     { who: 'tabby', text: 'Finding out who did this. We’re all stuck here till nine anyway. I’m a detective.' },
     { who: 'zoe', text: 'Are you?' },
-    { who: 'tabby', mood: 'smug', text: 'I am now' },
+    { who: 'tabby', mood: 'smug', text: 'Yes I am, and a fine one too.' },
     { who: 'narrator', text: 'The crowd looks on uncertainly, but no one says anything. Montegro eyes the room pensively.' },
     { who: 'montegro', text: 'Well, I for one am happy for you to help. Please help us gather evidence.' },
     { who: 'montegro', text: 'All of you, head in your respective stores and see if you can find anything. There has to be some evidence showing who did this!' },

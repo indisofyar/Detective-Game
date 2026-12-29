@@ -132,7 +132,7 @@ export const finale: SceneEvent[] = [
     { flag: 'finale' },
     { look: [640, 900], zoom: 1.15 },
     { wait: 1600 },
-    { say: { who: 'narrator', text: 'Tabby looks back at the Moaning Lizard, unrolled and back in its gold frame. It looks just a little less sorrowful.' } },
+    { say: { who: 'narrator', text: 'Tabby looks back at the Moaning Lizard, unrolled and back in its gold frame. It looks just a little more pleased with itself.' } },
     { effect: 'fade-to-black' },
     { end: true },
   ]),

@@ -346,8 +346,8 @@ if (plays('night')) {
   await picture('toaster', '28-police');
   await stopAt('Boy, do I have a story');
   await picture('story', '29-bea');
-  await stopAt('less sorrowful');
-  await picture('sorrowful', '30-restored');
+  await stopAt('pleased with itself');
+  await picture('pleased', '30-restored');
   await waitFor('THE END', () => document.querySelector('.end-screen'), null, 60000);
   await shot('31-the-end');
 }

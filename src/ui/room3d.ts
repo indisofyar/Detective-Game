@@ -416,6 +416,11 @@ export class Room3D {
     this.applyLightingState();
   }
 
+  /** True while the room is lit for the night: the labels turn dark to match. */
+  get dark(): boolean {
+    return this.lit && !this.lighting.day;
+  }
+
   /** True while the room's own lights are on (room-lights.ts). At dinner it is lit by its warm glow alone. */
   get lit(): boolean {
     return this.lighting.ready && this.mood !== 'dinner' && this.mood !== 'morning' && !this.lightsOut;

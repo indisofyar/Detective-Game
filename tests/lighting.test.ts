@@ -8,8 +8,8 @@ import { RESTAURANT_FLOOR } from '../src/ui/restaurant';
 import { storeFloors } from '../src/ui/store-floors';
 
 describe('room lighting', () => {
-  it('lights every room but the office, which is in daylight', () => {
-    expect(Object.keys(roomLights).sort()).toEqual(Object.keys(scenes).filter((id) => id !== 'owlgilvy').sort());
+  it('lights every room', () => {
+    expect(Object.keys(roomLights).sort()).toEqual(Object.keys(scenes).sort());
     expect(roomLights[mall.id]).toBeDefined();
   });
 

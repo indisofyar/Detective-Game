@@ -69,7 +69,7 @@ describe('the mall', () => {
 
 describe('the rooms off the mall', () => {
   it('have a floor each, and it fits the screen, except the long hallway', () => {
-    expect(Object.keys(storeFloors).sort()).toEqual([...Object.values(scenes).filter((s) => s.contained).map((s) => s.id), 'luxe-hallway', 'mall-entrance'].sort());
+    expect(Object.keys(storeFloors).sort()).toEqual([...Object.values(scenes).filter((s) => s.contained).map((s) => s.id), 'luxe-hallway', 'mall-entrance', 'owlgilvy'].sort());
     for (const [id, f] of Object.entries(storeFloors)) {
       if (!f.points) continue; // the main entrance is a plain rectangle
       for (const [x, y] of f.points.map(([u, v]) => uvToStage(u, v))) expect(x >= 0 && y >= 0 && x <= f.bounds.x1 && f.bounds.x1 === (id === 'luxe-hallway' ? 1680 : STAGE_W) && y <= STAGE_H, id).toBe(true);

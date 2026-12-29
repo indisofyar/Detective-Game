@@ -167,6 +167,11 @@ export class Lighting {
     return this.room !== null && !this.broken;
   }
 
+  /** True if the room it lights is in daylight. */
+  get day(): boolean {
+    return !!this.room && !!roomLights[this.room].day;
+  }
+
   /** Draws the scene lit. Things marked userData.overlay go on top, unlit. */
   render(scene: THREE.Scene, camera: THREE.OrthographicCamera, state: LightState, dt: number): void {
     const { renderer, uniforms: u } = this;

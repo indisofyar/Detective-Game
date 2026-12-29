@@ -561,23 +561,23 @@ function buildSecurityRoom(kit: StoreKit): StoreRoom {
 
 function buildOwlgilvy(kit: StoreKit): StoreRoom {
   const r = room(kit, 'owlgilvy');
-  r.painted('bus-timetable', [275, 150, 395, 272], [400, 440]);
-  r.painted('bookshelf', [417, 136, 580, 394], [500, 425]);
-  r.painted('calendar', [608, 140, 693, 262], [650, 410]);
-  r.painted('newspaper', [708, 278, 772, 318], [745, 425]);
+  r.painted('bus-timetable', [287, 143, 385, 245], [410, 430]);
+  r.painted('bookshelf', [423, 121, 575, 362], [500, 400]);
+  r.painted('calendar', [612, 142, 668, 225], [640, 390]);
+  r.painted('newspaper', [709, 252, 764, 290], [735, 395]);
   // Along the curve under the window, and in the bend by the way out
-  r.props.place('prop.owl-cabinet', 176, 498, 100);
-  r.props.place('prop.owl-copier', 318, 448, 122);
-  r.props.place('prop.owl-boxes', 1085, 556, 82);
+  r.props.place('prop.owl-cabinet', 172, 486, 92);
+  r.props.place('prop.owl-copier', 318, 428, 116);
+  r.props.place('prop.owl-boxes', 1092, 540, 80);
   // Tabby's own desk, in the middle of the room, under a lot of paper
-  const desk = r.props.place('prop.owl-desk', 610, 590, 290, 0.31);
-  r.props.place('prop.owl-chair', 762, 588, 88);
-  r.thing('lanyard', desk, [440, 540], [0, 0, 0.34, 0.42]);
-  r.thing('client-folder', desk, [480, 470], [0.3, 0.24, 0.58, 0.46]);
-  const camera = r.props.ride('prop.owl-camera', desk.i, 676, 414, 60);
+  const desk = r.props.place('prop.owl-desk', 610, 590, 245, 0.31);
+  r.props.place('prop.owl-chair', 738, 602, 82);
+  r.thing('lanyard', desk, [460, 560], [0, 0, 0.34, 0.42]);
+  r.thing('client-folder', desk, [500, 480], [0.3, 0.24, 0.58, 0.46]);
+  const camera = r.props.ride('prop.owl-camera', desk.i, 666, 441, 50);
   kit.own('h:camera', camera.mesh);
-  r.thing('camera', camera, [790, 480]);
-  return { ...r.done('right', [1040, 450], [440, 470]), doorX: 1077 };
+  r.thing('camera', camera, [780, 500]);
+  return { ...r.done('right', [1040, 425], [440, 500]), doorX: 1077 };
 }
 
 // =========================================================================

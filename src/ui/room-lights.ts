@@ -330,11 +330,11 @@ void room(inout vec3 E,inout vec3 A,inout vec3 amb,inout vec3 around){
   else if(isSprite)E+=sun*(.12+.42*max(0.,-N.x))*(.4+.6*near);
   else E+=sun*.3;
   // Dust in the light from the window
-  float a=0.; AIR(12,260., vec2 q=vec2(p.x-(p.y-400.)*1.3,p.z+(p.y-400.)*.62); a+=band(q.x,110.,235.,14.)*band(q.y,85.,235.,14.)*step(400.,p.y)*dust(p); )
+  float a=0.; AIR(12,260., vec2 q=vec2(p.x-(p.y-372.)*1.3,p.z+(p.y-372.)*.62); a+=band(q.x,110.,235.,14.)*band(q.y,85.,235.,14.)*step(372.,p.y)*dust(p); )
   A+=sun*a/12.*.2;
   // The lamp behind his office door, and now and then someone walking past it
   float by=1.-.35*smoothstep(.8,.95,sin(uTime*.35)); vec3 gold=vec3(1.,.78,.36);
-  if(!isSprite)A+=gold*by*(.12*rect(S,vec2(933,226),vec2(28,40),6.)+.07*halo(vec2(933,226),110.))*smoothstep(.25,.7,raw.r); // not over the owl on the glass
+  if(!isSprite)A+=gold*by*(.12*rect(S,vec2(933,201),vec2(28,39),6.)+.07*halo(vec2(933,201),110.))*smoothstep(.25,.7,raw.r); // not over the owl on the glass
 }`;
 
 export const roomLights: Record<string, RoomLights> = {

@@ -7,6 +7,12 @@ import { HALF_H, HALF_W, STAGE_H, STAGE_W, stageToUV, type FloorPlan } from './f
 const HALLWAY_LONG = 1680;
 
 const outlines: Record<string, [number, number][]> = {
+  // A speech bubble, for a PR firm
+  owlgilvy: [
+    [75, 486], [102, 448], [147, 410], [198, 384], [256, 373], [422, 371], [1011, 374], [1088, 398],
+    [1146, 442], [1166, 474], [1152, 531], [1101, 570], [1024, 598], [947, 607], [525, 602], [262, 673],
+    [328, 605], [237, 598], [160, 570], [102, 534],
+  ],
   // A blob of paint
   brush: [
     [75, 509], [86, 453], [140, 400], [232, 355], [356, 320], [502, 299], [659, 293], [814, 303], [956, 328],

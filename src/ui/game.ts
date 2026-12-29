@@ -317,7 +317,7 @@ export class Game {
   }
 
   private syncStageMood(mood: RoomMood): void {
-    const isDark = mood === 'dark' || this.room.lit;
+    const isDark = mood === 'dark' || this.room.dark;
     const isDinner = mood === 'dinner';
     this.stage.classList.toggle('night', isDark);
     this.stage.classList.toggle('dinner-warm', isDinner);

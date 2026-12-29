@@ -561,18 +561,23 @@ function buildSecurityRoom(kit: StoreKit): StoreRoom {
 
 function buildOwlgilvy(kit: StoreKit): StoreRoom {
   const r = room(kit, 'owlgilvy');
-  r.painted('bus-timetable', [325, 205, 435, 335], [430, 440]);
-  r.painted('bookshelf', [465, 136, 610, 384], [560, 405]);
-  r.painted('calendar', [662, 143, 738, 268], [690, 395]);
-  r.painted('newspaper', [806, 276, 876, 314], [810, 440]);
+  r.painted('bus-timetable', [275, 150, 395, 272], [400, 440]);
+  r.painted('bookshelf', [417, 136, 580, 394], [500, 425]);
+  r.painted('calendar', [608, 140, 693, 262], [650, 410]);
+  r.painted('newspaper', [708, 278, 772, 318], [745, 425]);
+  // Along the curve under the window, and in the bend by the way out
+  r.props.place('prop.owl-cabinet', 176, 498, 100);
+  r.props.place('prop.owl-copier', 318, 448, 122);
+  r.props.place('prop.owl-boxes', 1085, 556, 82);
   // Tabby's own desk, in the middle of the room, under a lot of paper
-  const desk = r.props.place('prop.owl-desk', 590, 600, 300, 0.345);
-  r.thing('lanyard', desk, [440, 560], [0, 0, 0.27, 0.42]);
-  r.thing('client-folder', desk, [500, 605], [0.32, 0.26, 0.6, 0.52]);
-  const camera = r.props.ride('prop.owl-camera', desk.i, 672, 478, 58);
+  const desk = r.props.place('prop.owl-desk', 610, 590, 290, 0.31);
+  r.props.place('prop.owl-chair', 762, 588, 88);
+  r.thing('lanyard', desk, [440, 540], [0, 0, 0.34, 0.42]);
+  r.thing('client-folder', desk, [480, 470], [0.3, 0.24, 0.58, 0.46]);
+  const camera = r.props.ride('prop.owl-camera', desk.i, 676, 414, 60);
   kit.own('h:camera', camera.mesh);
-  r.thing('camera', camera, [720, 590]);
-  return { ...r.done('right', [1050, 485], [560, 460]), doorX: 1081 };
+  r.thing('camera', camera, [790, 480]);
+  return { ...r.done('right', [1040, 450], [440, 470]), doorX: 1077 };
 }
 
 // =========================================================================

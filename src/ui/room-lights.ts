@@ -7,6 +7,8 @@
 
 export interface RoomLights {
   glsl: string;
+  /** Still daytime: the labels and the edges of the screen stay light. */
+  day?: boolean;
   /** A painted lamp that swings: its x, the y of the top and bottom of what moves, and how far it goes. */
   swing?: [number, number, number, number];
 }
@@ -317,7 +319,26 @@ void room(inout vec3 E,inout vec3 A,inout vec3 amb,inout vec3 around){
     vec3 D=vec3(985,470,95); E+=lamp(D,420.,warm*1.2*f)*sh(P,D); if(!isSprite)E+=warm*1.4*rect(S,vec2(982,307),vec2(38,48),8.); }
 }`;
 
+/** Two minutes to six: the only room still in daylight. A low sun through the crooked blinds, and Mr Owlgilvy still at it. */
+const owlgilvy = `
+void room(inout vec3 E,inout vec3 A,inout vec3 amb,inout vec3 around){
+  amb=vec3(.7,.7,.74); around=vec3(1.45,1.28,1.08); // the paper stays as bright as it was painted
+  // The sun is low on the left, so everything throws a long shadow to the right
+  vec3 sun=vec3(1.,.72,.42),to=vec3(-1.5,-1.,.95);
+  float near=exp(-max(0.,P.x-330.)/620.);
+  if(isFloor)E+=sun*.52*(.45+.55*near)*sh(P,P+to*260.);
+  else if(isSprite)E+=sun*(.12+.42*max(0.,-N.x))*(.4+.6*near);
+  else E+=sun*.3;
+  // Dust in the light from the window
+  float a=0.; AIR(12,260., vec2 q=vec2(p.x-(p.y-400.)*1.3,p.z+(p.y-400.)*.62); a+=band(q.x,110.,235.,14.)*band(q.y,85.,235.,14.)*step(400.,p.y)*dust(p); )
+  A+=sun*a/12.*.2;
+  // The lamp behind his office door, and now and then someone walking past it
+  float by=1.-.35*smoothstep(.8,.95,sin(uTime*.35)); vec3 gold=vec3(1.,.78,.36);
+  if(!isSprite)A+=gold*by*(.12*rect(S,vec2(933,226),vec2(28,40),6.)+.07*halo(vec2(933,226),110.))*smoothstep(.25,.7,raw.r); // not over the owl on the glass
+}`;
+
 export const roomLights: Record<string, RoomLights> = {
+  owlgilvy: { glsl: owlgilvy, day: true },
   trattoria: { glsl: trattoria },
   mall: { glsl: mall },
   'mall-entrance': { glsl: mallEntrance },

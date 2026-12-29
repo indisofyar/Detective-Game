@@ -927,15 +927,6 @@ export class Room3D {
     if (!this.collides(v2, v)) this.pos.set(v2, v);
   }
 
-  /** Moves Tabby out of a doorway she couldn't use, so that she doesn't try it again at once. */
-  stepBackFrom(door: string): void {
-    const ex = this.exits.find((e) => e.to === door);
-    if (!ex) return;
-    const into = hall.MALL_DOORS.find((d) => d.to === door)?.spawn;
-    if (this.floor === hall.MALL_FLOOR && into) this.pos.set(...this.nearestFree(...into));
-    else this.moveByWorldDelta(ex.side === 'right' ? -0.14 : 0.14, 0.12);
-  }
-
   faceToward(targetU: number, targetV: number): void {
     const [tx] = uvToStage(targetU, targetV);
     this.faceStageX(tx);

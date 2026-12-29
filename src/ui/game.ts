@@ -72,6 +72,8 @@ export class Game {
   private hovered: Target | null = null;
   private lastFrame = 0;
   private exiting = false;
+  /** The doorway that just turned her away. It stays quiet until she has stepped out of it, or it opens. */
+  private refusedAt: string | null = null;
   /** The story moment that's playing, if any. */
   private event: SceneEvent | null = null;
   private promptKey: string | null = null;
@@ -306,6 +308,7 @@ export class Game {
     const has = (flag: string) => this.state.flags.includes(flag);
     const mood: RoomMood = s.id === 'trattoria' ? (has('woke') ? 'dark' : 'dinner') : has('morning') ? 'morning' : 'normal';
     const phase = has('night') ? 2 : has('theft') ? 1 : 0;
+    this.refusedAt = null;
     this.room.loadScene(s, { spawn, mood, phase });
     this.syncStageMood(mood);
     this.render();
@@ -567,10 +570,12 @@ export class Game {
     if (canMove && moving) {
       const end = this.goal?.path.at(-1);
       for (const ex3d of this.room.allExits()) {
-        if (end && Math.hypot(ex3d.pos[0] - end[0], ex3d.pos[1] - end[1]) > ex3d.radius) continue;
         const d = Math.hypot(ex3d.pos[0] - this.room.pos.x, ex3d.pos[1] - this.room.pos.y);
+        if (d > ex3d.radius && this.refusedAt === ex3d.to) this.refusedAt = null;
+        if (end && Math.hypot(ex3d.pos[0] - end[0], ex3d.pos[1] - end[1]) > ex3d.radius) continue;
         if (d <= ex3d.radius) {
           const exit = this.exitAt(ex3d.to);
+          if (exit && this.refusedAt === ex3d.to && this.refusal(exit)) continue;
           if (exit) void this.useExit(exit);
           break;
         }
@@ -812,16 +817,21 @@ export class Game {
     await this.settle();
   }
 
+  /** Why she can't go this way yet, if she can't. */
+  private refusal(exit: Exit): Pick<NonNullable<Exit['locked']>, 'say' | 'then'> | null {
+    if (exit.shut) return { say: exit.shut };
+    return exit.locked && !check(this.state, exit.locked.when) ? exit.locked : null;
+  }
+
   private async useExit(exit: Exit): Promise<void> {
     if (this.exiting || this.busy) return;
     this.exiting = true;
     this.goal = null;
     this.keys.clear();
-    const locked = exit.shut ? { say: exit.shut, then: undefined } : exit.locked && !check(this.state, exit.locked.when) ? exit.locked : null;
+    const locked = this.refusal(exit);
+    this.refusedAt = locked ? (exit.door ?? exit.to) : null;
     if (locked) {
       this.busy = true;
-      // Nudge Tabby slightly away from the doorway so she doesn't re-trigger immediately
-      this.room.stepBackFrom(exit.door ?? exit.to);
       await this.say(locked.say);
       if (locked.then) await this.run(locked.then);
       this.busy = false;

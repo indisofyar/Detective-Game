@@ -32,9 +32,9 @@ const FACES: Record<string, Face> = {
   'portrait.freya.neutral': { eyes: [242, 156], chin: 270 },
   'portrait.freya.startled': { eyes: [248, 185], chin: 353 },
   'portrait.freya.distressed': { eyes: [189, 216], chin: 390 },
-  'portrait.zoe.neutral': { eyes: [203, 237], chin: 360 },
-  'portrait.zoe.excited': { eyes: [206, 200], chin: 323 },
-  'portrait.zoe.sheepish': { eyes: [200, 255], chin: 375 },
+  'portrait.zoe.neutral': { eyes: [174, 200], chin: 321 },
+  'portrait.zoe.excited': { eyes: [252, 201], chin: 227 }, // stops above her paws, flung out wider than her head
+  'portrait.zoe.sheepish': { eyes: [175, 168], chin: 288 },
   'portrait.alvin.neutral': { eyes: [317, 101], chin: 338 },
   'portrait.alvin.dreamy': { eyes: [326, 83], chin: 353 },
   'portrait.alvin.worried': { eyes: [288, 111], chin: 353 },
@@ -199,9 +199,9 @@ const FIGURES: Record<string, Figure> = {
   'figure.tabby.happy': { eyes: 400, reach: 350, faces: 'left' },
   'figure.tabby.smug': { eyes: 318, reach: 308, faces: 'left' },
   'figure.tabby.worried': { eyes: 350, reach: 340, faces: 'left' },
-  'figure.zoe.neutral': { eyes: 420, reach: 242 },
-  'figure.zoe.excited': { eyes: 548, reach: 335 },
-  'figure.zoe.sheepish': { eyes: 428, reach: 229 },
+  'figure.zoe.neutral': { eyes: 307, reach: 281, faces: 'left' },
+  'figure.zoe.excited': { eyes: 441, reach: 439, faces: 'left' },
+  'figure.zoe.sheepish': { eyes: 310, reach: 280, faces: 'left' },
   'figure.marcus.neutral': { eyes: 414, reach: 360 },
   'figure.marcus.thrilled': { eyes: 436, reach: 315 },
   'figure.marcus.suspicious': { eyes: 431, reach: 212 },
@@ -225,7 +225,7 @@ const FIGURES: Record<string, Figure> = {
 
 /** Figure px to stage px, so that everyone is about as tall as the rest. */
 const SIZE_OF: Record<string, number> = {
-  tabby: 0.73, zoe: 0.71, marcus: 0.63, alvin: 0.6, gerald: 0.6, montegro: 0.69, freya: 0.54, alex: 0.58,
+  tabby: 0.73, zoe: 0.55, marcus: 0.63, alvin: 0.6, gerald: 0.6, montegro: 0.69, freya: 0.54, alex: 0.58,
 };
 
 /** The key of the waist-up picture that goes with a portrait. */

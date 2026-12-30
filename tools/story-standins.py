@@ -204,7 +204,7 @@ def closeups():
     p.r(300, 40, 1300, 870, CREAM)
     p.t(800, 100, 'THE BRISBANE BUGLE', 44)
     p.l([(340, 145), (1260, 145)])
-    p.t(800, 225, 'MOANING LIZARD UNVEILED\nAT STARLIGHT MALL', 50)
+    p.t(800, 225, 'MONA LIZARD UNVEILED\nAT STARLIGHT MALL', 50)
     p.r(520, 310, 1080, 760, GOLD, width=8)
     p.r(560, 350, 1040, 720, '#5b6b58')
     lizard(p, 800, 560, 1.0)
@@ -230,7 +230,7 @@ def closeups():
     p.r(1060, 420, 1190, 560, '#8d62b5')
     p.t(1125, 490, 'DROW\nSAMBA', 26, CREAM)
     p.p([(1240, 330), (1460, 310), (1480, 560), (1260, 560)], CREAM)
-    p.t(1360, 430, 'INSURANCE\nCLAIM\nMoaning Lizard\n16 October', 24)
+    p.t(1360, 430, 'INSURANCE\nCLAIM\nMona Lizard\n16 October', 24)
     p.save('closeups/secret-room.jpg')
 
     p = Pic(1600, 900, '#6d4a66')

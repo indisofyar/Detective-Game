@@ -61,7 +61,7 @@ const owlgilvy: Scene = {
         { sfx: 'paper' },
         { closeUp: 'newspaper' },
         { say: [
-          { who: 'tabby', text: 'Leonardo Da Viper’s Moaning Lizard. They’ve put the most famous painting in the world in a fountain in a shopping mall.' },
+          { who: 'tabby', text: 'Leonardo Da Viper’s Mona Lizard. They’ve put the most famous painting in the world in a fountain in a shopping mall.' },
           { who: 'tabby', text: '...Bea booked the Italian place at Starlight Mall, didn’t she?' },
         ] },
         { closeUp: null },
@@ -103,7 +103,7 @@ const owlgilvy: Scene = {
         { sfx: 'paper' },
         { say: [
           { who: 'narrator', text: 'Inside: the press release for tonight’s unveiling. “Client: Starlight Mall. Contact: Mr Montegro.” A pink sticky note on the front, in Terrence’s handwriting: “Starlight STILL haven’t paid. Chase again next week.”' },
-          { who: 'tabby', text: 'We wrote the press release for the Moaning Lizard. And Starlight Mall still hasn’t paid us for it. Funny. You’d think they could afford it.' },
+          { who: 'tabby', text: 'We wrote the press release for the Mona Lizard. And Starlight Mall still hasn’t paid us for it. Funny. You’d think they could afford it.' },
         ] },
         { give: ['unpaid'] },
       ],

@@ -1,6 +1,6 @@
-"""Hangs the Moaning Lizard everywhere it is seen: the newspaper, the mended case and the galleon.
+"""Hangs the Mona Lizard everywhere it is seen: the newspaper, the mended case and the galleon.
 
-    python3 tools/moaning-lizard.py tools/moaning-lizard.jpeg
+    python3 tools/mona-lizard.py tools/mona-lizard.jpeg
 
 The painting (made in Gemini) is square and has no frame. Each picture keeps its own
 frame, shadow and light, and only what is inside the frame is replaced. Run it on

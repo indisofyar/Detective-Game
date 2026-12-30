@@ -285,7 +285,7 @@ const montegro: Conversation = {
   intro: [
     { who: 'montegro', text: 'Ah. Our detective. Thank you for stepping forward. Not many would, at this hour.' },
     { who: 'tabby', text: 'Somebody had to. We’re all stuck in here anyway.' },
-    { who: 'montegro', text: 'We’re lucky to have you. You should know what you’re looking for. My parents built Starlight Mall, and when they passed it on to me, the Moaning Lizard came with it. They hung it in that case themselves.' },
+    { who: 'montegro', text: 'We’re lucky to have you. You should know what you’re looking for. My parents built Starlight Mall, and when they passed it on to me, the Mona Lizard came with it. They hung it in that case themselves.' },
     { who: 'narrator', text: 'He looks out through the glass door, towards the empty case. His voice wobbles, just a little.' },
     { who: 'montegro', mood: 'sad', text: 'It has been our star attraction ever since. I can’t imagine the mall without it. I couldn’t bear to stand out there and look at it any longer.' },
     { who: 'tabby', text: 'I’m so sorry. Let’s work to get it back to you.' },
@@ -337,7 +337,7 @@ const brush: Scene = {
       label: 'Alvin’s computer',
       rect,
       look: [
-        { say: { who: 'narrator', text: 'A folder on the desktop, simply called “reference”. Inside: close-up photos of the Moaning Lizard’s display case from every angle, and a map of the mall with every camera marked.' } },
+        { say: { who: 'narrator', text: 'A folder on the desktop, simply called “reference”. Inside: close-up photos of the Mona Lizard’s display case from every angle, and a map of the mall with every camera marked.' } },
         { photo: 'alvin-computer' },
         { say: [
           { who: 'tabby', text: 'Artists need reference, I suppose. But why would a painter need to know where the cameras are?' },
@@ -455,7 +455,7 @@ const securityRoom: Scene = {
       look: [
         { sfx: 'keypad.press', wait: 300 },
         { say: [
-          { who: 'narrator', text: 'Tabby scrolls the footage back. 8:55... 8:58... 9:02 pm. A large green figure with a long tail smashes the glass, lifts the Moaning Lizard out of its case and waddles off screen.' },
+          { who: 'narrator', text: 'Tabby scrolls the footage back. 8:55... 8:58... 9:02 pm. A large green figure with a long tail smashes the glass, lifts the Mona Lizard out of its case and waddles off screen.' },
           { who: 'tabby', text: 'A big green figure. With a tail. I’d better get a picture of this for Gerald.' },
         ] },
         { photo: 'security-still' },
@@ -842,7 +842,7 @@ const luxeHallway: Scene = {
         { closeUp: 'secret-room' },
         { wait: 700 },
         { say: [
-          { who: 'narrator', text: 'An alligator costume hangs on a hook, with brown feathers caught in the zip. Beside it: a remote control labelled VACUUM, a packet of Drowsamba, and an insurance claim for the Moaning Lizard, filled in and dated 16th October. The day before it was stolen.' },
+          { who: 'narrator', text: 'An alligator costume hangs on a hook, with brown feathers caught in the zip. Beside it: a remote control labelled VACUUM, a packet of Drowsamba, and an insurance claim for the Mona Lizard, filled in and dated 16th October. The day before it was stolen.' },
           { who: 'tabby', mood: 'smug', text: 'Hello, you.' },
         ] },
         { give: ['secret-room'] },

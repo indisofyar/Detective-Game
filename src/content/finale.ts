@@ -16,7 +16,7 @@ export const finale: SceneEvent[] = [
     { say: [
       { who: 'narrator', text: 'Morning light pours through the skylights onto the fountain. Everyone is gathered at the empty case, rubbing their eyes. Gerald has brought Alvin out of the meeting room.' },
       { who: 'gerald', mood: 'sleepy', text: 'What’s all this about? The doors open in fifteen minutes.' },
-      { who: 'tabby', text: 'Then I’ll be quick. The Moaning Lizard wasn’t stolen by Alvin, it was Montegro that stole it.' },
+      { who: 'tabby', text: 'Then I’ll be quick. The Mona Lizard wasn’t stolen by Alvin, it was Montegro that stole it.' },
       { who: 'narrator', text: 'Gasps and murmurs. Every head turns to Montegro. He doesn’t move. He just turns his model boat over in his feathers.' },
       { who: 'montegro', text: 'Me? How very imaginative. I was in my office all night, with my boat.' },
       { who: 'gerald', mood: 'nervous', text: 'Tabby... he owns the mall. Why would anyone steal their own painting?' },
@@ -65,7 +65,7 @@ export const finale: SceneEvent[] = [
     { present: { prompt: 'Which two photos show who was in the costume?', answer: ['photo:security-still', 'photo:feather'], hint: 'One is from the cameras. One is from the broken glass.' } },
     { say: [
       { who: 'montegro', text: 'Pigeons. I told you.' },
-      { who: 'tabby', text: 'That feather is far too big for a pigeon. It’s an owl’s. And the costume is in the secret room behind your hallway, with brown feathers caught in the zip, the vacuum remote, a packet of Drowsamba, and an insurance claim for the Moaning Lizard. Dated the 16th of October. The day before it was stolen.' },
+      { who: 'tabby', text: 'That feather is far too big for a pigeon. It’s an owl’s. And the costume is in the secret room behind your hallway, with brown feathers caught in the zip, the vacuum remote, a packet of Drowsamba, and an insurance claim for the Mona Lizard. Dated the 16th of October. The day before it was stolen.' },
     ] },
     { present: { prompt: 'Where is the costume?', answer: ['secret-room'], hint: 'It was behind a crooked bit of wallpaper.' } },
   ]),
@@ -75,7 +75,7 @@ export const finale: SceneEvent[] = [
       { who: 'tabby', text: 'Only you forgot about the alarm. Smashing the glass set off the lockdown, and trapped you in here with the rest of us.' },
       { who: 'tabby', mood: 'smug', text: 'And I know where it is. You haven’t let go of it all night.' },
     ] },
-    { present: { prompt: 'Where is the Moaning Lizard?', answer: ['model-boat'], hint: 'What has he been holding this whole time?' } },
+    { present: { prompt: 'Where is the Mona Lizard?', answer: ['model-boat'], hint: 'What has he been holding this whole time?' } },
     { say: [
       { who: 'narrator', text: 'Tabby holds out her paw. Montegro clutches the Santa Maria a little tighter. Then, very slowly, he hands it over.' },
       { who: 'tabby', text: 'Three hundred and twelve pieces, and the mast freshly glued. Nobody would ever think to open her up.' },
@@ -84,7 +84,7 @@ export const finale: SceneEvent[] = [
     { sfx: 'case.solved' },
     { wait: 900 },
     { say: [
-      { who: 'narrator', text: 'She lifts off the little deck. Inside the hull, rolled up tight, is the Moaning Lizard.' },
+      { who: 'narrator', text: 'She lifts off the little deck. Inside the hull, rolled up tight, is the Mona Lizard.' },
       { who: 'gerald', text: 'Well, I’ll be. That’s going in the report.' },
     ] },
     { closeUp: null },
@@ -132,7 +132,7 @@ export const finale: SceneEvent[] = [
     { flag: 'finale' },
     { look: [640, 900], zoom: 1.15 },
     { wait: 1600 },
-    { say: { who: 'narrator', text: 'Tabby looks back at the Moaning Lizard, unrolled and back in its gold frame. It looks just a little more pleased with itself.' } },
+    { say: { who: 'narrator', text: 'Tabby looks back at the Mona Lizard, unrolled and back in its gold frame. It looks just a little more pleased with itself.' } },
     { effect: 'fade-to-black' },
     { end: true },
   ]),

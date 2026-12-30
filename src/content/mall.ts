@@ -38,7 +38,7 @@ const gathered: Action[] = [
   { wait: 900 },
   { say: [
     { who: 'narrator', text: 'Inside the glass display case hangs a grand gold frame. The frame is empty.' },
-    { who: 'montegro', mood: 'sad', text: 'Thank you all for coming. I’m afraid I have terrible news. The Moaning Lizard, Leonardo Da Viper’s masterpiece, has been stolen.' },
+    { who: 'montegro', mood: 'sad', text: 'Thank you all for coming. I’m afraid I have terrible news. The Mona Lizard, Leonardo Da Viper’s masterpiece, has been stolen.' },
     { who: 'narrator', text: 'A gasp goes round the group.' },
     { who: 'zoe', mood: 'excited', text: 'No way. That thing was invaluable.' },
     { who: 'freya', mood: 'distressed', text: 'Oh, how ghastly. Who’d take such a beautiful thing?' },
@@ -119,7 +119,7 @@ export const mall: Scene = {
       rect: [0, 0, 1, 1],
       when: before,
       look: [{ say: [
-        { who: 'narrator', text: 'A velvet rope across the bottom step, and a brass sign: “The Moaning Lizard, by Leonardo Da Viper. Proudly presented by Starlight Mall.”' },
+        { who: 'narrator', text: 'A velvet rope across the bottom step, and a brass sign: “The Mona Lizard, by Leonardo Da Viper. Proudly presented by Starlight Mall.”' },
         { who: 'tabby', text: 'The painting from the newspaper. It’s up there somewhere, but the steps are roped off. I’ll have to come back and see it when the mall’s actually open.' },
       ] }],
     },

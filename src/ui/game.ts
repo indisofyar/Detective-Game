@@ -7,7 +7,7 @@ import { scenes } from '../content/scenes';
 import { voices } from '../content/sounds';
 import { wordById } from '../content/words';
 import { check, clearSave, giveWords, hasWordsFor, openQuests, photoSentenceId, questDone, save, setFlag, takePhoto, type GameState } from '../engine/state';
-import type { Action, CharacterPlacement, Effect, Exit, Hotspot, Line, RoomMood, Scene, SceneEvent } from '../engine/types';
+import type { Action, CharacterPlacement, Deduction, Effect, Exit, Hotspot, Line, RoomMood, Scene, SceneEvent } from '../engine/types';
 import { chapterColumns } from './chapters';
 import { h, nextTap, reducedMotion, toStagePoint, wait } from './dom';
 import { clampToFloor, STAGE_H, STAGE_W, walkStep } from './floor';
@@ -519,7 +519,7 @@ export class Game {
     this.render();
   }
 
-  private openNotebook(): void {
+  private openNotebook(at?: Deduction): void {
     if (this.busy) return;
     this.room.setZoom(1.0);
     this.notebookUnseen = false;
@@ -527,7 +527,7 @@ export class Game {
     this.keys.clear();
     this.render();
     sound.play('notebook.open');
-    void this.notebook.open();
+    void this.notebook.open(at);
   }
 
   // ------------------------------------------------------------------ 3D loop
@@ -818,9 +818,9 @@ export class Game {
   }
 
   /** Why she can't go this way yet, if she can't. */
-  private refusal(exit: Exit): (Pick<NonNullable<Exit['locked']>, 'say' | 'then'> & { openWords?: boolean }) | null {
+  private refusal(exit: Exit): (Pick<NonNullable<Exit['locked']>, 'say' | 'then'> & { page?: Deduction }) | null {
     const page = exit.sentence && deductions.find((d) => d.id === exit.sentence!.id);
-    if (page && !this.state.solved.includes(page.id) && hasWordsFor(this.state, page)) return { say: exit.sentence!.ready, openWords: true };
+    if (page && !this.state.solved.includes(page.id) && hasWordsFor(this.state, page)) return { say: exit.sentence!.ready, page };
     if (exit.shut) return { say: exit.shut };
     return exit.locked && !check(this.state, exit.locked.when) ? exit.locked : null;
   }
@@ -844,9 +844,8 @@ export class Game {
       this.busy = false;
     }
     this.exiting = false;
-    if (locked?.openWords) {
-      this.notebook.openAt('words');
-      this.openNotebook(); // the story carries on when it's closed
+    if (locked?.page) {
+      this.openNotebook(locked.page); // the story carries on when it's closed
       return;
     }
     await this.settle();

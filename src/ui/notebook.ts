@@ -34,7 +34,8 @@ export class Notebook {
     this.tab = tab;
   }
 
-  open(): Promise<void> {
+  /** `at`: opens straight on this case page, ready to fill in. */
+  open(at?: Deduction): Promise<void> {
     return new Promise((resolve) => {
       this.game.busy = true;
       const body = h('div', { class: 'nb-body' });
@@ -65,7 +66,8 @@ export class Notebook {
           tab === 'quests' ? this.quests() : tab === 'cases' ? this.cases((d) => this.page(body, d, close)) : tab === 'photos' ? this.photos((p) => this.photo(body, p)) : this.words(),
         );
       };
-      show(this.tab);
+      show(at ? 'cases' : this.tab);
+      if (at) this.page(body, at, close);
       this.game.overlayEl.append(view);
     });
   }

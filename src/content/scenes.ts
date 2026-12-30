@@ -133,6 +133,7 @@ const owlgilvy: Scene = {
       spawn: [200, 640],
       when: { notFlags: ['knows-the-way'] },
       shut: [{ who: 'tabby', mood: 'worried', text: '(thinking) I can’t shake the feeling I’m meant to be somewhere. I should work out where first.' }],
+      sentence: { id: 'going-out', ready: [{ who: 'tabby', text: 'Let’s put together what I’ve found before I leave.' }] },
     },
     {
       to: 'trattoria',

@@ -144,6 +144,8 @@ export interface Exit {
   door?: string;
   /** There is no room behind it yet: Tabby says this instead of going in. */
   shut?: Line[];
+  /** The way out is to finish this case page (a deduction id). Once she has every word for it, she says this instead of `shut` and her notebook opens on the words. */
+  sentence?: { id: string; ready: Line[] };
   /** Where Tabby appears in the next scene, in its world px. */
   spawn: [number, number];
   when?: Condition;

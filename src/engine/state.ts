@@ -110,6 +110,11 @@ export function blanksOf(d: Pick<Sentence, 'parts'>): { blank: string; answer: s
   return d.parts.filter((p): p is { blank: string; answer: string } => typeof p !== 'string');
 }
 
+/** True once every word the sentence needs has been found. */
+export function hasWordsFor(state: GameState, d: Pick<Sentence, 'parts'>): boolean {
+  return blanksOf(d).every((b) => state.words.includes(b.answer));
+}
+
 /**
  * Checks a filled-in sentence. Like Golden Idol, it tells you how many
  * blanks are right but not which ones. Records the try in state.

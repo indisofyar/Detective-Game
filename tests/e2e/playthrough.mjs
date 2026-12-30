@@ -155,7 +155,14 @@ if (plays('evening')) {
   await use('exit:trattoria'); // not until she knows where she's going
   await use('h:calendar');
   for (const h of ['newspaper', 'bookshelf', 'bus-timetable', 'lanyard', 'client-folder']) await use(`h:${h}`);
-  await click('.notebook-btn');
+  // Every word is found, so the door opens the notebook on them.
+  await stopAt('Let’s put together');
+  await use('exit:trattoria');
+  await picture('Let’s put together', '02-door-line');
+  await idle();
+  if ((await page.locator('.nb-tab[aria-selected="true"]').textContent()) !== 'Words') await fail('the door did not open the notebook on Words');
+  await shot('02-door-words');
+  await page.getByRole('tab', { name: 'Quests' }).click();
   await shot('02-quests');
   await page.getByRole('tab', { name: 'Cases' }).click();
   await page.getByRole('button', { name: 'Where am I meant to be?' }).click();

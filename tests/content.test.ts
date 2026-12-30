@@ -10,7 +10,7 @@ import { quests } from '../src/content/quests';
 import { START_SCENE, scenes } from '../src/content/scenes';
 import { sounds } from '../src/content/sounds';
 import { words } from '../src/content/words';
-import { blanksOf, check, evidence, newGame, openQuests, pairId, photoSentence, presentsRight, submitSentence, takePhoto } from '../src/engine/state';
+import { blanksOf, check, evidence, hasWordsFor, newGame, openQuests, pairId, photoSentence, presentsRight, submitSentence, takePhoto } from '../src/engine/state';
 import type { Action, Condition, Line } from '../src/engine/types';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -53,6 +53,7 @@ for (const s of Object.values(scenes)) {
   }
   for (const e of s.exits) {
     walkActions(e.locked?.then, refs);
+    if (e.sentence) refs.lines.push(...e.sentence.ready);
     if (e.shut) refs.lines.push(...e.shut);
     else if (e.then) walkActions(e.then, refs);
     else refs.scenes.push(e.to);
@@ -189,6 +190,20 @@ describe('deductions', () => {
     const full = Object.fromEntries(blanksOf(d).map((b) => [b.blank, b.answer]));
     expect(submitSentence(s, d, full).solved).toBe(true);
     expect(s.solved).toContain('going-out');
+  });
+  it('a door that waits for one names a real page, ready only once every word is found', () => {
+    const doors = Object.values(scenes).flatMap((s) => s.exits).filter((e) => e.sentence);
+    expect(doors.length).toBeGreaterThan(0);
+    for (const e of doors) {
+      const d = deductions.find((x) => x.id === e.sentence!.id)!;
+      expect(d, e.label).toBeDefined();
+      const s = newGame('owlgilvy');
+      const answers = blanksOf(d).map((b) => b.answer);
+      s.words = answers.slice(1);
+      expect(hasWordsFor(s, d)).toBe(false);
+      s.words = answers;
+      expect(hasWordsFor(s, d)).toBe(true);
+    }
   });
 });
 

@@ -120,7 +120,6 @@ const owlgilvy: Scene = {
         ] },
         { flag: 'has-camera' },
         { give: ['camera'] },
-        { tip: 'Tap the camera button to take a photo. Photos are kept in the notebook.' },
       ],
     },
   ],

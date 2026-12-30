@@ -116,6 +116,15 @@ export function hasWordsFor(state: GameState, d: Pick<Sentence, 'parts'>): boole
 }
 
 /**
+ * Moves a word that's been dragged. Onto a blank, it goes in, and if it came from
+ * another blank (`from`) the two trade places. Off the sentence, it's taken out.
+ */
+export function moveWord(filled: Record<string, string | undefined>, word: string, to?: string, from?: string): void {
+  if (from) filled[from] = to ? filled[to] : undefined;
+  if (to) filled[to] = word;
+}
+
+/**
  * Checks a filled-in sentence. Like Golden Idol, it tells you how many
  * blanks are right but not which ones. Records the try in state.
  */

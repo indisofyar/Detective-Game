@@ -10,7 +10,7 @@ import { quests } from '../src/content/quests';
 import { START_SCENE, scenes } from '../src/content/scenes';
 import { sounds } from '../src/content/sounds';
 import { words } from '../src/content/words';
-import { blanksOf, check, evidence, hasWordsFor, newGame, openQuests, pairId, photoSentence, presentsRight, submitSentence, takePhoto } from '../src/engine/state';
+import { blanksOf, check, evidence, hasWordsFor, moveWord, newGame, openQuests, pairId, photoSentence, presentsRight, submitSentence, takePhoto } from '../src/engine/state';
 import type { Action, Condition, Line } from '../src/engine/types';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -258,6 +258,23 @@ describe('quests', () => {
       if (id === 'juice') st.flags.push('night-walk');
       expect(openQuests(st, quests).length, id).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('dragging a word', () => {
+  it('fills a blank, replaces, swaps, moves and takes out', () => {
+    const filled: Record<string, string | undefined> = {};
+    moveWord(filled, 'bea', 'who');
+    moveWord(filled, 'suffolk-st', 'where');
+    expect(filled).toEqual({ who: 'bea', where: 'suffolk-st' });
+    moveWord(filled, 'starlight-mall', 'where');
+    expect(filled.where).toBe('starlight-mall');
+    moveWord(filled, 'bea', 'where', 'who');
+    expect(filled).toEqual({ who: 'starlight-mall', where: 'bea' });
+    moveWord(filled, 'bea', 'mall', 'where');
+    expect(filled).toEqual({ who: 'starlight-mall', where: undefined, mall: 'bea' });
+    moveWord(filled, 'bea', undefined, 'mall');
+    expect(filled.mall).toBeUndefined();
   });
 });
 

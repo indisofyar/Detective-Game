@@ -353,6 +353,15 @@ button.chip:hover:not(:disabled) { transform: translateY(-2px); }
 .blank.filled.kind-time { background: var(--kind-time); }
 .blank.selected { background: rgba(234, 180, 69, 0.35); border-color: var(--ink); }
 .blank.selected.filled { outline: 3px solid var(--terracotta); }
+/* A word being dragged: it follows the finger, and its place on the page fades until it lands */
+.word-ghost {
+  position: absolute; left: 0; top: 0; z-index: 5; justify-self: start; align-self: start;
+  white-space: nowrap; pointer-events: none; cursor: grabbing; transform: scale(1.08) rotate(-2deg);
+  box-shadow: 0 10px 18px rgba(36, 31, 51, .38), 0 0 0 1px rgba(49, 42, 66, .16);
+}
+.chips.pick .chip, .blank.filled:not(:disabled) { cursor: grab; }
+.lifted { opacity: .35; }
+.blank.over, .blank.over.selected { outline: 3px solid var(--ochre); outline-offset: 3px; }
 .case-actions { display: flex; align-items: center; gap: 18px; margin: 10px 0 16px; }
 .case-actions .big-btn { flex: none; }
 .nb-result { margin: 0; font-family: var(--font-body); font-style: italic; font-size: 20px; color: var(--terracotta); }

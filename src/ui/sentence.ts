@@ -1,7 +1,8 @@
 import { wordById } from '../content/words';
-import { blanksOf, submitSentence, type DeductionResult } from '../engine/state';
+import { blanksOf, moveWord, submitSentence, type DeductionResult } from '../engine/state';
 import type { Sentence } from '../engine/types';
 import { h } from './dom';
+import { wordDragging } from './drag-word';
 import type { Game } from './game';
 import { sound } from './sound';
 
@@ -9,7 +10,9 @@ export type Filled = Record<string, string | undefined>;
 
 /**
  * A sentence with gaps, the word chips that go in them and a "Check it" button.
- * Used by the case pages and by the photos.
+ * Words are tapped into the next blank or dragged to any of them; two in the
+ * sentence trade places, and one dragged off it is taken out. Used by the case
+ * pages and by the photos.
  */
 export function sentenceBuilder(
   game: Game,
@@ -25,16 +28,26 @@ export function sentenceBuilder(
   let selected = nextEmpty();
   let message = '';
   const root = h('div', { class: 'sentence' });
+  const draggable = wordDragging(root, game.stage);
+  const drop = (word: string, to: string | undefined, from?: string) => {
+    if (!to && !from) return; // from the list, and not onto a blank
+    sound.play(to ? 'word.place' : 'word.pickup', to ? 1 : 0.8);
+    moveWord(filled, word, to, from);
+    selected = nextEmpty();
+    message = '';
+    draw();
+  };
 
   const draw = () => {
     const sentence = h('p', { class: 'deduction' },
       ...s.parts.map((part) => {
         if (typeof part === 'string') return part;
         const w = wordById.get(filled[part.blank] ?? '');
-        return h('button', {
+        const el = h('button', {
+          'data-blank': part.blank,
           class: `blank${selected === part.blank ? ' selected' : ''}${w ? ` filled kind-${w.kind}` : ''}`,
           disabled: solved,
-          'aria-label': w ? `Blank filled with ${w.text}. Tap to change.` : 'Empty blank',
+          'aria-label': w ? `Blank filled with ${w.text}. Tap or drag to change.` : 'Empty blank',
           onclick: () => {
             sound.play('word.pickup', 0.8);
             if (filled[part.blank] && selected === part.blank) filled[part.blank] = undefined;
@@ -42,14 +55,16 @@ export function sentenceBuilder(
             draw();
           },
         }, w ? w.text : '\u00a0');
+        if (w && !solved) draggable(el, { from: part.blank, drop: (to) => drop(w.id, to, part.blank) });
+        return el;
       }),
     );
     if (solved) {
       root.replaceChildren(sentence);
       return;
     }
-    const chips = state.words.map((id) => wordById.get(id)).filter((w) => !!w).map((w) =>
-      h('button', {
+    const chips = state.words.map((id) => wordById.get(id)).filter((w) => !!w).map((w) => {
+      const el = h('button', {
         class: `chip kind-${w.kind}`,
         onclick: () => {
           const target = selected ?? nextEmpty();
@@ -60,8 +75,10 @@ export function sentenceBuilder(
           message = '';
           draw();
         },
-      }, w.text),
-    );
+      }, w.text);
+      draggable(el, { drop: (to) => drop(w.id, to) });
+      return el;
+    });
     const missing = blanks.some((b) => !state.words.includes(b.answer));
     root.replaceChildren(
       sentence,

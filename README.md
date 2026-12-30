@@ -132,4 +132,5 @@ content exists, and that every case page can be solved.
 npm test                                   # content and logic checks
 npm run build && npx vite preview --port 4173 &
 node tests/e2e/playthrough.mjs http://localhost:4173/   # plays the whole story, saves screenshots
+node tests/e2e/words.mjs http://localhost:4173/         # drags the notebook words about, by mouse and by finger
 ```

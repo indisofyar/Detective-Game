@@ -40,8 +40,8 @@ def framed(box, zoom, edge):
 def newspaper():
     f = ART + 'closeups/newspaper.jpg'
     im = Image.open(f).convert('RGB')
-    box = (585, 366, 1015, 776)
-    im.paste(framed(box, 0.95, 9), box[:2])
+    box = (803, 266, 1186, 632)
+    im.paste(framed(box, 0.95, 8), box[:2])
     im.save(f, quality=90)
 
 

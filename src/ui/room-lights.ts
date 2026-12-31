@@ -322,7 +322,7 @@ void room(inout vec3 E,inout vec3 A,inout vec3 amb,inout vec3 around){
 /** Two minutes to six: the only room still in daylight. A low sun through the crooked blinds, and Mr Owlgilvy still at it. */
 const owlgilvy = `
 void room(inout vec3 E,inout vec3 A,inout vec3 amb,inout vec3 around){
-  amb=vec3(.7,.7,.74); around=vec3(1.45,1.28,1.08); // the paper stays as bright as it was painted
+  amb=vec3(.7,.7,.74); around=vec3(1.1,1.,1.); // the paper stays as bright as it was painted
   // The sun is low on the left, so everything throws a long shadow to the right
   vec3 sun=vec3(1.,.72,.42),to=vec3(-1.5,-1.,.95);
   float near=exp(-max(0.,P.x-330.)/620.);

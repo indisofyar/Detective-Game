@@ -143,10 +143,10 @@ const SPARKLE_REACH = 22;
 /** Gerald's desk: how tall it is drawn, how much wider than its picture, and the screen's middle from its front foot. */
 const DESK = { h: 132, scaleX: 1.107, screen: [-42, -111] };
 
-const PAPER_BG = 0xf4eddb;
+const PAPER_BG = 0xe6b497; // --paper in theme.css
 /** The paper behind a room painting, in stage px: more than any screen shows. */
 const PAPER_SIZE = 8000;
-const DINNER_BG = 0xf3dfb8;
+const DINNER_BG = 0xe6a370; // the same in the dinner light
 const TRATTORIA_DARK_BG = 0x4f5571;
 
 /** Smallest tap area, in stage px (about 9 mm on a phone). */
@@ -242,6 +242,8 @@ export class Room3D {
   private tableDressing: THREE.Object3D[] = [];
   private mood: RoomMood = 'normal';
   /** This room's painting, in one or more parts: its picture and the stage x it covers. */
+  /** The restaurant's painting: at dinner it is on the daytime paper, and by night on the plain one, which the lights darken. */
+  private dinnerBackdrop: THREE.MeshBasicMaterial | null = null;
   private paintings: { image: CanvasImageSource; x0: number; x1: number }[] = [];
   private lightsOut = false;
   private neonActive = false;
@@ -1255,6 +1257,7 @@ export class Room3D {
   }
 
   private applyLightingState(): void {
+    if (this.dinnerBackdrop) this.dinnerBackdrop.map = this.getArtTexture(this.mood === 'dinner' ? 'bg.trattoria-round.dinner' : 'bg.trattoria-round');
     this.wasLit = this.lit;
     let tint = NORMAL_TINT;
     if (this.lightsOut) {
@@ -1555,6 +1558,7 @@ export class Room3D {
     this.camMove = null;
     this.dinner = null;
     this.paintings = [];
+    this.dinnerBackdrop = null;
     this.tintableMats = [];
     this.boilObjects = [];
     this.clickRects = [];
@@ -1580,7 +1584,7 @@ export class Room3D {
   // 2.5D Illustrated Plane & Depth-Sorted Cutout Helpers
   // =========================================================================
 
-  private addBackdrop(artKey: string, [x0, x1] = [this.floor.bounds.x0, this.floor.bounds.x1]): void {
+  private addBackdrop(artKey: string, [x0, x1] = [this.floor.bounds.x0, this.floor.bounds.x1]): THREE.MeshBasicMaterial {
     const tex = this.getArtTexture(artKey);
     if (tex.image) this.paintings.push({ image: tex.image as CanvasImageSource, x0, x1 });
     const mat = new THREE.MeshBasicMaterial({ map: tex });
@@ -1596,6 +1600,7 @@ export class Room3D {
     for (let i = 0; i < uv.count; i++) uv.setXY(i, x1 === this.floor.bounds.x1 ? 0.998 : 0.002, 0.998);
     paper.position.set(mesh.position.x, mesh.position.y, -51);
     this.roomGroup.add(paper);
+    return mat;
   }
 
   private createSpriteEntity(
@@ -1738,7 +1743,7 @@ export class Room3D {
   private buildTrattoria(): void {
     const { STAND, TABLE } = layout;
     const isDinner = this.mood === 'dinner';
-    this.addBackdrop('bg.trattoria-round');
+    this.dinnerBackdrop = this.addBackdrop('bg.trattoria-round');
 
     this.addWindowLights(layout.WINDOWS);
 
@@ -1944,8 +1949,9 @@ export class Room3D {
 
   private buildMall(): void {
     const { x0, x1 } = this.floor.bounds;
-    this.addBackdrop('bg.mall-left', [x0, hall.MALL_MIDDLE]);
-    this.addBackdrop('bg.mall-right', [hall.MALL_MIDDLE, x1]);
+    const day = this.mood === 'morning' ? '.day' : ''; // by night the lights darken the paper
+    this.addBackdrop(`bg.mall-left${day}`, [x0, hall.MALL_MIDDLE]);
+    this.addBackdrop(`bg.mall-right${day}`, [hall.MALL_MIDDLE, x1]);
 
     for (const d of hall.MALL_DOORS) {
       const [bx0, by0, bx1, by1] = d.box;
@@ -2102,7 +2108,7 @@ export class Room3D {
       root: this.roomGroup,
       toStage: uvToStage,
       texture: (key) => this.getArtTexture(key),
-      backdrop: (key) => this.addBackdrop(key),
+      backdrop: (key) => void this.addBackdrop(key),
       sprite: (tex, x, y, w, hgt, z) => this.addFlatSprite(tex, x, y, w, hgt, z),
       actor: (id, x, y, height, z) => this.addActor(id, x, y, height, z),
       own: (key, ...objs) => this.ownedBy(key, ...objs),

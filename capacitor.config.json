@@ -2,7 +2,7 @@
   "appId": "com.indisofyar.lockedinatclosing",
   "appName": "Locked in at Closing",
   "webDir": "dist",
-  "backgroundColor": "#f5ecdc",
+  "backgroundColor": "#e6b497",
   "ios": {
     "contentInset": "never",
     "scrollEnabled": false

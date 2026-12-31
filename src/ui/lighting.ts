@@ -419,7 +419,7 @@ export function roomMask(px: ArrayLike<number>, w: number, h: number): Uint8Arra
     edge.push(i);
   };
   // A painting that goes right to its edges has no paper round it.
-  if (paper.some((c) => c < 200)) return room;
+  if (paper.some((c) => c < 120)) return room;
   for (let x = 0; x < w; x++) (reach(x), reach((h - 1) * w + x));
   for (let y = 0; y < h; y++) (reach(y * w), reach(y * w + w - 1));
   while (edge.length) {

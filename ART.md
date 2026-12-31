@@ -60,3 +60,7 @@ in [`src/style/theme.css`](src/style/theme.css) and
 
 `npm run art:placeholders` redraws only the prop SVGs and the Gerald cheek
 photo from [`tools/make-placeholders.mjs`](tools/make-placeholders.mjs).
+
+Rooms seen in daylight stand on sunset peach paper (`--paper` in `theme.css`). A new
+painting on cream paper is changed over with `tools/paper-colour.py`. Rooms only seen
+by night keep their cream paper: the lights darken it to blue-grey.

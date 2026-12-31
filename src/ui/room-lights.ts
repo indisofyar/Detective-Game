@@ -308,15 +308,38 @@ void room(inout vec3 E,inout vec3 A,inout vec3 amb,inout vec3 around){
     A+=vec3(1.,.9,.6)*g*((exp(-k.x/1.6-k.y/9.)+exp(-k.y/1.6-k.x/9.))*1.4+.25*halo(c,18.)); }
 }`;
 
-/** Lamplight for the accusation. Later, only the moon and the crack of light round the meeting room door. */
+/** Lamplight for the accusation. Later, only the moon through the big window and the light in the meeting room door. */
 const library = `
+/** The panes of the window, at x and height q on the back wall. */
+float panes(vec2 q,float s){
+  float x=(q.x-638.)/110.,top=225.+108.*sqrt(max(0.,1.-x*x));
+  return band(q.x,530.,746.,s)*band(q.y,72.,top,s)*(1.-.75*band(q.x,582.,592.,s*.6))*(1.-.75*band(q.x,692.,702.,s*.6))*(1.-.75*band(q.y,234.,246.,s*.6)); }
 void room(inout vec3 E,inout vec3 A,inout vec3 amb,inout vec3 around){
-  bool late=uPhase>1.5; amb=late?vec3(.13,.15,.29):vec3(.36,.3,.3);
-  vec3 warm=vec3(1.,.74,.42),L=vec3(640,470,330); float f=.97+.03*sin(uTime*1.3);
-  if(!late){ E+=lamp(L,1100.,warm*2.1*f)*sh(P,L); A+=warm*f*.05*halo(vec2(640,150),260.); }
-  else {
-    vec3 moon=vec3(.5,.62,1.),M=vec3(330,650,560); E+=moon*1.1*cone(P,M,vec3(660,500,0),.05)*sh(P,M);
-    vec3 D=vec3(985,470,95); E+=lamp(D,420.,warm*1.2*f)*sh(P,D); if(!isSprite)E+=warm*1.4*rect(S,vec2(982,307),vec2(38,48),8.); }
+  bool late=uPhase>1.5; float on=late?0.:1.;
+  amb=late?vec3(.15,.175,.33):vec3(.33,.29,.33);
+  // The moon, dimmed now and then by a cloud, lying across the rug
+  float cl=.6+.4*smoothstep(.25,.6,noise(vec2(uTime*.14,3.))); vec3 moon=vec3(.55,.7,1.)*cl*mix(.95,.4,on); vec2 s=vec2(.42,1.15);
+  #define PANE(p,b) panes(through(p,575.,s),b)
+  if(isFloor||isSprite){ float k=PANE(P,5.+max(0.,P.y-575.)*.025); if(k>0.)E+=moon*1.5*(isSprite?.75:1.)*k*shTabby(P,P+vec3(s.x,-1.,s.y)*max(1.,P.y-576.)); }
+  float a=0.; AIR(14,300., a+=PANE(p,12.)*dust(p); ) A+=moon*a/14.*.2;
+  if(!isSprite){ E+=moon*.9*panes(vec2(S.x,575.-S.y),4.); A+=moon*(.1*halo(vec2(659,292),46.)+.05*halo(vec2(638,370),230.)); }
+  // The reading lamp, the standing lamp by the armchair, and the ceiling light: all off by the time everyone's asleep
+  if(on>.5){
+    vec3 warm=vec3(1.,.72,.4); float f=.97+.03*sin(uTime*1.3);
+    vec3 T=vec3(640,700,520),L=vec3(103,872,152),F=vec3(1544,806,222);
+    E+=lamp(T,1250.,warm*1.75*f)*sh(P,T);
+    E+=lamp(L,420.,warm*1.7*f)*shTabby(P,L); A+=warm*(.2*halo(vec2(106,752),40.)+.07*halo(vec2(106,752),130.));
+    E+=lamp(F,520.,warm*1.6*f)*shTabby(P,F); if(!isSprite)E+=warm*1.1*rect(S,vec2(1546,578),vec2(33,32),6.); A+=warm*(.16*halo(vec2(1546,580),60.)+.07*halo(vec2(1546,580),190.));
+  }
+  // Somebody has left the light on for Alvin, and now and then he paces past it
+  float by=1.-.4*smoothstep(.75,.95,sin(uTime*.4))*(1.-on); vec3 gold=vec3(1.,.74,.36)*by; vec3 D=vec3(1290,690,150);
+  E+=lamp(D,430.,gold*mix(1.5,.5,on))*sh(P,D);
+  if(!isSprite){ E+=gold*1.1*rect(S,vec2(1282,434),vec2(37,66),5.); A+=gold*(.1*rect(S,vec2(1282,434),vec2(36,64),6.)+mix(.1,.05,on)*halo(vec2(1282,434),150.)); }
+  if(isFloor){ float t=P.y-645.-(P.x-1280.)*.24; E+=gold*mix(.9,.35,on)*band(P.x,1228.-t*.35,1345.+t*.1,6.+max(0.,t)*.2)*step(0.,t)*exp(-t/75.); }
+  // What stands on the carpet darkens it
+  if(isFloor){ vec2 q=(P.xy-uTabby.xy)/vec2(44.,13.); float d=max(.4*rect(P.xy,vec2(120,872),vec2(120,18),14.),uTabby.z>1.?.42*exp(-dot(q,q)):0.);
+    if(late)for(int i=0;i<4;i++){ vec2 b=i==0?vec2(350,738):i==1?vec2(540,698):i==2?vec2(745,698):vec2(935,738); q=(P.xy-b)/vec2(92.,24.); d=max(d,.6*exp(-pow(dot(q,q),2.))); }
+    E*=1.-d; amb*=1.-d; }
 }`;
 
 /** Two minutes to six: the only room still in daylight. A low sun through the big arched window, and Mr Owlgilvy still at it. */

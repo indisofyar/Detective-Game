@@ -2,7 +2,7 @@ import { HALF_H, HALF_W, STAGE_H, STAGE_W, stageToUV, type FloorPlan } from './f
 
 // The shape of each room's floor, traced from its painting in stage px (the same
 // px as the 1280 x 720 screen), going round the edge. See the mall's floor plan.
-// The hallway and the office are bigger than the screen, so the camera follows Tabby.
+// The hallway, the office and the library are bigger than the screen, so the camera follows Tabby.
 
 const HALLWAY_LONG = 1680;
 
@@ -10,7 +10,9 @@ const HALLWAY_LONG = 1680;
 const BIGGER: Record<string, FloorPlan['bounds']> = {
   'luxe-hallway': { x0: 0, y0: 0, x1: HALLWAY_LONG, y1: STAGE_H },
   // Big enough for the widest phone and the tallest iPad, so its edges never show.
-  owlgilvy: { x0: -320, y0: -20, x1: 1600, y1: 1060 },
+  owlgilvy: { x0: -320, y0: -20, x1: 1600, y1: 1260 },
+  // The carpet goes on below where Tabby can walk, because the camera looks lower while people talk.
+  library: { x0: -320, y0: -20, x1: 1600, y1: 1260 },
 };
 
 const outlines: Record<string, [number, number][]> = {
@@ -20,7 +22,15 @@ const outlines: Record<string, [number, number][]> = {
     [-320, 872], [-242, 800], [-190, 790], [-95, 790], [82, 675], [95, 628], [158, 638], [230, 658], [292, 658],
     [362, 640], [398, 604], [443, 588], [620, 588], [632, 567], [748, 567], [757, 595], [992, 595], [1002, 566],
     [1180, 566], [1210, 598], [1285, 598], [1300, 582], [1365, 632], [1405, 668], [1412, 757], [1465, 798],
-    [1555, 790], [1600, 812], [1600, 1045], [-320, 1045],
+    [1555, 790], [1600, 812], [1600, 985], [-320, 985],
+  ],
+  // Round at the back, and painted past every edge of the screen like the office. The way out is
+  // on the left, and the meeting room's door on the right.
+  library: [
+    [-320, 815], [-238, 772], [-100, 706], [-46, 712], [35, 722], [178, 658], [202, 612], [235, 622], [322, 630],
+    [376, 622], [396, 592], [484, 586], [500, 575], [780, 575], [796, 586], [925, 594], [1048, 615], [1082, 608],
+    [1210, 634], [1345, 666], [1356, 712], [1386, 762], [1465, 798], [1520, 808], [1580, 808], [1600, 800],
+    [1600, 985], [-320, 985],
   ],
   // A blob of paint
   brush: [

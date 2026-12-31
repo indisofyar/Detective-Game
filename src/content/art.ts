@@ -162,14 +162,18 @@ export const art = {
   'photo.dinner-2': 'art/photos/dinner-2.jpg',
   'photo.dinner-3': 'art/photos/dinner-3.jpg',
 
-  // Tabby's office and the library: the same shape as the screen (1920 x 1080)
+  // Tabby's office and the library: bigger than the screen, so the camera follows her
   'bg.owlgilvy': 'art/backgrounds/owlgilvy.jpg',
   'prop.owl-desk': 'art/b3/owl-desk.png',
   'prop.owl-drawing-table': 'art/b3/owl-drawing-table.png',
   'prop.owl-camera': 'art/b3/owl-camera.png',
   'portrait.terrence.neutral': 'art/characters/terrence-neutral.png',
   'bg.library': 'art/backgrounds/library.jpg',
-  'prop.sleepers': 'art/b3/sleepers.png',
+  'prop.library-table': 'art/b3/library-table.png',
+  'prop.asleep-zoe': 'art/b3/asleep-zoe.png',
+  'prop.asleep-freya': 'art/b3/asleep-freya.png',
+  'prop.asleep-marcus': 'art/b3/asleep-marcus.png',
+  'prop.asleep-alex': 'art/b3/asleep-alex.png',
   'sprite.gerald.asleep': 'art/characters/gerald-asleep.png',
   'sprite.officers': 'art/characters/officers.png',
 

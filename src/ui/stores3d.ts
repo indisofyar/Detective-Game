@@ -600,11 +600,11 @@ function buildOwlgilvy(kit: StoreKit): StoreRoom {
   r.props.straight('prop.owl-drawing-table', 1130, 765, 205, 56);
   // Tabby's own desk, with her chair pushed in
   const desk = r.props.straight('prop.owl-desk', 880, 915, 300, 84);
-  r.thing('lanyard', desk, [700, 830], [0.04, 0, 0.32, 0.26]);
-  r.thing('client-folder', desk, [1060, 850], [0.66, 0.23, 0.86, 0.4]);
+  r.thing('lanyard', desk, [672, 882], [0.04, 0, 0.32, 0.26]);
+  r.thing('client-folder', desk, [1088, 882], [0.66, 0.23, 0.86, 0.4]);
   const camera = r.props.ride('prop.owl-camera', desk.i, 820, 757, 58);
   kit.own('h:camera', camera.mesh);
-  r.thing('camera', camera, [735, 870]);
+  r.thing('camera', camera, [672, 882]);
   return { ...r.done('right', [1335, 690], [560, 780]), doorX: 1420 };
 }
 
@@ -614,23 +614,35 @@ function buildOwlgilvy(kit: StoreKit): StoreRoom {
 
 function buildLibrary(kit: StoreKit): StoreRoom {
   const r = room(kit, 'library');
+  r.props.straight('prop.library-table', 120, 900, 300, 60);
   const stands = (who: string, x: number, y: number, height: number) => {
     kit.actor(who, x, y, height, depth(y));
     const [u, v] = stageToUV(x, y);
     kit.obstacle({ u: [u - 0.06, u + 0.06], v: [v - 0.06, v + 0.06] }, `c:${who}`);
   };
   if (kit.phase < 2) {
-    stands('gerald', 610, 440, 198);
-    stands('alvin', 730, 440, 205);
-    stands('zoe', 390, 510, 178);
-    stands('freya', 485, 475, 205);
-    stands('marcus', 925, 535, 165);
-    stands('alex', 835, 485, 176);
-    stands('montegro', 1035, 490, 182);
+    // Round the rug, with Gerald and Alvin in the middle of it
+    stands('gerald', 560, 730, 198);
+    stands('alvin', 735, 725, 205);
+    stands('zoe', 285, 775, 178);
+    stands('freya', 410, 735, 205);
+    stands('marcus', 885, 750, 165);
+    stands('alex', 1000, 730, 176);
+    stands('montegro', 1115, 780, 182);
   } else {
-    // The night: the others in a row of beanbags, and Gerald on guard by the meeting room door
-    r.thing('sleepers', r.props.place('prop.sleepers', 560, 470, 400), [560, 520]);
-    r.thing('gerald-asleep', r.props.place('sprite.gerald.asleep', 905, 510, 150), [800, 540]);
+    // The night: the others on beanbags round the rug, and Gerald on guard by the meeting room door
+    const asleep = [
+      ['zoe', 350, 755],
+      ['freya', 540, 715],
+      ['marcus', 745, 715],
+      ['alex', 935, 755],
+    ] as const;
+    for (const [who, x, y] of asleep) {
+      const { rect } = r.props.straight(`prop.asleep-${who}`, x, y, 165, 64);
+      kit.tap(rect, 'h:sleepers');
+      kit.target('h:sleepers', stageToUV(640, 765), [640, 510]);
+    }
+    r.thing('gerald-asleep', r.props.place('sprite.gerald.asleep', 1235, 770, 160), [1110, 800]);
   }
-  return { ...r.done('left', [270, 495], kit.phase < 2 ? [650, 600] : [700, 580]), doorX: 230 };
+  return { ...r.done('left', [-130, 795], kit.phase < 2 ? [645, 850] : [650, 830]), doorX: -170 };
 }

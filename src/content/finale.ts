@@ -103,7 +103,6 @@ export const finale: SceneEvent[] = [
     { sfx: 'breaker.clunk', wait: 700 },
     { flag: 'police' },
     { sfx: 'mall.shutters', wait: 600 },
-    { effect: 'fade-from-black' },
     { placeName: '9:00 am', sub: 'The doors are open' },
     { say: [
       { who: 'narrator', text: 'A loud CLUNK echoes through the mall. The metal shutters roll up, and sunlight floods the entrance. Two police officers step inside.' },

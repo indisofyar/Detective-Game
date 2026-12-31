@@ -70,8 +70,8 @@ export type Action =
   | { nudge: string }
   /** The camera moves in on the dinner table, or back out to follow Tabby. */
   | { view: 'table' | 'glass' | 'room' }
-  /** The name of the place, over the room, for a moment. */
-  | { placeName: string; sub?: string }
+  /** The name of the place on a plain black screen (or paper), before the room fades up. */
+  | { placeName: string; sub?: string; on?: 'black' | 'paper' }
   | { closeUp: CloseUp | null }
   /** The player taps the camera and Tabby photographs this for her collection (src/content/photos.ts). Does nothing if she already has. */
   | { photo: string; line?: Line }

@@ -43,7 +43,6 @@ export const art = {
   'prop.table-candle': 'art/b3/table-candle.png',
   'prop.table-shakers': 'art/b3/table-shakers.png',
   'prop.table-meal': 'art/b3/table-meal.png',
-  plaque: 'art/b3/plaque.png',
   'closeup.desk': 'art/b3/checklist-desk.jpg',
   'closeup.clipboard': 'art/b3/checklist-clipboard.png',
   'closeup.calendar': 'art/closeups/calendar.jpg',

@@ -93,6 +93,14 @@ button:disabled { cursor: default; }
 .exit .arrow { font-size: 20px; color: var(--ochre); }
 .exit.locked { background: var(--paper-bright); color: var(--ink-muted); border-color: var(--ink-muted); }
 .exit.locked .arrow { color: var(--ink-muted); }
+/* Points to the next place on a quest */
+.exit.signpost {
+  background: var(--ochre); color: var(--ink); border-color: var(--paper-bright);
+  box-shadow: 0 0 0 5px rgba(242, 182, 60, .35), 0 0 26px 8px rgba(242, 182, 60, .5);
+  transition: opacity .35s, transform .12s;
+}
+.exit.signpost .arrow { color: var(--ink); font-size: 30px; font-weight: 700; line-height: 1; }
+.exit.signpost.faded { opacity: 0; pointer-events: none; }
 
 /* ------------------------------------------------------------- HUD */
 .hud {
@@ -656,6 +664,7 @@ body:has(#stage.blackout), #stage.blackout { background: #000; transition: backg
   max-width: 420px; padding: 5px 14px 6px; border-radius: 8px; background: rgba(251, 245, 232, .88); color: var(--ink);
   border-left: 5px solid var(--ochre); font-family: var(--font-chip); font-size: 19px; line-height: 1.25;
 }
+.where button.quest-line { border-width: 0 0 0 5px; text-align: left; cursor: pointer; }
 .quest-line b { display: block; font-weight: 600; }
 .quest-line span { color: var(--ink-muted); }
 #stage.night .quest-line { background: rgba(36, 31, 51, .88); color: var(--paper-bright); }

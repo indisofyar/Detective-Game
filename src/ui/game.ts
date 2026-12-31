@@ -7,7 +7,7 @@ import { scenes } from '../content/scenes';
 import { voices } from '../content/sounds';
 import { wordById } from '../content/words';
 import { check, clearSave, giveWords, hasWordsFor, load, openQuests, photoSentenceId, questDone, save, setFlag, takePhoto, type GameState } from '../engine/state';
-import type { Action, CharacterPlacement, Deduction, Effect, Exit, Hotspot, Line, RoomMood, Scene, SceneEvent } from '../engine/types';
+import type { Action, CharacterPlacement, Deduction, Effect, Exit, Hotspot, Line, Quest, RoomMood, Scene, SceneEvent, Signpost } from '../engine/types';
 import { chapterColumns } from './chapters';
 import { eraseWarning } from './erase-warning';
 import { h, nextTap, reducedMotion, toStagePoint, wait } from './dom';
@@ -26,6 +26,10 @@ import { Talk } from './talk';
 
 /** What messages wait behind, so they never cover something the player is reading. */
 const HOLDS_TOASTS = '.close-up:not(.out), .camera-layer, .photo-layer, .notebook, .pause-layer, .place-name:not(.out), .title-card, .text-card, .clock-card, .reel, .end-screen';
+
+/** Seconds of standing still before the gold sign shows, and of walking before it goes. */
+const SIGN_AFTER = 3;
+const SIGN_FADES = 1.5;
 
 /** How far the view moves in on something to photograph. */
 const CAMERA_ZOOM = 1.5;
@@ -86,6 +90,14 @@ export class Game {
   /** The story moment that's playing, if any. */
   private event: SceneEvent | null = null;
   private promptKey: string | null = null;
+  /** The gold sign that points to the next place on a quest. */
+  private signEl = h('button', { class: 'exit signpost', hidden: true });
+  private sign: Signpost | null = null;
+  /** The quest whose sign was asked for by tapping it in the corner, or null for the newest. */
+  private signQuest: string | null = null;
+  /** Seconds she's been walking, and standing still, for when the sign comes and goes. */
+  private walked = 0;
+  private stood = SIGN_AFTER;
   /** The thing she's using, for the camera to point at. */
   private lookingAt: string | null = null;
 
@@ -352,6 +364,7 @@ export class Game {
   }
 
   private async enterScene(): Promise<void> {
+    this.showSign();
     const flag = `entered:${this.scene.id}`;
     if (!this.state.flags.includes(flag)) {
       setFlag(this.state, flag);
@@ -442,7 +455,7 @@ export class Game {
         return btn;
       });
 
-    this.exitLayer.replaceChildren(...exitEls);
+    this.exitLayer.replaceChildren(...exitEls, this.signEl);
   }
 
   private hotspotTarget(hs: Hotspot): Target {
@@ -472,7 +485,11 @@ export class Game {
         h('div', { class: 'place' }, this.scene.name),
         ...open.map((quest) => {
           const step = quest.steps?.find((q) => !check(this.state, q.done));
-          return h('div', { class: 'quest-line' }, h('b', {}, quest.title), step ? h('span', {}, step.label) : '');
+          const text = [h('b', {}, quest.title), step ? h('span', {}, step.label) : ''];
+          // Tapping a quest shows its sign again.
+          return this.findSign(quest)
+            ? h('button', { class: 'quest-line', onclick: () => this.askForSign(quest.id) }, ...text)
+            : h('div', { class: 'quest-line' }, ...text);
         }),
       ),
       h(
@@ -496,6 +513,26 @@ export class Game {
         ),
       ),
     );
+  }
+
+  /** Where a quest goes next, if that's somewhere in this room. */
+  private findSign(quest: Quest): Signpost | undefined {
+    const sign = quest.steps?.find((q) => !check(this.state, q.done))?.sign ?? quest.sign;
+    if (!sign) return undefined;
+    const here = /^[ch]:/.test(sign.to) ? this.targets.some((t) => t.key === sign.to) : this.exitButtons.has(sign.to);
+    return here ? sign : undefined;
+  }
+
+  private askForSign(questId: string): void {
+    if (this.busy) return;
+    sound.play('ui.use');
+    this.signQuest = questId;
+    this.showSign();
+  }
+
+  private showSign(): void {
+    this.stood = SIGN_AFTER;
+    this.walked = 0;
   }
 
   /** The pause menu: resume, sound, chapters, start again. */
@@ -615,6 +652,13 @@ export class Game {
     }
 
     this.room.setMoving(moving, dt);
+    if (moving) {
+      this.walked += dt;
+      if (this.walked > SIGN_FADES) this.stood = 0;
+    } else {
+      this.walked = 0;
+      if (canMove) this.stood += dt;
+    }
 
     // Walking into a doorway exit triggers it, but not if she's only passing it on her way somewhere else.
     if (canMove && moving) {
@@ -657,6 +701,7 @@ export class Game {
   private updateOverlays(): void {
     this.exitLayer.hidden = this.busy;
     // Position exit pills near their 3D doorways
+    const signed = this.placeSign();
     const shown: { btn: HTMLElement; x: number; y: number; halfW: number; halfH: number; away: number }[] = [];
     for (const ex3d of this.room.allExits()) {
       const btn = this.exitButtons.get(ex3d.to);
@@ -670,6 +715,11 @@ export class Game {
       const top = Math.max(y, this.underHud(x - halfW, x + halfW) + halfH);
       btn.style.top = `${top}px`;
       if (!btn.hidden) shown.push({ btn, x, y: top, halfW, halfH, away: Math.hypot(ex3d.pos[0] - this.room.pos.x, ex3d.pos[1] - this.room.pos.y) });
+    }
+    if (signed) {
+      // It stands in for the label of the door it points to.
+      for (const s of shown) if (s.btn.dataset.exit === this.sign?.to) s.btn.hidden = true;
+      shown.push(signed);
     }
     // Where two would lie over each other, only the nearer door keeps its label.
     shown.sort((a, b) => a.away - b.away);
@@ -697,6 +747,46 @@ export class Game {
       this.promptKey = null;
     }
     this.room.drawOverLabels(this.roomLabels());
+  }
+
+  /** Puts the gold sign over the next place to go, or at the edge of the screen on the way there. Returns where it is while it shows. */
+  private placeSign() {
+    const btn = this.signEl;
+    const open = openQuests(this.state, quests).reverse();
+    const quest = open.find((q) => q.id === this.signQuest && this.findSign(q)) ?? open.find((q) => this.findSign(q));
+    const sign = (quest && this.findSign(quest)) ?? null;
+    if (sign?.to !== this.sign?.to || sign?.label !== this.sign?.label) {
+      this.sign = sign;
+      this.showSign();
+      btn.replaceChildren(h('span', { class: 'arrow', 'aria-hidden': 'true' }, '↓'), h('span', {}, sign?.label ?? ''));
+      delete btn.dataset.exit;
+      delete btn.dataset.target;
+      if (sign) btn.dataset[/^[ch]:/.test(sign.to) ? 'target' : 'exit'] = sign.to;
+    }
+    btn.hidden = !sign;
+    if (!sign) return null;
+    const door = this.room.allExits().find((e) => e.to === sign.to);
+    const thing = this.room.getTarget(sign.to);
+    const anchor = door?.anchor ?? thing?.anchor;
+    // Once she's beside them, their own prompt takes over.
+    const on = !!anchor && this.stood >= SIGN_AFTER && this.near?.key !== sign.to;
+    btn.classList.toggle('faded', !on);
+    btn.inert = !on;
+    if (!anchor) return null;
+    const [sx, sy] = this.room.projectToStage(anchor);
+    const [halfW, halfH] = [btn.offsetWidth / 2 + 12, btn.offsetHeight / 2 + 12];
+    const x = Math.max(halfW - view.bleedX, Math.min(STAGE_W - halfW + view.bleedX, sx));
+    const low = Math.max(88 - view.bleedY, Math.min(640 + view.bleedY, sy));
+    const y = Math.max(low, this.underHud(x - halfW, x + halfW) + halfH);
+    btn.style.left = `${x}px`;
+    btn.style.top = `${y}px`;
+    // Straight down when it's over the place itself. Otherwise the way there, to the nearest eighth of a turn.
+    const [dx, dy] = [sx - x, sy - y];
+    const turn = Math.hypot(dx, dy) < 60 ? 0 : Math.round((Math.atan2(dy, dx) * 180) / Math.PI / 45) * 45 - 90;
+    const arrow = btn.firstElementChild as HTMLElement;
+    arrow.style.transform = `rotate(${turn}deg)`;
+    arrow.style.order = turn && dx > 20 ? '1' : ''; // on the side it points to
+    return on ? { btn, x, y, halfW, halfH, away: -1 } : null;
   }
 
   /** The bottom of whatever is in the screen's top corners between two x positions (all in stage px), so labels can stay below it. */
@@ -763,7 +853,7 @@ export class Game {
 
   /** Touches don't hover: a finger only ever taps. */
   private onMouseMove(e: PointerEvent): void {
-    const onExit = (e.target as HTMLElement).closest('[data-exit]');
+    const onExit = (e.target as HTMLElement).closest('[data-exit], [data-target]');
     this.mouse = e.pointerType === 'mouse' && !onExit ? toStagePoint(this.stage, e.clientX, e.clientY) : null;
   }
 
@@ -773,6 +863,12 @@ export class Game {
     const exitEl = (e.target as HTMLElement).closest<HTMLElement>('[data-exit]');
     if (exitEl?.dataset.exit) {
       this.walkToExit(exitEl.dataset.exit);
+      return;
+    }
+    const signKey = (e.target as HTMLElement).closest<HTMLElement>('[data-target]')?.dataset.target;
+    if (signKey) {
+      const t = this.targets.find((x) => x.key === signKey);
+      if (t) this.approach(t);
       return;
     }
 

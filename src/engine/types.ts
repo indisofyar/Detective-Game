@@ -195,11 +195,19 @@ export interface SceneEvent {
   then: Action[];
 }
 
+/** Where in the main hall to go for it, for the gold sign that points the way. */
+export interface Signpost {
+  /** A doorway (the room it leads to), or 'c:<character>' or 'h:<hotspot>' in the hall. */
+  to: string;
+  label: string;
+}
+
 export interface QuestStep {
   label: string;
   done: Condition;
   /** Only listed until it's done, for a nudge toward something that was missed. */
   nudge?: boolean;
+  sign?: Signpost;
 }
 
 /** Something to do, shown under the name of the place and on the Quests page of the notebook. */
@@ -210,6 +218,8 @@ export interface Quest {
   /** Left out when it's done once every step is. */
   done?: Condition;
   steps?: QuestStep[];
+  /** For a quest without steps, or one whose steps are all in the same place. */
+  sign?: Signpost;
 }
 
 /** Two pieces of evidence that belong together: word ids, or 'photo:<id>'. */

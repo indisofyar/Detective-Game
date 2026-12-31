@@ -259,6 +259,13 @@ describe('quests', () => {
       expect(openQuests(st, quests).length, id).toBeGreaterThan(0);
     }
   });
+
+  it('only have signs to places in the main hall', () => {
+    const { exits, characters: people, hotspots } = scenes.mall;
+    const places = [...exits.map((e) => e.door ?? e.to), ...people.map((c) => `c:${c.id ?? c.character}`), ...hotspots.map((x) => `h:${x.id}`)];
+    const signs = quests.flatMap((q) => [q.sign, ...(q.steps ?? []).map((s) => s.sign)]).filter((s) => s !== undefined);
+    expect(signs.filter((s) => !places.includes(s.to))).toEqual([]);
+  });
 });
 
 describe('dragging a word', () => {

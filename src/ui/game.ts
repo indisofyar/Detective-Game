@@ -139,7 +139,7 @@ export class Game {
       else if ('moment' in a) await this.room.play(a.moment);
       else if ('nudge' in a) this.room.nudge(`h:${a.nudge}`);
       else if ('view' in a) this.room.setView(a.view);
-      else if ('placeName' in a) await this.placeName(a.placeName, a.sub);
+      else if ('placeName' in a) await this.placeName(a.placeName, a.sub, a.on);
       else if ('closeUp' in a) this.closeUp.show(a.closeUp);
       else if ('photo' in a) await this.document(a.photo, a.line);
       else if ('pulse' in a) this.pulseNotebook();
@@ -992,13 +992,20 @@ export class Game {
     layer.remove();
   }
 
-  /** The name of the place, over the room. */
-  private async placeName(name: string, sub?: string): Promise<void> {
-    const plaque = h('img', { src: artUrl('plaque')!, alt: '' }) as HTMLImageElement;
-    await plaque.decode().catch(() => undefined);
-    const el = h('div', { class: 'place-name' }, h('div', { class: 'plaque' }, plaque, h('b', {}, name), sub ? h('span', {}, sub) : ''));
+  /** The name of the place on a plain screen, which then clears to show the room. A tap hurries it along. */
+  private async placeName(name: string, sub?: string, look: 'black' | 'paper' = 'black'): Promise<void> {
+    const el = h('div', { class: `place-name ${look}` },
+      h('div', { class: 'place-cover' }),
+      h('div', { class: 'place-words' }, sub ? h('span', {}, sub) : '', h('b', {}, name)));
     this.overlayEl.append(el);
-    await Promise.race([wait(2600), nextTap(this.stage)]);
+    // It takes over from a fade to black, so the room is first seen as the title clears.
+    this.fadeEl?.remove();
+    this.fadeEl = null;
+    const tap = nextTap(this.stage);
+    await Promise.race([wait(2200), tap]);
+    el.classList.add('lift');
+    // On black the words stay a moment over the room. On paper they leave with it.
+    await Promise.race([wait(reducedMotion() ? 0 : look === 'black' ? 1500 : 1200), tap]);
     el.classList.add('out');
     setTimeout(() => el.remove(), 600);
   }

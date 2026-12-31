@@ -1,12 +1,14 @@
 import { Capacitor } from '@capacitor/core';
 import '@fontsource/fraunces/600.css';
 import '@fontsource/fraunces/700.css';
+import '@fontsource/fraunces/900.css';
 import '@fontsource/lora/400.css';
 import '@fontsource/lora/500.css';
 import '@fontsource/lora/400-italic.css';
 import '@fontsource/dm-sans/500.css';
 import '@fontsource/dm-sans/600.css';
 import '@fontsource/caveat/600.css';
+import '@fontsource/caveat/700.css';
 import '@fontsource/ibm-plex-mono/500.css';
 import './style/theme.css';
 import './style/game.css';
@@ -165,6 +167,8 @@ async function boot() {
     const pct = total ? Math.round((loaded / total) * 100) : 100;
     fill.style.width = `${pct}%`;
   });
+  // The first thing on screen is a place name, so its lettering has to be there already.
+  await Promise.all(['900 96px Fraunces', '700 42px Caveat'].map((font) => document.fonts.load(font))).catch(() => undefined);
   loader.remove();
 
   // ?scene=mall-entrance jumps straight to a scene.

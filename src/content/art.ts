@@ -13,6 +13,7 @@ const tabbyWalkArt: Record<string, string> = Object.fromEntries(
 export const art = {
   // The round restaurant (2500 x 1406, shown at 1920 x 1080; layout in src/ui/restaurant.ts)
   'bg.trattoria-round': 'art/backgrounds/trattoria-round.jpg',
+  'bg.trattoria-round.dinner': 'art/backgrounds/trattoria-round-dinner.jpg', // on the daytime paper (tools/paper-colour.py)
 
   // Empty B3 torn-paper isometric diorama room plates (16:9, A/B hand-drawn boil frames)
   'bg.trattoria': 'art/backgrounds/trattoria.jpg',
@@ -22,6 +23,9 @@ export const art = {
   // The mall's main hall in two halves, and what stands in it (layout in src/ui/mall.ts)
   'bg.mall-left': 'art/backgrounds/mall-left.jpg',
   'bg.mall-right': 'art/backgrounds/mall-right.jpg',
+  // The same in the morning, on the daytime paper (tools/paper-colour.py --below-pink)
+  'bg.mall-left.day': 'art/backgrounds/mall-left-day.jpg',
+  'bg.mall-right.day': 'art/backgrounds/mall-right-day.jpg',
   'prop.mall-hall-fountain': 'art/mall/fountain.png',
   'prop.case-dark': 'art/mall/case-dark.png',
   'prop.case-smashed': 'art/mall/case-smashed.png',
@@ -43,7 +47,6 @@ export const art = {
   'prop.table-candle': 'art/b3/table-candle.png',
   'prop.table-shakers': 'art/b3/table-shakers.png',
   'prop.table-meal': 'art/b3/table-meal.png',
-  plaque: 'art/b3/plaque.png',
   'closeup.desk': 'art/b3/checklist-desk.jpg',
   'closeup.clipboard': 'art/b3/checklist-clipboard.png',
   'closeup.calendar': 'art/closeups/calendar.jpg',

@@ -33,7 +33,7 @@ const owlgilvy: Scene = {
       when: { notFlags: ['at-work'] },
       cinematic: true,
       then: [
-        { placeName: 'Owlgilvy', sub: 'A PR firm. 5:58 pm' },
+        { placeName: 'Owlgilvy', sub: 'A PR firm. 5:58 pm', on: 'paper' },
         { wait: 400 },
         { say: { who: 'tabby', mood: 'worried', text: '(thinking) I’ve finished all my work, so why do I feel like I’m late for something?' } },
         { tip: 'Tap the floor to walk. Tap anything that sparkles to look at it.' },

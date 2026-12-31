@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Effect } from '../engine/types';
-import { HALF_W, stageToUV } from './floor';
+import { HALF_H, HALF_W, stageToUV } from './floor';
 
 // The rooms off the mall: the stores, the janitor's closet, Montegro's office and
 // the security room. Room3D hands over a small kit of its own helpers; each builder
@@ -101,7 +101,7 @@ interface Placed {
 
 /** Props with a long footprint: which side of one Tabby is on decides who is drawn in front. */
 class Props {
-  private list: { mesh: THREE.Mesh; f: Footprint; z: number }[] = [];
+  private list: { mesh: THREE.Mesh; f: Footprint; z: number; straight?: boolean }[] = [];
   /** Small things that stand on one of these props, and go wherever it goes in depth. */
   private riders: { mesh: THREE.Mesh; on: number; dz: number }[] = [];
   constructor(private kit: StoreKit) {}
@@ -162,6 +162,32 @@ class Props {
     return { rect: [x - w / 2, y - h, x + w / 2, y], z: () => entry.mesh.position.z, i: this.list.length - 1 };
   }
 
+  /**
+   * Stands a picture that is drawn straight on, not from a corner, with its bottom middle at
+   * stage (x, y), `w` wide. It stands on a strip of floor as wide as it is and `deep` px deep.
+   */
+  straight(artKey: string, x: number, y: number, w: number, deep: number): Placed {
+    const { kit } = this;
+    const tex = kit.texture(artKey);
+    const img = tex.image as { width: number; height: number };
+    const h = (w * img.height) / img.width;
+    const mid = y - deep / 2;
+    const z = depth(mid);
+    const mesh = kit.sprite(tex, x, y, w, h, z);
+    mesh.userData.foot = mid;
+    // A row of small footprints that overlap, because each one is a diamond on screen
+    const r = deep / 2 / (2 * HALF_H);
+    const half = r * 2 * HALF_W;
+    const n = Math.max(1, Math.ceil((w - half * 2) / half) + 1);
+    const at = (i: number): Footprint => {
+      const [u, v] = stageToUV(n === 1 ? x : x - w / 2 + half + ((w - half * 2) * i) / (n - 1), mid);
+      return { u: [u - r, u + r], v: [v - r, v + r] };
+    };
+    for (let i = 0; i < n; i++) kit.obstacle(at(i));
+    this.list.push({ mesh, f: at(0), z, straight: true });
+    return { rect: [x - w / 2, y - h, x + w / 2, y], z: () => z, i: this.list.length - 1 };
+  }
+
   /** Hangs a picture on the back wall, its bottom middle at stage (x, y). Everything in the room stands in front of it. */
   hang(artKey: string, x: number, y: number, w: number): THREE.Mesh {
     const tex = this.kit.texture(artKey);
@@ -181,6 +207,7 @@ class Props {
 
   sort(tabby: { x: number; y: number }, tabbyZ: number): void {
     for (const p of this.list) {
+      if (p.straight) continue; // its depth is already right
       const inFront = tabby.x > p.f.u[1] || tabby.y > p.f.v[1];
       p.mesh.position.z = inFront ? Math.min(p.z, tabbyZ - 0.1) : Math.max(p.z, tabbyZ + 0.1);
     }
@@ -566,23 +593,19 @@ function buildSecurityRoom(kit: StoreKit): StoreRoom {
 
 function buildOwlgilvy(kit: StoreKit): StoreRoom {
   const r = room(kit, 'owlgilvy');
-  r.painted('bus-timetable', [287, 143, 385, 245], [410, 430]);
-  r.painted('bookshelf', [423, 121, 575, 362], [500, 400]);
-  r.painted('calendar', [612, 142, 668, 225], [640, 390]);
-  r.painted('newspaper', [709, 252, 764, 290], [735, 395]);
-  // Along the wall under the window, and past the way out
-  r.props.place('prop.owl-cabinet', 104, 484, 92);
-  r.props.place('prop.owl-copier', 300, 428, 116);
-  r.props.place('prop.owl-boxes', 1206, 560, 80);
-  // Tabby's own desk, in the middle of the room, under a lot of paper
-  const desk = r.props.place('prop.owl-desk', 610, 615, 245, 0.31);
-  r.props.place('prop.owl-chair', 738, 627, 82);
-  r.thing('lanyard', desk, [460, 585], [0, 0, 0.34, 0.42]);
-  r.thing('client-folder', desk, [500, 500], [0.3, 0.24, 0.58, 0.46]);
-  const camera = r.props.ride('prop.owl-camera', desk.i, 666, 466, 50);
+  r.painted('bus-timetable', [236, 310, 406, 428], [420, 670]);
+  r.painted('bookshelf', [443, 278, 622, 588], [530, 640]);
+  r.painted('calendar', [660, 323, 735, 445], [695, 630]);
+  r.painted('newspaper', [876, 450, 972, 506], [920, 645]);
+  r.props.straight('prop.owl-drawing-table', 1130, 765, 205, 56);
+  // Tabby's own desk, with her chair pushed in
+  const desk = r.props.straight('prop.owl-desk', 880, 915, 300, 84);
+  r.thing('lanyard', desk, [700, 830], [0.04, 0, 0.32, 0.26]);
+  r.thing('client-folder', desk, [1060, 850], [0.66, 0.23, 0.86, 0.4]);
+  const camera = r.props.ride('prop.owl-camera', desk.i, 820, 757, 58);
   kit.own('h:camera', camera.mesh);
-  r.thing('camera', camera, [780, 525]);
-  return { ...r.done('right', [1040, 425], [820, 490]), doorX: 1077 };
+  r.thing('camera', camera, [735, 870]);
+  return { ...r.done('right', [1335, 690], [560, 780]), doorX: 1420 };
 }
 
 // =========================================================================

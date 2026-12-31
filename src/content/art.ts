@@ -165,11 +165,8 @@ export const art = {
   // Tabby's office and the library: the same shape as the screen (1920 x 1080)
   'bg.owlgilvy': 'art/backgrounds/owlgilvy.jpg',
   'prop.owl-desk': 'art/b3/owl-desk.png',
+  'prop.owl-drawing-table': 'art/b3/owl-drawing-table.png',
   'prop.owl-camera': 'art/b3/owl-camera.png',
-  'prop.owl-chair': 'art/b3/owl-chair.png',
-  'prop.owl-copier': 'art/b3/owl-copier.png',
-  'prop.owl-cabinet': 'art/b3/owl-cabinet.png',
-  'prop.owl-boxes': 'art/b3/owl-boxes.png',
   'portrait.terrence.neutral': 'art/characters/terrence-neutral.png',
   'bg.library': 'art/backgrounds/library.jpg',
   'prop.sleepers': 'art/b3/sleepers.png',

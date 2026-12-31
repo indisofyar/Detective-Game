@@ -10,15 +10,17 @@ const HALLWAY_LONG = 1680;
 const BIGGER: Record<string, FloorPlan['bounds']> = {
   'luxe-hallway': { x0: 0, y0: 0, x1: HALLWAY_LONG, y1: STAGE_H },
   // Big enough for the widest phone and the tallest iPad, so its edges never show.
-  owlgilvy: { x0: -185, y0: -60, x1: 1465, y1: 900 },
+  owlgilvy: { x0: -320, y0: -20, x1: 1600, y1: 1060 },
 };
 
 const outlines: Record<string, [number, number][]> = {
-  // Bigger than the screen, and painted past every edge of it. The back corners are round.
+  // A loft, bigger than the screen and painted past every edge of it. The back of the floor
+  // runs along the front of the furniture that is painted against the walls.
   owlgilvy: [
-    [-185, 665], [-86, 589], [-3, 516], [56, 452], [98, 410], [140, 385], [181, 362], [223, 349],
-    [257, 344], [1011, 345], [1066, 356], [1124, 389], [1182, 444], [1266, 527], [1350, 614], [1465, 735],
-    [1465, 880], [-185, 880],
+    [-320, 872], [-242, 800], [-190, 790], [-95, 790], [82, 675], [95, 628], [158, 638], [230, 658], [292, 658],
+    [362, 640], [398, 604], [443, 588], [620, 588], [632, 567], [748, 567], [757, 595], [992, 595], [1002, 566],
+    [1180, 566], [1210, 598], [1285, 598], [1300, 582], [1365, 632], [1405, 668], [1412, 757], [1465, 798],
+    [1555, 790], [1600, 812], [1600, 1045], [-320, 1045],
   ],
   // A blob of paint
   brush: [

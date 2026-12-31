@@ -319,22 +319,34 @@ void room(inout vec3 E,inout vec3 A,inout vec3 amb,inout vec3 around){
     vec3 D=vec3(985,470,95); E+=lamp(D,420.,warm*1.2*f)*sh(P,D); if(!isSprite)E+=warm*1.4*rect(S,vec2(982,307),vec2(38,48),8.); }
 }`;
 
-/** Two minutes to six: the only room still in daylight. A low sun through the crooked blinds, and Mr Owlgilvy still at it. */
+/** Two minutes to six: the only room still in daylight. A low sun through the big arched window, and Mr Owlgilvy still at it. */
 const owlgilvy = `
+/** The panes of the window, at x and height q on its wall. */
+float panes(vec2 q,float s){
+  float x=(q.x+126.)/114.,top=375.+110.*sqrt(max(0.,1.-x*x));
+  return band(q.x,-240.,-12.,s)*band(q.y,185.,top,s)*(1.-.75*band(q.x,-212.,-200.,s*.6))*(1.-.75*band(q.x,-82.,-70.,s*.6))*(1.-.75*band(q.y,382.,396.,s*.6)); }
 void room(inout vec3 E,inout vec3 A,inout vec3 amb,inout vec3 around){
-  amb=vec3(.7,.7,.74); around=vec3(1.1,1.,1.); // the paper stays as bright as it was painted
-  // The sun is low on the left, so everything throws a long shadow to the right
-  vec3 sun=vec3(1.,.72,.42),to=vec3(-1.5,-1.,.95);
-  float near=exp(-max(0.,P.x-330.)/620.);
-  if(isFloor)E+=sun*.52*(.45+.55*near)*sh(P,P+to*260.);
-  else if(isSprite)E+=sun*(.12+.42*max(0.,-N.x))*(.4+.6*near);
-  else E+=sun*.3;
-  // Dust in the light from the window
-  float a=0.; AIR(12,260., vec2 q=vec2(p.x-(p.y-372.)*1.3,p.z+(p.y-372.)*.62); a+=band(q.x,110.,235.,14.)*band(q.y,85.,235.,14.)*step(372.,p.y)*dust(p); )
-  A+=sun*a/12.*.2;
-  // The lamp behind his office door, and now and then someone walking past it
-  float by=1.-.35*smoothstep(.8,.95,sin(uTime*.35)); vec3 gold=vec3(1.,.78,.36);
-  if(!isSprite)A+=gold*by*(.12*rect(S,vec2(933,201),vec2(28,39),6.)+.07*halo(vec2(933,201),110.))*smoothstep(.25,.7,raw.r); // not over the owl on the glass
+  amb=vec3(.7,.71,.79); around=vec3(1.);
+  // Thin clouds go over the sun now and then
+  float cl=.8+.2*smoothstep(.25,.65,noise(vec2(uTime*.13,2.))); vec3 sun=vec3(1.,.62,.36)*cl; vec2 s=vec2(-2.9,2.2);
+  #define PANE(p,b) panes(throughSlant(p,-242.,800.,-.51,s),b)
+  if(isFloor||isSprite){ float far=max(0.,P.x+126.)/2.9,k=PANE(P,8.+far*.03);
+    if(k>0.){ k*=sh(P,P+vec3(s.x,-1.,s.y)*max(1.,far)); E+=sun*(isSprite?.45+.4*max(0.,-N.x):.8)*k; if(isFloor)A+=vec3(1.,.36,.2)*cl*k*.085; } }
+  // The glow it gives the room, less and less toward the way out
+  E+=sun*.36*exp(-max(0.,P.x+40.)/620.)*(isSprite?.7+.5*max(0.,-N.x):1.);
+  // Dust in the sunbeams
+  float a=0.; AIR(12,300., a+=PANE(p,14.)*dust(p); ) A+=sun*a/12.*.13;
+  if(!isSprite)A+=sun*.06*halo(vec2(-126,410),260.);
+  // The lamp on Tabby's desk
+  vec3 warm=vec3(1.,.8,.48),L=vec3(812,874,214);
+  E+=lamp(L,300.,warm*.85)*shTabby(P,L); A+=warm*.1*halo(vec2(814,682),60.);
+  // The lamp behind his office door, on the glass and on the carpet, and now and then someone walking past it
+  float by=1.-.35*smoothstep(.8,.95,sin(uTime*.35)); vec3 gold=vec3(1.,.76,.34);
+  if(!isSprite)A+=gold*by*(.1*rect(S,vec2(1094,370),vec2(42,56),6.)+.07*halo(vec2(1094,370),150.))*smoothstep(.2,.6,raw.r); // not over the owl on the glass
+  if(isFloor||isSprite&&P.y<760.){ float t=P.y-566.; E+=gold*by*.6*band(P.x+t*.1,1050.-t*.2,1138.+t*.2,8.+max(0.,t)*.2)*step(0.,t)*exp(-t/90.)*(isFloor?1.:.6); if(isFloor)A+=gold*by*.07*band(P.x,1045.-t*.3,1143.+t*.3,10.+max(0.,t)*.25)*step(0.,t)*exp(-t/80.); }
+  // What stands on the carpet darkens it: the desk, its chair, the drawing table, its stool and Tabby
+  if(isFloor){ float d=.5*rect(P.xy,vec2(880,862),vec2(136,24),16.)+.3*rect(P.xy,vec2(925,902),vec2(46,14),12.)+.42*rect(P.xy,vec2(1105,738),vec2(66,18),14.)+.4*rect(P.xy,vec2(1206,745),vec2(24,9),9.);
+    vec2 q=(P.xy-uTabby.xy)/vec2(44.,13.); d=max(d,uTabby.z>1.?.42*exp(-dot(q,q)):0.); E*=1.-d; amb*=1.-d; A*=1.-d; }
 }`;
 
 export const roomLights: Record<string, RoomLights> = {

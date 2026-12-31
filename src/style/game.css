@@ -452,7 +452,7 @@ button.chip:hover:not(:disabled) { transform: translateY(-2px); }
 #stage.cinematic .hud { opacity: 0; pointer-events: none; }
 .hud { transition: opacity .45s ease; }
 
-body.dinner-warm, #stage.dinner-warm { background: #f3dfb8; }
+body.dinner-warm, #stage.dinner-warm { background: #e6a370; }
 body.night, #stage.night { background: #323346; }
 #stage.night .place { background: rgba(36, 31, 51, 0.88); color: var(--paper-bright); border-color: var(--paper-bright); }
 

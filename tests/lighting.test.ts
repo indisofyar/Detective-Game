@@ -31,6 +31,10 @@ describe('room lighting', () => {
     const mask = roomMask(px, w, h);
     expect(mask[15 * w + 20]).toBe(255);
     expect(mask[2 * w + 3]).toBe(0);
+    // The paper can be a colour, like the peach round Owlgilvy
+    const peach = px.map((c, i) => (inRoom(Math.floor(i / 4) % w, Math.floor(i / 4 / w)) ? c : [230, 180, 151, 255][i % 4]));
+    expect(roomMask(peach, w, h)[2 * w + 3]).toBe(0);
+    expect(roomMask(peach, w, h)[15 * w + 20]).toBe(255);
     // A painting with no paper is all room
     expect(roomMask(new Array(w * h * 4).fill(90), w, h).every((v) => v === 255)).toBe(true);
   });

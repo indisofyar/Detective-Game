@@ -9,6 +9,9 @@ import { namePlate, paperSheet } from './paper';
 import { figure } from './portrait';
 import { sound } from './sound';
 
+/** How long the taps must have stopped before the cards can be picked. */
+const SETTLE_MS = 400;
+
 /**
  * Card conversations. Whoever is talking stands tall beside the paper box: the
  * character on the left, Tabby on the right, with a hand or an elbow over its edge. Tabby plays topic cards, or any
@@ -82,6 +85,7 @@ export class Talk {
       for (const layer of [view, front]) layer.classList.remove('nobody');
       show(conv.character, mood);
       tray.hidden = false;
+      this.settle(tray);
       const choice = await this.pickCard(conv, cards, tab, (t) => (tab = t));
       if (choice === 'leave') break;
       tray.hidden = true;
@@ -111,6 +115,22 @@ export class Talk {
     view.remove();
     front.remove();
     this.game.stage.classList.remove('talking');
+  }
+
+  /** The cards come up where the last line was being tapped, so they ignore taps until those have stopped. */
+  private settle(tray: HTMLElement): void {
+    const { stage } = this.game;
+    tray.classList.add('settling');
+    const done = () => {
+      tray.classList.remove('settling');
+      stage.removeEventListener('pointerdown', again, { capture: true });
+    };
+    let timer = setTimeout(done, SETTLE_MS);
+    const again = () => {
+      clearTimeout(timer);
+      timer = setTimeout(done, SETTLE_MS);
+    };
+    stage.addEventListener('pointerdown', again, { capture: true });
   }
 
   private pickCard(

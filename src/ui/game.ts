@@ -27,6 +27,9 @@ import { Talk } from './talk';
 /** What messages wait behind, so they never cover something the player is reading. */
 const HOLDS_TOASTS = '.close-up:not(.out), .camera-layer, .photo-layer, .notebook, .pause-layer, .place-name:not(.out), .title-card, .text-card, .clock-card, .reel, .end-screen';
 
+/** How far the view moves in on something to photograph. */
+const CAMERA_ZOOM = 1.5;
+
 const REACH_UV = 0.24; // interaction reach in room (u, v) units
 
 /** Something in the 3D room Tabby can walk up to and use. */
@@ -83,6 +86,8 @@ export class Game {
   /** The story moment that's playing, if any. */
   private event: SceneEvent | null = null;
   private promptKey: string | null = null;
+  /** The thing she's using, for the camera to point at. */
+  private lookingAt: string | null = null;
 
   /** `visit`: opened at one room from the chapter list, so the player's own save is left alone. */
   constructor(stage: HTMLElement, public state: GameState, readonly debug: boolean, private readonly visit = false) {
@@ -461,12 +466,14 @@ export class Game {
   }
 
   renderHud(): void {
-    const quest = openQuests(this.state, quests).at(-1);
-    const step = quest?.steps?.find((q) => !check(this.state, q.done));
+    const open = openQuests(this.state, quests).slice(-2).reverse(); // the newest first
     this.hudEl.replaceChildren(
       h('div', { class: 'where' },
         h('div', { class: 'place' }, this.scene.name),
-        quest ? h('div', { class: 'quest-line' }, h('b', {}, quest.title), step ? h('span', {}, step.label) : '') : '',
+        ...open.map((quest) => {
+          const step = quest.steps?.find((q) => !check(this.state, q.done));
+          return h('div', { class: 'quest-line' }, h('b', {}, quest.title), step ? h('span', {}, step.label) : '');
+        }),
       ),
       h(
         'div',
@@ -650,17 +657,25 @@ export class Game {
   private updateOverlays(): void {
     this.exitLayer.hidden = this.busy;
     // Position exit pills near their 3D doorways
+    const shown: { btn: HTMLElement; x: number; y: number; halfW: number; halfH: number; away: number }[] = [];
     for (const ex3d of this.room.allExits()) {
       const btn = this.exitButtons.get(ex3d.to);
       if (!btn) continue;
-      if (ex3d.labelWithin) btn.hidden = Math.hypot(ex3d.pos[0] - this.room.pos.x, ex3d.pos[1] - this.room.pos.y) > ex3d.labelWithin;
+      btn.hidden = !!ex3d.labelWithin && Math.hypot(ex3d.pos[0] - this.room.pos.x, ex3d.pos[1] - this.room.pos.y) > ex3d.labelWithin;
       const [sx, sy] = this.room.projectToStage(ex3d.anchor);
       const [halfW, halfH] = [btn.offsetWidth / 2 + 8, btn.offsetHeight / 2 + 8];
       const x = Math.max(halfW - view.bleedX, Math.min(STAGE_W - halfW + view.bleedX, sx));
       const y = Math.max(88 - view.bleedY, Math.min(640 + view.bleedY, sy));
       btn.style.left = `${x}px`;
-      btn.style.top = `${Math.max(y, this.underHud(x - halfW, x + halfW) + halfH)}px`;
+      const top = Math.max(y, this.underHud(x - halfW, x + halfW) + halfH);
+      btn.style.top = `${top}px`;
+      if (!btn.hidden) shown.push({ btn, x, y: top, halfW, halfH, away: Math.hypot(ex3d.pos[0] - this.room.pos.x, ex3d.pos[1] - this.room.pos.y) });
     }
+    // Where two would lie over each other, only the nearer door keeps its label.
+    shown.sort((a, b) => a.away - b.away);
+    shown.forEach((a, i) => {
+      a.btn.hidden = shown.slice(0, i).some((b) => !b.btn.hidden && Math.abs(a.x - b.x) < a.halfW + b.halfW && Math.abs(a.y - b.y) < a.halfH + b.halfH);
+    });
 
     // Position the floating speech-bubble prompt over the thing the mouse is on, or else the nearest target
     const n = this.hovered ?? this.near;
@@ -864,6 +879,7 @@ export class Game {
     if (t3d) this.room.faceStageX(t3d.anchor.x);
 
     sound.play('ui.use');
+    this.lookingAt = t.verb === 'Look' ? t.key : null;
     if (t.verb === 'Talk') {
       this.busy = false;
       await t.use();
@@ -871,6 +887,7 @@ export class Game {
       await t.use();
       this.busy = false;
     }
+    this.lookingAt = null;
     this.render();
     await this.settle();
   }
@@ -1047,12 +1064,16 @@ export class Game {
 
   /** The camera button: the player takes the photo. */
   private pressCamera(): Promise<void> {
+    // Moves in on the thing itself, unless it's already up close or something she's been handed.
+    const spot = this.lookingAt && !this.overlayEl.querySelector('.close-up:not(.out)') ? this.room.tapPoint(this.lookingAt) : undefined;
+    if (spot) this.room.lookAt(spot, CAMERA_ZOOM);
     return new Promise((resolve) => {
       const btn = h('button', { class: 'camera-btn', 'aria-label': 'Take a photo' }, cameraIcon(), h('span', {}, 'Take a photo'));
-      const layer = h('div', { class: 'camera-layer' }, h('div', { class: 'viewfinder', 'aria-hidden': 'true' }), btn);
+      const layer = h('div', { class: `camera-layer${spot ? ' on-spot' : ''}` }, h('div', { class: 'viewfinder', 'aria-hidden': 'true' }), btn);
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         layer.remove();
+        if (spot) this.room.lookAt(null);
         resolve();
       });
       this.overlayEl.append(layer);

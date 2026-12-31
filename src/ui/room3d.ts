@@ -1956,7 +1956,7 @@ export class Room3D {
     for (const d of hall.MALL_DOORS) {
       const [bx0, by0, bx1, by1] = d.box;
       this.clickRects.push({ x0: bx0, y0: by0, x1: bx1, y1: by1, exitTo: d.to });
-      this.exits.push({ to: d.to, side: d.side, pos: d.pos, radius: 0.1, anchor: new THREE.Vector3(...d.anchor, 0), labelWithin: 0.8 });
+      this.exits.push({ to: d.to, side: d.side, pos: d.pos, radius: 0.1, anchor: new THREE.Vector3(...d.anchor, 0), labelWithin: 1.6 });
     }
 
     // Everything sorts by the middle of its foot, so Tabby can walk right round it.

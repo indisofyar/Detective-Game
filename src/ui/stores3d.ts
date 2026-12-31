@@ -468,6 +468,11 @@ function buildTechCrazee(kit: StoreKit): StoreRoom {
   r.person('marcus', 760, 480, 165, [690, 545]);
   const bench = r.props.place('prop.tech-bench', 945, 585, 260, 0.6);
   r.thing('workbench', bench, [790, 580]);
+  {
+    // Its sparkle sits at the end without the toaster, so the two are easy to tell apart.
+    const [x0, y0, x1, y1] = bench.rect;
+    kit.target('h:workbench', stageToUV(790, 580), [(x0 + x1) / 2, y0 - 6], [x0 + 0.72 * (x1 - x0), (y0 + y1) / 2], bench.z);
+  }
   const toaster = r.props.ride('prop.toaster', bench.i, 900, 480, 58);
   kit.own('h:toaster', toaster.mesh);
   r.thing('toaster', toaster, [830, 590]);

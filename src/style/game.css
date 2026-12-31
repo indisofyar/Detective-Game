@@ -629,7 +629,7 @@ body:has(#stage.blackout), #stage.blackout { background: #000; transition: backg
 .place-words b { font-family: var(--font-display); font-weight: 900; font-size: 96px; line-height: 1.1; }
 .place-words span { font-family: var(--font-hand); font-weight: 700; font-size: 42px; line-height: 1.1; }
 .place-name.lift .place-cover { opacity: 0; }
-.place-name.paper .place-cover { background: #fdf4e3; box-shadow: 0 0 0 1000px #fdf4e3; transition-duration: 1.2s; }
+.place-name.paper .place-cover { background: var(--paper); box-shadow: 0 0 0 1000px var(--paper); transition-duration: 1.2s; }
 .place-name.paper .place-words { color: var(--ink); text-shadow: none; }
 .place-name.paper.lift .place-words { opacity: 0; }
 

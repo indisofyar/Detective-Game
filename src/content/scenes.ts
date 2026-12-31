@@ -36,7 +36,7 @@ const owlgilvy: Scene = {
         { placeName: 'Owlgilvy', sub: 'A PR firm. 5:58 pm' },
         { wait: 400 },
         { say: { who: 'tabby', mood: 'worried', text: '(thinking) I’ve finished all my work, so why do I feel like I’m late for something?' } },
-        { tip: 'Tap anything that sparkles to look at it.' },
+        { tip: 'Tap the floor to walk. Tap anything that sparkles to look at it.' },
         { flag: 'at-work' },
       ],
     },
@@ -227,7 +227,6 @@ const dinner: Action[] = [
   { sfx: 'neon' },
   { moment: 'neon-buzz' },
   { flag: 'woke' },
-  { tip: 'Tap the floor to walk there.' },
 ];
 
 const trattoria: Scene = {

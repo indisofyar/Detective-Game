@@ -26,6 +26,8 @@ export class Notebook {
   /** Chips placed in blanks, kept while the game is open. */
   private filled: Record<string, Filled> = {};
   private tab: Tab = 'quests';
+  /** A case page has just been solved and is about to close the notebook. */
+  private solving = false;
 
   constructor(private game: Game) {}
 
@@ -40,7 +42,13 @@ export class Notebook {
       this.game.busy = true;
       const body = h('div', { class: 'nb-body' });
       const tabs = h('div', { class: 'nb-tabs', role: 'tablist' });
+      let closed = false;
       const close = async (after?: () => Promise<void>) => {
+        // A solved page closes itself in a moment, and carries on with the story.
+        if (closed || (this.solving && !after)) return;
+        closed = true;
+        this.solving = false;
+        window.removeEventListener('keydown', onEscape);
         sound.play('notebook.close');
         view.remove();
         if (after) await after();
@@ -49,10 +57,20 @@ export class Notebook {
         resolve();
         void this.game.settle();
       };
+      const onEscape = (e: KeyboardEvent) => {
+        if (e.key === 'Escape' && !e.repeat) void close();
+      };
+      window.addEventListener('keydown', onEscape);
+      // Says so when the page goes on below the edge.
+      const more = h('button', { class: 'nb-more', hidden: true, onclick: () => body.scrollBy({ top: body.clientHeight * 0.7, behavior: reducedMotion() ? 'auto' : 'smooth' }) }, 'More ↓');
+      const checkMore = () => (more.hidden = body.scrollTop + body.clientHeight > body.scrollHeight - 40);
+      body.addEventListener('scroll', checkMore);
+      new MutationObserver(checkMore).observe(body, { childList: true, subtree: true });
       const view = h('div', { class: 'notebook' },
         h('div', { class: 'nb-paper' },
           h('div', { class: 'nb-head' }, h('div', { class: 'nb-title' }, "Tabby's notebook"), tabs, h('button', { class: 'nb-close', onclick: () => close() }, 'Close')),
           body,
+          more,
         ),
       );
       const show = (tab: Tab) => {
@@ -69,6 +87,7 @@ export class Notebook {
       show(at ? 'cases' : this.tab);
       if (at) this.page(body, at, close);
       this.game.overlayEl.append(view);
+      checkMore();
     });
   }
 
@@ -123,6 +142,7 @@ export class Notebook {
       d.case ? h('div', { class: 'case-spine' }, h('span', {}, 'Nancy Mew'), h('b', {}, d.case)) : '',
       h('h2', {}, d.title),
       sentenceBuilder(this.game, d, (this.filled[d.id] ??= {}), async () => {
+        this.solving = true;
         sound.play('case.solved');
         this.page(body, d, close);
         body.querySelector('.stamp')?.classList.add('fresh');

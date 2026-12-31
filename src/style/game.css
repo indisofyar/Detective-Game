@@ -157,16 +157,19 @@ button:disabled { cursor: default; }
 @keyframes bob { 50% { transform: translateY(-4px); } }
 
 /* ------------------------------------------------------------- toasts */
-.toasts { position: absolute; left: 50%; top: 82px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; z-index: 40; pointer-events: none; }
+/* One line at the very top, between the place name and the buttons, so nothing in the room is covered. */
+.toasts { position: absolute; left: 50%; top: calc(14px - var(--bleed-y) + var(--safe-top)); transform: translateX(-50%); z-index: 40; pointer-events: none; transition: opacity .2s; }
+.toasts.held { opacity: 0; }
 .toast {
-  padding: 10px 18px; background: var(--paper-bright); color: var(--ink);
+  display: flex; align-items: center; gap: 12px; width: max-content; max-width: 500px;
+  padding: 8px 16px; background: var(--paper-bright); color: var(--ink);
   border: 2px solid var(--ink); border-radius: 6px;
   box-shadow: var(--card-shadow); transform: rotate(-1deg);
   animation: drop .35s ease-out; transition: opacity .5s, transform .5s;
 }
 .toast.out { opacity: 0; transform: translateY(-12px); }
-.toast-title { font-family: var(--font-display); font-weight: 700; font-size: 16px; color: var(--terracotta); }
-.toast-items { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.toast-title { font-family: var(--font-display); font-weight: 700; font-size: 16px; color: var(--terracotta); flex: none; }
+.toast-items { display: flex; gap: 8px; flex-wrap: wrap; }
 .toast-items:empty { display: none; }
 @keyframes drop { from { opacity: 0; transform: translateY(-16px) rotate(-1deg); } }
 
@@ -300,7 +303,7 @@ button.chip:hover:not(:disabled) { transform: translateY(-2px); }
 /* notebook (Editorial Storybook headers + Lora sentences + Option 2 DM Sans chips!) */
 .notebook { display: grid; place-items: center; background: rgba(36, 31, 51, 0.58); }
 .nb-paper {
-  width: 1160px; height: 660px; display: flex; flex-direction: column;
+  position: relative; width: 1160px; height: 660px; display: flex; flex-direction: column;
   background: var(--paper-bright); color: var(--ink);
   border: 3px solid var(--ink); border-radius: 6px;
   box-shadow: var(--card-shadow);
@@ -321,6 +324,11 @@ button.chip:hover:not(:disabled) { transform: translateY(-2px); }
 }
 .nb-body { flex: 1; overflow-y: auto; padding: 20px 30px; }
 .nb-body .muted { color: var(--ink-muted); font-size: 19px; }
+.nb-more {
+  position: absolute; right: 26px; bottom: -24px; min-height: 48px; padding: 6px 20px; border-radius: 999px; cursor: pointer;
+  font-family: var(--font-chip); font-weight: 600; font-size: 20px; color: var(--paper-bright); background: var(--ink); border: 2px solid var(--paper-bright);
+}
+.nb-more[hidden] { display: none; }
 .nb-words h3 { font-family: var(--font-display); font-weight: 700; margin: 12px 0 8px; font-size: 21px; color: var(--terracotta); }
 .chips { display: flex; flex-wrap: wrap; gap: 10px; }
 .nb-cases { display: flex; flex-direction: column; gap: 12px; }
@@ -366,7 +374,8 @@ button.chip:hover:not(:disabled) { transform: translateY(-2px); }
 .case-actions .big-btn { flex: none; }
 .nb-result { margin: 0; font-family: var(--font-body); font-style: italic; font-size: 20px; color: var(--terracotta); }
 .chips.pick { padding-top: 14px; border-top: 2px dashed rgba(49, 42, 66, 0.2); }
-.hint { margin-top: 14px; font-family: var(--font-hand); font-weight: 600; font-size: 26px; color: var(--slate); }
+.case-notes { flex: 1; min-width: 0; }
+.hint { margin: 0; line-height: 1.1; font-family: var(--font-hand); font-weight: 600; font-size: 26px; color: var(--slate); }
 .stamp {
   position: absolute; right: 40px; top: 8px; padding: 6px 22px;
   font-family: var(--font-display); font-weight: 700; font-size: 38px;
@@ -396,6 +405,8 @@ button.chip:hover:not(:disabled) { transform: translateY(-2px); }
 .photo-cols .print { flex: none; box-shadow: 0 8px 20px rgba(36, 31, 51, .34); }
 .photo-cols .polaroid-img { width: 360px; height: 300px; }
 .photo-cols figcaption { width: 360px; min-height: 84px; }
+/* The way back shares a line with the heading, which leaves more room for words. */
+.photo-page > .nb-back { position: absolute; right: 6px; top: 0; z-index: 1; }
 .photo-about { flex: 1; min-width: 0; }
 .photo-about .deduction { font-size: 23px; line-height: 2.05; }
 .photo-thought { font-family: var(--font-body); font-style: italic; font-size: 22px; color: var(--terracotta); }
@@ -529,6 +540,7 @@ body.night, #stage.night { background: #323346; }
   background: var(--ink); border: 3px solid var(--paper-bright); border-radius: 10px; box-shadow: var(--card-shadow);
 }
 .pause-title, .chapter-head { margin: 0 0 6px; text-align: center; font-family: var(--font-display); font-weight: 700; font-size: 36px; color: var(--paper-bright); }
+.erase-text { margin: 0 0 8px; text-align: center; font-family: var(--font-body); font-size: 23px; color: var(--paper-bright); }
 .chapter-list {
   position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 10px;
   background: var(--ink-deep); overflow-y: auto;
@@ -636,14 +648,14 @@ body:has(#stage.blackout), #stage.blackout { background: #000; transition: backg
 .where { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .quest-line {
   max-width: 420px; padding: 5px 14px 6px; border-radius: 8px; background: rgba(251, 245, 232, .88); color: var(--ink);
-  border-left: 5px solid var(--ochre); font-family: var(--font-chip); font-size: 17px; line-height: 1.25;
+  border-left: 5px solid var(--ochre); font-family: var(--font-chip); font-size: 19px; line-height: 1.25;
 }
 .quest-line b { display: block; font-weight: 600; }
 .quest-line span { color: var(--ink-muted); }
 #stage.night .quest-line { background: rgba(36, 31, 51, .88); color: var(--paper-bright); }
 #stage.night .quest-line span { color: #cfc6df; }
 .toast.quest .chip { background: var(--ochre); }
-.toast.tip { transform: none; max-width: 640px; }
+.toast.tip { transform: none; }
 .toast.tip .chip { background: none; border: 0; box-shadow: none; padding: 0; font-family: var(--font-body); font-weight: 500; font-size: 20px; }
 .nb-quests { display: flex; flex-direction: column; gap: 18px; }
 .nb-quests h3 { margin: 0 0 6px; font-family: var(--font-display); font-weight: 700; font-size: 25px; }
@@ -721,3 +733,15 @@ body:has(#stage.blackout), #stage.blackout { background: #000; transition: backg
 .cu-picture { padding: 10px; background: #fbf8f1; box-shadow: 0 18px 40px rgba(0, 0, 0, .5); border-radius: 4px; }
 .cu-picture img { display: block; width: 780px; height: 439px; object-fit: cover; }
 @media (prefers-reduced-motion: reduce) { .camera-btn, .board .ev-card.nope { animation: none; } }
+
+/* ---- Phones again, for the rules further down than the block above ---- */
+@media (pointer: coarse) {
+  .toast { max-width: 660px; }
+  .toast-title, .toast .chip { font-size: 22px; }
+  .toast.tip .chip { font-size: 24px; }
+  .quest-line { max-width: 460px; font-size: 25px; }
+  .photo-cols { gap: 28px; padding-top: 0; }
+  .photo-cols .polaroid-img { width: 230px; height: 192px; }
+  .photo-cols figcaption { width: 230px; font-size: 22px; }
+  .photo-about .deduction { line-height: 2.75; margin-bottom: 4px; }
+}

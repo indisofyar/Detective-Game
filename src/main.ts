@@ -19,6 +19,7 @@ import { SAVE_KEY, clearSave, load, newGame, save } from './engine/state';
 import { restore } from './engine/storage';
 import { chapterColumns } from './ui/chapters';
 import { h } from './ui/dom';
+import { eraseWarning } from './ui/erase-warning';
 import { Game } from './ui/game';
 import { MUTED_KEY, sound } from './ui/sound';
 import { fitView, pageSize, view } from './ui/view';
@@ -90,18 +91,25 @@ function titleScreen() {
         'div',
         { class: 'title-actions' },
         saved ? h('button', { class: 'big-btn', onclick: () => begin(false) }, 'Continue') : '',
-        h('button', { class: `big-btn${saved ? ' secondary' : ''}`, onclick: () => begin(true) }, saved ? 'New game' : 'Start'),
+        h('button', { class: `big-btn${saved ? ' secondary' : ''}`, onclick: () => warn('New game', () => begin(true)) }, saved ? 'New game' : 'Start'),
         h('button', { class: 'big-btn secondary', onclick: () => showChapters() }, 'Chapters'),
       ),
     ),
   );
   stage.append(screen);
 
+  /** Asks first if there's a save to lose. */
+  function warn(action: string, yes: () => void) {
+    if (!saved) return yes();
+    const ask = h('div', { class: 'chapter-list' }, h('div', { class: 'pause-menu' }, ...eraseWarning(action, yes, () => ask.remove())));
+    screen.append(ask);
+  }
+
   function showChapters() {
     const list = h('div', { class: 'chapter-list' },
       h('h2', { class: 'chapter-head' }, 'Chapters'),
       chapterColumns(
-        (c) => { screen.remove(); startChapter(c.id); },
+        (c) => warn(`Play “${c.title}”`, () => { screen.remove(); startChapter(c.id); }),
         (r) => {
           // The address names the room, so "Start again" and a refresh come back to it.
           history.replaceState(null, '', `${location.pathname}?scene=${r.scene}`);

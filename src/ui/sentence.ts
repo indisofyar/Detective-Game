@@ -84,11 +84,14 @@ export function sentenceBuilder(
       sentence,
       h('div', { class: 'case-actions' },
         h('button', { class: 'big-btn', disabled: !!nextEmpty(), onclick: submit }, 'Check it'),
-        h('p', { class: 'nb-result', 'aria-live': 'polite' }, message),
+        // Beside the button, where it's seen: under the words it could be off the bottom of the page.
+        h('div', { class: 'case-notes' },
+          h('p', { class: 'nb-result', 'aria-live': 'polite' }, message),
+          missing ? h('p', { class: 'hint missing' }, 'I don’t have all the words for this one yet.') : '',
+          (state.tries[s.id] ?? 0) >= s.hintAfter ? h('p', { class: 'hint' }, `Hint: ${s.hint}`) : '',
+        ),
       ),
       h('div', { class: 'chips pick' }, ...chips),
-      missing ? h('p', { class: 'hint missing' }, 'I don’t have all the words for this one yet.') : '',
-      (state.tries[s.id] ?? 0) >= s.hintAfter ? h('p', { class: 'hint' }, `Hint: ${s.hint}`) : '',
     );
   };
 

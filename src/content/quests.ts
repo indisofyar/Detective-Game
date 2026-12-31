@@ -33,7 +33,20 @@ export const quests: Quest[] = [
       { label: 'Leave', done: { flags: ['left-work'] } },
     ],
   },
-  { id: 'way-out', title: 'Find a way out of the Mall', start: { flags: ['woke'] }, done: { words: ['lockdown'] } },
+  {
+    id: 'way-out',
+    title: 'Find a way out of the Mall',
+    start: { flags: ['woke'] },
+    done: { words: ['lockdown'] },
+    steps: [
+      // What the restaurant's door waits for
+      { label: 'Find my phone', done: { words: ['bea-text'] } },
+      { label: 'Find the closing checklist', done: { words: ['all-guests-out'] } },
+      { label: 'Leave the restaurant', done: { flags: ['left-restaurant'] } },
+      { label: 'Get to the main entrance', done: { flags: ['met:gerald'] } },
+      { label: 'Look at the panel by the doors', done: { words: ['lockdown'] } },
+    ],
+  },
   {
     id: 'talk-to-everyone',
     title: 'Talk to everyone at the mall',

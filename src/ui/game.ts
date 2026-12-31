@@ -6,9 +6,10 @@ import { quests } from '../content/quests';
 import { scenes } from '../content/scenes';
 import { voices } from '../content/sounds';
 import { wordById } from '../content/words';
-import { check, clearSave, giveWords, hasWordsFor, openQuests, photoSentenceId, questDone, save, setFlag, takePhoto, type GameState } from '../engine/state';
+import { check, clearSave, giveWords, hasWordsFor, load, openQuests, photoSentenceId, questDone, save, setFlag, takePhoto, type GameState } from '../engine/state';
 import type { Action, CharacterPlacement, Deduction, Effect, Exit, Hotspot, Line, RoomMood, Scene, SceneEvent } from '../engine/types';
 import { chapterColumns } from './chapters';
+import { eraseWarning } from './erase-warning';
 import { h, nextTap, reducedMotion, toStagePoint, wait } from './dom';
 import { clampToFloor, STAGE_H, STAGE_W, walkStep } from './floor';
 import { view } from './view';
@@ -22,6 +23,9 @@ import type { RoomLabel } from './cutouts';
 import { Room3D } from './room3d';
 import { sound } from './sound';
 import { Talk } from './talk';
+
+/** What messages wait behind, so they never cover something the player is reading. */
+const HOLDS_TOASTS = '.close-up:not(.out), .camera-layer, .photo-layer, .notebook, .pause-layer, .place-name:not(.out), .title-card, .text-card, .clock-card, .reel, .end-screen';
 
 const REACH_UV = 0.24; // interaction reach in room (u, v) units
 
@@ -44,6 +48,8 @@ export class Game {
   private sayEl = h('div', { class: 'say', hidden: true });
   private toastEl = h('div', { class: 'toasts', 'aria-live': 'polite' });
   readonly overlayEl = h('div', { class: 'overlays' });
+  /** Messages waiting their turn. The first is the one on screen. */
+  private toasts: { el: HTMLElement; stay: number; shown: number }[] = [];
   private fxEl = h('div', { class: 'fx' });
   private fadeEl: HTMLElement | null = null;
 
@@ -193,7 +199,7 @@ export class Game {
       const done = questDone(state, q);
       if (!done) news(`quest:${q.id}`, 'New quest', q.title, 'word.new');
       if (state.flags.includes(`quest:${q.id}`) || !announce) {
-        for (const step of q.steps ?? []) if (!step.nudge && !done && check(state, step.done)) news(`quest:${q.id}:${step.label}`, 'Quest step', step.label);
+        for (const step of q.steps ?? []) if (!step.nudge && !done && check(state, step.done)) news(`quest:${q.id}:${step.label}`, 'Done', step.label);
       }
       if (done) news(`quest-done:${q.id}`, 'Quest complete', q.title, 'case.solved');
     }
@@ -272,18 +278,30 @@ export class Game {
   }
 
   toast(title: string, items: string[], kind: 'word' | 'quest' | 'tip' = 'word', stay = 2800): void {
-    // Two at a time, or a busy moment buries the room. Tips stay.
-    const others = [...this.toastEl.querySelectorAll('.toast:not(.tip)')];
-    if (others.length > 1) others[0].remove();
-    const t = h(
+    const el = h(
       'div',
       { class: `toast ${kind}` },
       h('div', { class: 'toast-title' }, title),
       h('div', { class: 'toast-items' }, ...items.map((s) => h('span', { class: 'chip' }, s))),
     );
-    this.toastEl.append(t);
-    setTimeout(() => t.classList.add('out'), stay);
-    setTimeout(() => t.remove(), stay + 600);
+    this.toasts.push({ el, stay, shown: 0 });
+  }
+
+  /** Shows the messages one at a time, sooner when more are waiting, and holds them while something is up close. */
+  private updateToasts(ms: number): void {
+    const held = !!this.overlayEl.querySelector(HOLDS_TOASTS);
+    this.toastEl.classList.toggle('held', held);
+    const t = this.toasts[0];
+    if (!t || held) return;
+    if (!t.el.isConnected) {
+      this.toastEl.replaceChildren(t.el);
+      return;
+    }
+    t.shown += ms;
+    if (t.shown < (this.toasts.length > 1 ? t.stay * 0.6 : t.stay)) return;
+    this.toasts.shift();
+    t.el.classList.add('out');
+    setTimeout(() => t.el.remove(), 600);
   }
 
   // ------------------------------------------------------------------ scenes
@@ -491,27 +509,50 @@ export class Game {
         label();
       });
       const menu = h('div', { class: 'pause-menu' });
-      const main = () =>
+      /** What Escape does: one step back, then out of the menu. */
+      let back: () => void;
+      const resume = () => {
+        window.removeEventListener('keydown', onEscape);
+        layer.remove();
+        resolve();
+      };
+      const onEscape = (e: KeyboardEvent) => {
+        if (e.key === 'Escape' && !e.repeat) back();
+      };
+      const main = () => {
+        back = resume;
         menu.replaceChildren(
           h('h2', { class: 'pause-title' }, 'Paused'),
-          h('button', { class: 'big-btn', onclick: () => { layer.remove(); resolve(); } }, 'Resume'),
+          h('button', { class: 'big-btn', onclick: resume }, 'Resume'),
           soundBtn,
           h('button', { class: 'big-btn secondary', onclick: () => chaptersView() }, 'Chapters'),
           // A visit to one room from the chapter list never touches the save, so the title screen's Continue still picks up the story.
-          h('button', { class: 'big-btn secondary', onclick: () => { if (!this.visit) clearSave(); location.reload(); } }, 'Start again'),
+          h('button', { class: 'big-btn secondary', onclick: () => (this.visit ? location.reload() : warn('Start again', () => { clearSave(); location.reload(); }, main)) }, 'Start again'),
           this.visit ? h('button', { class: 'big-btn secondary', onclick: () => { location.href = location.pathname; } }, 'Title screen') : '',
         );
-      const chaptersView = () =>
+      };
+      const warn = (action: string, yes: () => void, no: () => void) => {
+        back = no;
+        menu.replaceChildren(...eraseWarning(action, yes, no));
+      };
+      const chaptersView = () => {
+        back = main;
         menu.replaceChildren(
           h('h2', { class: 'pause-title' }, 'Chapters'),
           chapterColumns(
-            (c) => { location.href = `${location.pathname}?chapter=${c.id}`; },
+            (c) => {
+              const go = () => { location.href = `${location.pathname}?chapter=${c.id}`; };
+              if (load()) warn(`Play “${c.title}”`, go, chaptersView);
+              else go();
+            },
             (r) => { location.href = `${location.pathname}?scene=${r.scene}`; },
           ),
           h('button', { class: 'big-btn secondary', onclick: () => main() }, 'Back'),
         );
+      };
       main();
       const layer = h('div', { class: 'pause-layer' }, menu);
+      window.addEventListener('keydown', onEscape);
       this.overlayEl.append(layer);
     });
     this.paused = false;
@@ -533,9 +574,11 @@ export class Game {
   // ------------------------------------------------------------------ 3D loop
 
   private frame(now: number): void {
-    const dt = Math.min(0.05, (now - (this.lastFrame || now)) / 1000);
+    const ms = now - (this.lastFrame || now);
+    const dt = Math.min(0.05, ms / 1000);
     this.lastFrame = now;
     this.update(dt);
+    this.updateToasts(Math.min(500, ms)); // not all at once after the game has been in the background
     this.room.showSparkles(!this.busy);
     this.room.render(dt, reducedMotion());
     this.updateHover();
@@ -612,8 +655,11 @@ export class Game {
       if (!btn) continue;
       if (ex3d.labelWithin) btn.hidden = Math.hypot(ex3d.pos[0] - this.room.pos.x, ex3d.pos[1] - this.room.pos.y) > ex3d.labelWithin;
       const [sx, sy] = this.room.projectToStage(ex3d.anchor);
-      btn.style.left = `${Math.max(100 - view.bleedX, Math.min(STAGE_W - 100 + view.bleedX, sx))}px`;
-      btn.style.top = `${Math.max(88 - view.bleedY, Math.min(640 + view.bleedY, sy))}px`;
+      const [halfW, halfH] = [btn.offsetWidth / 2 + 8, btn.offsetHeight / 2 + 8];
+      const x = Math.max(halfW - view.bleedX, Math.min(STAGE_W - halfW + view.bleedX, sx));
+      const y = Math.max(88 - view.bleedY, Math.min(640 + view.bleedY, sy));
+      btn.style.left = `${x}px`;
+      btn.style.top = `${Math.max(y, this.underHud(x - halfW, x + halfW) + halfH)}px`;
     }
 
     // Position the floating speech-bubble prompt over the thing the mouse is on, or else the nearest target
@@ -623,10 +669,12 @@ export class Game {
       const text = `${n.verb}: ${n.label}`;
       if (this.promptEl.textContent !== text) this.promptEl.textContent = text;
       const [sx, sy] = this.room.projectToStage(t3d.anchor);
-      this.promptEl.style.top = `${Math.max(96, Math.min(620 + view.bleedY * 2, sy + view.bleedY))}px`;
       this.promptEl.hidden = false;
       const side = this.promptEl.offsetWidth / 2 + 8; // long names stay whole at the screen's edges
-      this.promptEl.style.left = `${Math.max(side, Math.min(view.w - side, sx + view.bleedX))}px`;
+      const x = Math.max(side, Math.min(view.w - side, sx + view.bleedX));
+      const under = this.underHud(x - side - view.bleedX, x + side - view.bleedX) + view.bleedY + this.promptEl.offsetHeight + 8;
+      this.promptEl.style.left = `${x}px`;
+      this.promptEl.style.top = `${Math.max(96, under, Math.min(620 + view.bleedY * 2, sy + view.bleedY))}px`;
       if (this.promptKey !== n.key) sound.play('ui.prompt', 0.8);
       this.promptKey = n.key;
     } else {
@@ -634,6 +682,16 @@ export class Game {
       this.promptKey = null;
     }
     this.room.drawOverLabels(this.roomLabels());
+  }
+
+  /** The bottom of whatever is in the screen's top corners between two x positions (all in stage px), so labels can stay below it. */
+  private underHud(x0: number, x1: number): number {
+    let bottom = -Infinity;
+    for (const el of this.hudEl.children as HTMLCollectionOf<HTMLElement>) {
+      const left = el.offsetLeft - view.bleedX;
+      if (left < x1 && left + el.offsetWidth > x0) bottom = Math.max(bottom, el.offsetTop + el.offsetHeight - view.bleedY);
+    }
+    return bottom;
   }
 
   /** Where the exit pills and the prompt bubble are on the screen, with their edges and shadows, and how far back they belong. */

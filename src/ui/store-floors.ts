@@ -2,16 +2,23 @@ import { HALF_H, HALF_W, STAGE_H, STAGE_W, stageToUV, type FloorPlan } from './f
 
 // The shape of each room's floor, traced from its painting in stage px (the same
 // px as the 1280 x 720 screen), going round the edge. See the mall's floor plan.
-// The hallway is longer than the screen, so the camera follows Tabby along it.
+// The hallway and the office are bigger than the screen, so the camera follows Tabby.
 
 const HALLWAY_LONG = 1680;
 
+/** What the paintings cover of the rooms that are bigger than the screen. */
+const BIGGER: Record<string, FloorPlan['bounds']> = {
+  'luxe-hallway': { x0: 0, y0: 0, x1: HALLWAY_LONG, y1: STAGE_H },
+  // Big enough for the widest phone and the tallest iPad, so its edges never show.
+  owlgilvy: { x0: -185, y0: -60, x1: 1465, y1: 900 },
+};
+
 const outlines: Record<string, [number, number][]> = {
-  // A rounded rectangle
+  // Bigger than the screen, and painted past every edge of it. The back corners are round.
   owlgilvy: [
-    [75, 457], [102, 419], [147, 381], [198, 355], [256, 344], [422, 342], [1011, 345], [1088, 369],
-    [1146, 413], [1166, 445], [1166, 564], [1144, 616], [1084, 656], [976, 676], [265, 676], [157, 656],
-    [97, 616], [75, 564],
+    [-185, 665], [-86, 589], [-3, 516], [56, 452], [98, 410], [140, 385], [181, 362], [223, 349],
+    [257, 344], [1011, 345], [1066, 356], [1124, 389], [1182, 444], [1266, 527], [1350, 614], [1465, 735],
+    [1465, 880], [-185, 880],
   ],
   // A blob of paint
   brush: [
@@ -67,7 +74,7 @@ function floorOf(id: string, outline: [number, number][]): FloorPlan {
     vMin: Math.min(...vs),
     uMax: Math.max(...us),
     vMax: Math.max(...vs),
-    bounds: { x0: 0, y0: 0, x1: id === 'luxe-hallway' ? HALLWAY_LONG : STAGE_W, y1: STAGE_H },
+    bounds: BIGGER[id] ?? { x0: 0, y0: 0, x1: STAGE_W, y1: STAGE_H },
   };
 }
 

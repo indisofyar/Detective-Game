@@ -19,7 +19,7 @@ describe('room lighting', () => {
     expect(wallFootAt(diamond, 147)).toBeCloseTo(490);
     expect(wallFootAt(diamond, -500)).toBeCloseTo(490); // past the end
     expect(wallFootAt(floorOutline(RESTAURANT_FLOOR), 640)).toBeCloseTo(441, 0);
-    for (const f of Object.values(storeFloors)) for (let x = f.bounds.x0; x < f.bounds.x1; x += 7) expect(wallFootAt(floorOutline(f), x)).toBeLessThan(720);
+    for (const f of Object.values(storeFloors)) for (let x = f.bounds.x0; x < f.bounds.x1; x += 7) expect(wallFootAt(floorOutline(f), x)).toBeLessThan(f.bounds.y1);
   });
 
   it('tells a painted room from the paper round it', () => {

@@ -68,18 +68,18 @@ describe('the mall', () => {
 });
 
 describe('the rooms off the mall', () => {
-  it('have a floor each, and it fits the screen, except the long hallway', () => {
+  it('have a floor each, inside what their painting covers', () => {
     expect(Object.keys(storeFloors).sort()).toEqual([...Object.values(scenes).filter((s) => s.contained).map((s) => s.id), 'luxe-hallway', 'mall-entrance', 'owlgilvy'].sort());
     for (const [id, f] of Object.entries(storeFloors)) {
       if (!f.points) continue; // the main entrance is a plain rectangle
-      for (const [x, y] of f.points.map(([u, v]) => uvToStage(u, v))) expect(x >= 0 && y >= 0 && x <= f.bounds.x1 && f.bounds.x1 === (id === 'luxe-hallway' ? 1680 : STAGE_W) && y <= STAGE_H, id).toBe(true);
+      for (const [x, y] of f.points.map(([u, v]) => uvToStage(u, v))) expect(x >= f.bounds.x0 - 1e-6 && y >= f.bounds.y0 && x <= f.bounds.x1 + 1e-6 && y <= f.bounds.y1, id).toBe(true);
     }
   });
 });
 
 describe('the camera', () => {
   it('stays still in a room that fits the screen', () => {
-    for (const f of [SCREEN_FLOOR, ...Object.values(storeFloors).filter((f) => f.bounds.x1 === STAGE_W)]) expect(cameraOffset(f, 1000, 600, 1)).toEqual([0, 0]);
+    for (const f of [SCREEN_FLOOR, ...Object.values(storeFloors).filter((f) => f.bounds.x1 === STAGE_W && f.bounds.y1 === STAGE_H)]) expect(cameraOffset(f, 1000, 600, 1)).toEqual([0, 0]);
   });
   it('keeps Tabby on screen and never shows past the painting', () => {
     for (const f of big) for (const zoom of [1, 1.08, 1.14]) {

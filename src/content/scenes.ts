@@ -172,7 +172,7 @@ const dinner: Action[] = [
     ],
   },
   { dinnerTable: 'both' },
-  { say: { who: 'tabby', mood: 'worried', text: 'I spent all of today colour-coding a spreadsheet of other spreadsheets. I’m constantly going nowhere fast.' } },
+  { say: { who: 'tabby', mood: 'worried', text: 'I spent all of today colour-coding a spreadsheet of other spreadsheets. I’m going nowhere fast.' } },
   { dinnerTable: 'happy' },
   {
     // "Purlock" and "clowns of baskerville" are deliberate jokes: keep the spelling.
@@ -180,7 +180,7 @@ const dinner: Action[] = [
       { who: 'bea', text: 'Keep at it, girl. You still reading those detective books?' },
       { who: 'tabby', mood: 'happy', text: 'Yes, that’s one silver lining at least. I’m reading Purlock Holmes, the clowns of baskerville, it’s so good' },
       { who: 'bea', text: 'Love, love, love that book.' },
-      { who: 'tabby', text: 'I know, I wish my life was that exciting. I just want something to happen, you know? A bit of adventure. Something exciting.' },
+      { who: 'tabby', text: 'I know, I wish my life was that exciting. I just want something to happen, you know? A bit of adventure. Something different.' },
       { who: 'bea', text: 'Careful what you wish for Tabby. I’ll get the bill, my treat.' },
       { who: 'tabby', mood: 'happy', text: 'You’re too good to me' },
     ],

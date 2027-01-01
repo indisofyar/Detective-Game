@@ -172,7 +172,7 @@ const dinner: Action[] = [
     ],
   },
   { dinnerTable: 'both' },
-  { say: { who: 'tabby', mood: 'worried', text: 'I spent all of today colour-coding a spreadsheet of other spreadsheets. I’m constantly going nowhere fast.' } },
+  { say: { who: 'tabby', mood: 'worried', text: 'I spent all of today colour-coding a spreadsheet of other spreadsheets. I’m going nowhere fast.' } },
   { dinnerTable: 'happy' },
   {
     // "Purlock" and "clowns of baskerville" are deliberate jokes: keep the spelling.

@@ -74,9 +74,9 @@ const events: SceneEvent[] = [
       { say: [
         { who: 'tabby', mood: 'worried', text: 'Hello? Anyone?' },
         { who: 'narrator', text: 'Her voice echoes back at her. Somewhere far off, music is thumping.' },
-        { who: 'tabby', text: '(thinking) The main entrance is through the archway at the other end of the hall. If I can just get there, I can get a bus home and pretend tonight never happened.' },
+        { who: 'tabby', text: '(thinking) The main entrance is halfway along, opposite the fountain. If I can just get there, I can get a bus home and pretend tonight never happened.' },
       ] },
-      { tip: 'Walk across the hall to the main entrance. Tap things along the way to look at them.' },
+      { tip: 'Walk along to the main entrance, opposite the fountain. Tap things along the way to look at them.' },
     ],
   },
   { id: 'gathering', when: gathering, cinematic: true, then: gathered },
@@ -109,8 +109,8 @@ export const mall: Scene = {
       label: 'Mall directory',
       rect: [0, 0, 1, 1],
       look: [{ say: [
-        { who: 'narrator', text: 'A big lit-up map: La Dolce Notte, Dead Cute, DeKittyLon, Koalatronics, BRUSH, JUCE and, at the far end, MAIN ENTRANCE. A sticker in the corner says “YOU ARE HERE (ALONE, PROBABLY)”.' },
-        { who: 'tabby', text: 'Main entrance, straight ahead. Easy.' },
+        { who: 'narrator', text: 'A big lit-up map: La Dolce Notte, Dead Cute, DeKittyLon, Koalatronics, BRUSH, JUCE and, opposite the fountain, MAIN ENTRANCE. A sticker in the corner says “YOU ARE HERE (ALONE, PROBABLY)”.' },
+        { who: 'tabby', text: 'Opposite the fountain. Easy.' },
       ] }],
     },
     {

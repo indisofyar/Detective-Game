@@ -1,4 +1,4 @@
-import type { Conversation, Exit, Scene } from '../engine/types';
+import type { Conversation, Exit, Line, Scene } from '../engine/types';
 
 // Every room off the main hall. Tabby walks into them from the hall, and the
 // chapter screen opens most of them on their own (`rooms` in chapters.ts), as does
@@ -123,7 +123,10 @@ const zoe: Conversation = {
       then: [{ give: ['zoe-vouches'] }],
     },
   ],
-  aboutWord: {},
+  aboutWord: {
+    'alvin-forgot': [{ lines: [{ who: 'zoe', text: 'I asked him what we’d talked about and he said “smoothies?”, it’s like he was guessing.' }] }],
+    alligator: [{ lines: [{ who: 'zoe', text: 'Big, green, tail. I know how it looks. But Alvin’s a big ol’ softie, there’s no way it’s him.' }] }],
+  },
   shrug: [{ who: 'zoe', text: 'No idea. But it would make a great song title.' }],
 };
 
@@ -217,7 +220,11 @@ const freya: Conversation = {
       then: [{ give: ['whirring'] }],
     },
   ],
-  aboutWord: {},
+  aboutWord: {
+    whirring: [{ lines: [{ who: 'freya', text: 'It was quiet, and it sounded like it was moving along the floor. I was too nervous to go and look.' }] }],
+    'repair-ticket': [{ lines: [{ who: 'freya', mood: 'startled', text: 'It drives off on its own? The robots really are taking over.' }] }],
+    alligator: [{ lines: [{ who: 'freya', mood: 'distressed', text: 'Oh dear. It does look like Alvin. But he’d never do this.' }] }],
+  },
   shrug: [{ who: 'freya', text: 'I’m afraid I couldn’t say. Could you hold it a little straighter, please?' }],
 };
 
@@ -314,7 +321,13 @@ const montegro: Conversation = {
       ],
     },
   ],
-  aboutWord: {},
+  aboutWord: {
+    alligator: [{ lines: [{ who: 'montegro', mood: 'sad', text: 'How dreadful. I would hate to point a wing at anyone. But there’s only one alligator in the building.' }] }],
+    school: [{ lines: [{ who: 'montegro', text: 'A very long time ago. One loses touch.' }] }],
+    'rent-up': [{ lines: [{ who: 'montegro', text: 'Improvements take time. And money. Mostly money.' }] }],
+    'm-key': [{ lines: [{ who: 'montegro', text: '(He looks at it a moment too long.) M? For “mops”, I should think.' }] }],
+    'boarding-pass': [{ lines: [{ who: 'montegro', text: 'Somebody has a holiday planned. How careless of them to drop it.' }] }],
+  },
   shrug: [{ who: 'montegro', text: 'I’m afraid that means nothing to me. I’m sorry. I do wish I were more use.' }],
 };
 
@@ -431,7 +444,13 @@ const alvin: Conversation = {
       then: [{ give: ['school'] }],
     },
   ],
-  aboutWord: {},
+  aboutWord: {
+    'alvin-forgot': [{ lines: [{ who: 'alvin', mood: 'worried', text: 'I keep reaching for it, and there’s nothing there. It would make a good poem. A short one.' }] }],
+    smoothies: [{ lines: [{ who: 'alvin', text: 'Mango, I think. It tasted a little bit purple.' }] }],
+    alligator: [{ lines: [{ who: 'alvin', mood: 'worried', text: 'That does look like me. I’d like to tell you it wasn’t. I just can’t remember.' }] }],
+    'painting-files': [{ lines: [{ who: 'alvin', text: 'I don’t remember taking those. I don’t usually need photos. I just look at a thing until it gets sad.' }] }],
+    'zoe-vouches': [{ lines: [{ who: 'alvin', text: 'She said that? (He takes off his glasses and cleans them.) I’ll have to write her a happier poem.' }] }],
+  },
   shrug: [{ who: 'alvin', mood: 'dreamy', text: 'I’ve nothing to say about it. But I might paint it.' }],
 };
 
@@ -620,11 +639,22 @@ const marcus: Conversation = {
       then: [{ give: ['rent-up'] }],
     },
   ],
-  aboutWord: {},
+  aboutWord: {
+    whirring: [{ lines: [{ who: 'marcus', mood: 'suspicious', text: '(For a second he looks wide awake.) Lots of things whir. Fridges. Fans. (He yawns.) Me.' }] }],
+    'repair-ticket': [{ lines: [{ who: 'marcus', text: 'Funny little fault, that. I wouldn’t read too much into it.' }] }],
+  },
   shrug: [{ who: 'marcus', text: 'Does it have a battery? No? Then I can’t help you.' }],
 };
 
 // ------------------------------------------------------------------ Scene 12: Alex, who mops the hall outside, and the supply closet
+
+/** What Alex makes of the footprints, asked about or shown. */
+const readsFootprints: Line[] = [
+  { who: 'narrator', text: 'Alex leans on his mop and studies the photo for a long time.' },
+  { who: 'alex', text: 'When you mop floors as long as I have, you learn to read footprints like books. These are a very strange book.' },
+  { who: 'alex', mood: 'worried', text: 'Every print is perfectly crisp and pressed in evenly. No scuffed heel, no dragged toe.' },
+  { who: 'alex', mood: 'worried', text: 'They’re all exactly the same distance apart, too. And look. They stop dead in the middle of the floor, pointing away from the painting.' },
+];
 
 const alex: Conversation = {
   id: 'alex',
@@ -649,12 +679,7 @@ const alex: Conversation = {
       id: 'footprints',
       label: 'The footprints',
       when: { played: ['alex:where'], photos: ['footprints'] },
-      lines: [
-        { who: 'narrator', text: 'Alex leans on his mop and studies the photo for a long time.' },
-        { who: 'alex', text: 'When you mop floors as long as I have, you learn to read footprints like books. These are a very strange book.' },
-        { who: 'alex', mood: 'worried', text: 'Every print is perfectly crisp and pressed in evenly. No scuffed heel, no dragged toe.' },
-        { who: 'alex', mood: 'worried', text: 'They’re all exactly the same distance apart, too. And look. They stop dead in the middle of the floor, pointing away from the painting.' },
-      ],
+      lines: readsFootprints,
       then: [{ give: ['stamped-footprints'] }],
     },
     {
@@ -675,7 +700,11 @@ const alex: Conversation = {
       ],
     },
   ],
-  aboutWord: {},
+  aboutWord: {
+    'odd-footprints': [{ lines: readsFootprints, then: [{ give: ['stamped-footprints'] }] }],
+    'm-key': [{ lines: [{ who: 'alex', text: 'Doesn’t fit any of my cupboards. I tried them all.' }] }],
+    closet: [{ lines: [{ who: 'alex', text: 'My mops were in height order this morning. They are not in height order now.' }] }],
+  },
   shrug: [{ who: 'alex', text: 'Couldn’t tell you. If it’s not on the floor, I don’t see it.' }],
 };
 

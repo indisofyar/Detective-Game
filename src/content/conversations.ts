@@ -44,10 +44,28 @@ const gerald: Conversation = {
   introEnds: true,
   greeting: [{ who: 'gerald', mood: 'sleepy', text: 'Five letters. Starts with S...' }],
   cards: [
-    { id: 'doors', label: 'The jammed doors', lines: doors },
-    { id: 'wordwheel', label: 'Wordwheel?', lines: wordwheel },
+    {
+      id: 'doors',
+      label: 'The jammed doors',
+      lines: [
+        { who: 'tabby', text: 'Is there really no other way out?' },
+        { who: 'gerald', text: 'Nope that’s the only one. Don’t worry about it, 9AM will roll around soon enough.' },
+        { who: 'gerald', text: 'The panel’s right there beside the doors if you want to check yourself.' },
+      ],
+    },
+    {
+      id: 'wordwheel',
+      label: 'Wordwheel?',
+      lines: [
+        { who: 'tabby', text: 'How’s the Wordwheel going?' },
+        { who: 'gerald', text: 'I’ve got the S. I feel very good about the S.' },
+        { who: 'tabby', text: 'Slumber?' },
+        { who: 'gerald', text: '(He counts on his paws.) That’s seven letters. It has to be five.' },
+        { who: 'tabby', text: '(sigh)' },
+      ],
+    },
   ],
-  aboutWord: { lockdown: [{ lines: doors }] },
+  aboutWord: { lockdown: [{ lines: [{ who: 'gerald', text: 'Lockdown - a fancy word for stuck.' }] }] },
   shrug: [{ who: 'gerald', text: 'Hmm. How many letters is it?' }],
 };
 
@@ -89,7 +107,11 @@ const geraldCase: Conversation = {
       ],
     },
   ],
-  aboutWord: {},
+  aboutWord: {
+    'gerald-away': [{ lines: [{ who: 'gerald', mood: 'nervous', text: 'Ah. You found that. I was only going to do one clue. That was at ten past nine.' }] }],
+    alligator: [{ lines: [{ who: 'gerald', text: 'Big, green, tail. Well, that narrows it down. I’ll write “big”.' }] }],
+    'odd-footprints': [{ lines: [{ who: 'gerald', text: 'I was going to put a cone by those. Then I couldn’t find the cone.' }] }],
+  },
   shrug: [{ who: 'gerald', text: 'Bring it to me when you’ve got the lot. I can do collecting. I can’t do it in bits.' }],
 };
 

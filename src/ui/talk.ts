@@ -140,6 +140,8 @@ export class Talk {
     setTab: (t: 'topics' | 'words') => void,
   ): Promise<'leave' | { kind: 'card' | 'word'; id: string }> {
     const state = this.game.state;
+    // No point in showing clues to somebody with nothing to say about any of them.
+    const answers = state.words.some((id) => conv.aboutWord[id]?.some((r) => check(state, r.when)));
     return new Promise((resolve) => {
       const draw = (current: 'topics' | 'words') => {
         setTab(current);
@@ -159,7 +161,7 @@ export class Talk {
         body.replaceChildren(
           h('div', { class: 'tray-tabs', role: 'tablist' },
             h('button', { role: 'tab', 'aria-selected': String(current === 'topics'), class: 'tray-tab', onclick: () => draw('topics') }, 'Ask about'),
-            h('button', { role: 'tab', 'aria-selected': String(current === 'words'), class: 'tray-tab', onclick: () => draw('words') }, `Show a clue (${state.words.length})`),
+            answers ? h('button', { role: 'tab', 'aria-selected': String(current === 'words'), class: 'tray-tab', onclick: () => draw('words') }, `Show a clue (${state.words.length})`) : '',
             h('button', { class: 'tray-leave', onclick: () => resolve('leave') }, 'Leave'),
           ),
           h('div', { class: 'cards' }, ...(cards.length ? cards : [h('p', { class: 'muted' }, 'Nothing in the notebook yet.')])),

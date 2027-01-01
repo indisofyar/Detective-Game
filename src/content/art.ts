@@ -174,6 +174,7 @@ export const art = {
   'prop.asleep-freya': 'art/b3/asleep-freya.png',
   'prop.asleep-marcus': 'art/b3/asleep-marcus.png',
   'prop.asleep-alex': 'art/b3/asleep-alex.png',
+  'prop.asleep-montegro': 'art/b3/asleep-montegro.png',
   'sprite.gerald.asleep': 'art/characters/gerald-asleep.png',
   'sprite.officers': 'art/characters/officers.png',
 

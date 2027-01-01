@@ -632,10 +632,11 @@ function buildLibrary(kit: StoreKit): StoreRoom {
   } else {
     // The night: the others on beanbags round the rug, and Gerald on guard by the meeting room door
     const asleep = [
-      ['zoe', 350, 755],
-      ['freya', 540, 715],
-      ['marcus', 745, 715],
-      ['alex', 935, 755],
+      ['zoe', 325, 768],
+      ['freya', 482, 718],
+      ['montegro', 645, 700],
+      ['marcus', 808, 718],
+      ['alex', 965, 768],
     ] as const;
     for (const [who, x, y] of asleep) {
       const { rect } = r.props.straight(`prop.asleep-${who}`, x, y, 165, 64);
@@ -644,5 +645,5 @@ function buildLibrary(kit: StoreKit): StoreRoom {
     }
     r.thing('gerald-asleep', r.props.place('sprite.gerald.asleep', 1235, 770, 160), [1110, 800]);
   }
-  return { ...r.done('left', [-130, 795], kit.phase < 2 ? [645, 850] : [650, 830]), doorX: -170 };
+  return { ...r.done('left', [-130, 795], kit.phase < 2 ? [645, 850] : [650, 868]), doorX: -170 };
 }

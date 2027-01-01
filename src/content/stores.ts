@@ -802,11 +802,12 @@ const juce: Scene = {
     {
       id: 'table',
       label: 'Table',
+      prompt: 'Sit down',
       rect,
       when: { flags: ['has-juice'], notFlags: ['case-dug'] },
       look: [
         { say: { who: 'narrator', text: 'Tabby sits down with her juice and spreads every photo out across the table.' } },
-        { tip: 'Drag two photos together to connect them. Each right pair unlocks a new thought.' },
+        { flag: 'sat-down' },
         { board: true },
       ],
     },

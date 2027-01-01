@@ -25,7 +25,7 @@ import { sound } from './sound';
 import { Talk } from './talk';
 
 /** What messages wait behind, so they never cover something the player is reading. */
-const HOLDS_TOASTS = '.close-up:not(.out), .camera-layer, .photo-layer, .notebook, .pause-layer, .place-name:not(.out), .title-card, .text-card, .clock-card, .reel, .end-screen';
+const HOLDS_TOASTS = '.board-closeup, .close-up:not(.out), .camera-layer, .photo-layer, .notebook, .pause-layer, .place-name:not(.out), .title-card, .text-card, .clock-card, .reel, .end-screen';
 
 /** Seconds of standing still before the gold sign shows, and of walking before it goes. */
 const SIGN_AFTER = 3;
@@ -41,6 +41,7 @@ interface Target {
   key: string;
   label: string;
   verb: 'Look' | 'Talk';
+  prompt?: string;
   /** Can be looked at, but has no star on it. */
   quiet?: boolean;
   use: () => Promise<void>;
@@ -463,6 +464,7 @@ export class Game {
       key: `h:${hs.id}`,
       label: hs.label,
       verb: 'Look',
+      prompt: hs.prompt,
       quiet: hs.quiet,
       use: () => this.run(hs.look),
     };
@@ -731,7 +733,7 @@ export class Game {
     const n = this.hovered ?? this.near;
     const t3d = n ? this.room.getTarget(n.key) : undefined;
     if (n && t3d && !this.busy) {
-      const text = `${n.verb}: ${n.label}`;
+      const text = n.prompt ?? `${n.verb}: ${n.label}`;
       if (this.promptEl.textContent !== text) this.promptEl.textContent = text;
       const [sx, sy] = this.room.projectToStage(t3d.anchor);
       this.promptEl.hidden = false;

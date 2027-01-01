@@ -115,6 +115,8 @@ export interface Hotspot {
   when?: Condition;
   /** Interacted with normally. */
   look: Action[];
+  /** What the bubble over it says, instead of "Look: <label>". */
+  prompt?: string;
   /** No star on it, though it can still be looked at. */
   quiet?: boolean;
 }
@@ -226,6 +228,8 @@ export interface Quest {
 export interface EvidencePair {
   id: string;
   items: [string, string];
+  /** Given after a few wrong guesses while this pair is still missing. */
+  hint: string;
   then: Action[];
 }
 

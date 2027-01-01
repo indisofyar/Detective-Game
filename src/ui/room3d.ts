@@ -1072,8 +1072,8 @@ export class Room3D {
     const [px, py] = uvToStage(this.pos.x, this.pos.y);
     let [offX, offY] = cameraOffset(this.floor, ...(this.focus ?? [px, py]), this.camZoom, view.w, view.h);
     if (this.framed && this.focus) [offX, offY] = [this.focus[0] - STAGE_W / 2, this.focus[1] - STAGE_H / 2];
-    // At the front of a big room she'd be behind the dialogue card: look lower, past the edge of the floor.
-    if (this.captioned && !this.focus && !fitsScreen(this.floor)) offY += Math.max(0, py - offY - CAPTION_TOP);
+    // At the front of a room she'd be behind the dialogue card: look lower, past the edge of the floor.
+    if (this.captioned && !this.focus) offY += Math.max(0, py - offY - CAPTION_TOP);
     // A new room starts on Tabby instead of sliding over to her.
     const follow = this.camSnap || reducedMotion ? 1 : fitsScreen(this.floor) ? k : Math.min(1, dt * 4);
     this.camSnap = false;

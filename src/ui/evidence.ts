@@ -1,10 +1,10 @@
 import { artUrl } from '../content/art';
-import { boardHint, boardItems, pairs } from '../content/board';
+import { boardItems, boardPlaces, pairs } from '../content/board';
 import { photoById } from '../content/photos';
 import { wordById } from '../content/words';
 import { evidence, pairId, presentsRight } from '../engine/state';
 import type { Action } from '../engine/types';
-import { h } from './dom';
+import { h, reducedMotion } from './dom';
 import type { Game } from './game';
 import { sound } from './sound';
 
@@ -32,6 +32,13 @@ export class Board {
   private lines = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   private note = h('p', { class: 'ev-line', 'aria-live': 'polite' });
   private count = h('span', { class: 'board-count' });
+  /** The cards in the order they lie on the table, five to a row. */
+  private order: string[] = [];
+  private places: string[] = [];
+  private table = h('div', { class: 'board-table' });
+  private closer = h('button', { class: 'big-btn board-closer', hidden: true, onclick: () => this.lookCloser() }, 'Look closer');
+  private about = h('div', { class: 'board-about' }, this.note, this.closer);
+  private joining = false;
 
   constructor(private game: Game) {}
 
@@ -42,40 +49,90 @@ export class Board {
   open(): Promise<void> {
     return new Promise((resolve) => {
       const have = new Set(evidence(this.game.state));
-      const table = h('div', { class: 'board-table' });
-      boardItems.filter((id) => have.has(id)).forEach((id, i) => {
+      this.order = boardItems.filter((id) => have.has(id));
+      this.places = boardPlaces.filter((id) => have.has(id));
+      this.order.forEach((id, i) => {
         const el = card(id);
         el.style.setProperty('--tilt', `${((i * 37) % 9) - 4}deg`);
         this.cards.set(id, el);
         this.drag(el, id, () => finish());
-        table.append(el);
       });
+      for (const p of pairs) if (this.found(p.id)) this.putTogether(p.items);
       this.lines.setAttribute('class', 'board-lines');
       const layer = h('div', { class: 'board' },
         h('div', { class: 'board-head' }, h('b', {}, 'What goes with what?'), this.count, h('button', { class: 'nb-close', onclick: () => leave() }, 'Get up')),
-        h('div', { class: 'board-area' }, this.lines, table),
-        this.note,
+        h('div', { class: 'board-area' }, this.lines, this.table),
       );
       const leave = () => {
+        window.removeEventListener('keydown', onEscape);
         layer.remove();
         resolve();
+      };
+      // One step back: out of a photo, then up from the table.
+      const onEscape = (e: KeyboardEvent) => {
+        if (e.key !== 'Escape' || e.repeat || this.joining) return;
+        const close = layer.querySelector<HTMLElement>('.board-closeup');
+        if (close) close.click();
+        else leave();
       };
       const finish = () => {
         if (pairs.every((p) => this.found(p.id))) leave();
       };
+      window.addEventListener('keydown', onEscape);
       this.game.overlayEl.append(layer);
+      this.note.textContent = 'Drag two together to connect them, or tap one and then the other.';
       this.draw();
     });
   }
 
-  /** The string between each pair that's been found, and which cards have something left to give. */
+  /** Moves a pair to where they lie side by side. Whatever was there swaps with them. */
+  private putTogether(items: string[]): void {
+    for (const id of items) {
+      const [from, to] = [this.order.indexOf(id), this.places.indexOf(id)];
+      if (from < 0 || to < 0) continue;
+      this.order[from] = this.order[to];
+      this.order[to] = id;
+    }
+  }
+
+  /** The photo that's picked, big enough to read. */
+  private lookCloser(): void {
+    const photo = photoById.get(this.picked?.replace('photo:', '') ?? '');
+    if (!photo) return;
+    sound.play('ui.use');
+    const layer = h('button', { class: 'board-closeup', 'aria-label': `${photo.alt}. Close` },
+      h('span', { class: 'cu-picture' }, h('img', { src: artUrl(photo.art), alt: '', draggable: 'false' })),
+      h('span', { class: 'board-caption' }, photo.alt),
+    );
+    layer.addEventListener('click', (e) => {
+      e.stopPropagation();
+      layer.remove();
+    });
+    this.table.closest('.board')!.append(layer);
+    layer.focus();
+  }
+
+  /** The cards in their places, the string between each pair that's been found, and which cards have something left to give. */
   private draw(): void {
+    const before = new Map([...this.cards].map(([id, el]) => [id, el.isConnected ? [el.offsetLeft, el.offsetTop] : null]));
+    const want = this.order.map((id) => this.cards.get(id)!);
+    if (want.some((el, i) => this.table.children[i] !== el)) this.table.replaceChildren(...want, this.about);
+    this.closer.hidden = !this.picked?.startsWith('photo:');
+    for (const [id, el] of this.cards) {
+      const was = before.get(id);
+      if (!was || reducedMotion()) continue;
+      const [dx, dy] = [was[0] - el.offsetLeft, was[1] - el.offsetTop];
+      if (dx || dy) el.animate([{ translate: `${dx}px ${dy}px`, zIndex: 3 }, { translate: '0 0', zIndex: 3 }], { duration: 420, easing: 'ease-in-out' });
+    }
     const area = this.lines.parentElement!;
     this.lines.replaceChildren(
       ...pairs.filter((p) => this.found(p.id)).map((p) => {
-        const [a, b] = p.items.map((id) => middle(this.cards.get(id)!, area));
+        // From just inside one card's edge to just inside the other's.
+        const [l, r] = p.items.map((id) => this.cards.get(id)!).sort((a, b) => a.offsetLeft - b.offsetLeft);
+        const [a, b] = [middle(l, area), middle(r, area)];
+        const [x0, x1] = [a[0] + l.offsetWidth / 2 - 22, b[0] - r.offsetWidth / 2 + 22];
         const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        path.setAttribute('d', `M${a[0]} ${a[1]} Q${(a[0] + b[0]) / 2} ${Math.max(a[1], b[1]) + 26} ${b[0]} ${b[1]}`);
+        path.setAttribute('d', `M${x0} ${a[1]} Q${(x0 + x1) / 2} ${Math.max(a[1], b[1]) + 16} ${x1} ${b[1]}`);
         return path;
       }),
     );
@@ -133,12 +190,20 @@ export class Board {
       if (!this.picked) {
         sound.play('word.pickup', 0.8);
         this.picked = id;
+        this.note.textContent = `${photoById.get(id.replace('photo:', ''))?.alt ?? 'Only a note'}. What does it go with?`;
         this.draw();
       } else if (this.picked === id) {
         this.picked = null;
+        this.note.textContent = '';
         this.draw();
       } else void this.join(this.picked, id).then(done);
     });
+  }
+
+  /** About a pair that's still missing: one with a card that was just tried, if there is one. */
+  private hint(a: string, b: string): string {
+    const missing = pairs.filter((p) => !this.found(p.id));
+    return (missing.find((p) => p.items.includes(a) || p.items.includes(b)) ?? missing[0]).hint;
   }
 
   private async join(a: string, b: string): Promise<void> {
@@ -150,7 +215,7 @@ export class Board {
     } else if (!pair) {
       sound.play('case.wrong');
       this.wrong++;
-      this.note.textContent = this.wrong % 3 === 0 ? `Hint: ${boardHint}` : WRONG[this.wrong % WRONG.length];
+      this.note.textContent = this.wrong % 3 === 0 ? `Hint: ${this.hint(a, b)}` : WRONG[this.wrong % WRONG.length];
       for (const id of [a, b]) {
         const el = this.cards.get(id)!;
         el.classList.remove('nope');
@@ -162,8 +227,11 @@ export class Board {
       sound.play('case.partial');
       this.note.textContent = '';
       this.game.state.solved.push(pairId(pair.id));
+      this.putTogether(pair.items);
       this.draw();
+      this.joining = true;
       await this.game.run(pair.then);
+      this.joining = false;
     }
   }
 }

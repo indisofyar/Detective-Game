@@ -5,7 +5,7 @@ import { characters } from '../src/content/characters';
 import { conversations } from '../src/content/conversations';
 import { deductions } from '../src/content/deductions';
 import { photoById, photos } from '../src/content/photos';
-import { boardItems, pairs } from '../src/content/board';
+import { boardItems, boardPlaces, pairs } from '../src/content/board';
 import { quests } from '../src/content/quests';
 import { START_SCENE, scenes } from '../src/content/scenes';
 import { sounds } from '../src/content/sounds';
@@ -248,6 +248,16 @@ describe('evidence', () => {
   it('is all there by the reveal', () => {
     const have = evidence(chapters.find((c) => c.id === 'reveal')!.state());
     expect(refs.evidence.filter((e) => !have.includes(e))).toEqual([]);
+  });
+});
+
+describe('the table at JUCE', () => {
+  it('puts both cards of every pair next to each other, on the same row', () => {
+    expect([...boardPlaces].sort()).toEqual([...boardItems].sort());
+    for (const p of pairs) {
+      const [a, b] = p.items.map((id) => boardPlaces.indexOf(id));
+      expect([Math.abs(a - b), Math.floor(a / 5) === Math.floor(b / 5)], p.id).toEqual([1, true]);
+    }
   });
 });
 

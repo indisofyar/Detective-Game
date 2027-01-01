@@ -78,10 +78,18 @@ export const quests: Quest[] = [
     start: { flags: ['has-juice'] },
     done: { flags: ['case-dug'] },
     steps: [
+      { label: 'Sit down and look at the evidence', done: { flags: ['sat-down'] } },
       { label: 'Find out where Alvin went after JUCE', done: { solved: [pairId('closet')] } },
       { label: 'Find out who sent the smoothie messages', done: { solved: [pairId('messages'), pairId('laptop')] } },
       { label: 'Find out who’s been driving the robo vacuum', done: { solved: [pairId('closet')] } },
       { label: 'Find out whose feather was in the broken glass', done: { solved: [pairId('robe')] } },
     ],
+  },
+  {
+    id: 'm-key',
+    title: 'Find the door the M key opens',
+    start: { flags: ['case-dug'] },
+    done: { words: ['secret-room'] },
+    sign: { to: 'luxe-hallway', label: 'Montegro’s hallway' },
   },
 ];

@@ -338,7 +338,7 @@ void room(inout vec3 E,inout vec3 A,inout vec3 amb,inout vec3 around){
   if(isFloor){ float t=P.y-645.-(P.x-1280.)*.24; E+=gold*mix(.9,.35,on)*band(P.x,1228.-t*.35,1345.+t*.1,6.+max(0.,t)*.2)*step(0.,t)*exp(-t/75.); }
   // What stands on the carpet darkens it
   if(isFloor){ vec2 q=(P.xy-uTabby.xy)/vec2(44.,13.); float d=max(.4*rect(P.xy,vec2(120,872),vec2(120,18),14.),uTabby.z>1.?.42*exp(-dot(q,q)):0.);
-    if(late)for(int i=0;i<4;i++){ vec2 b=i==0?vec2(350,738):i==1?vec2(540,698):i==2?vec2(745,698):vec2(935,738); q=(P.xy-b)/vec2(92.,24.); d=max(d,.6*exp(-pow(dot(q,q),2.))); }
+    if(late)for(int i=0;i<5;i++){ vec2 b=i==0?vec2(325,751):i==1?vec2(482,701):i==2?vec2(645,683):i==3?vec2(808,701):vec2(965,751); q=(P.xy-b)/vec2(92.,24.); d=max(d,.6*exp(-pow(dot(q,q),2.))); }
     E*=1.-d; amb*=1.-d; }
 }`;
 

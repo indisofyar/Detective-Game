@@ -74,7 +74,7 @@ const owlgilvy: Scene = {
       rect: [0, 0, 1, 1],
       look: [{ say: [
         { who: 'narrator', text: 'Rows of well-thumbed Purrlock Holmes and Nancy Mew paperbacks.' },
-        { who: 'tabby', mood: 'happy', text: 'The Clowns of Baskerville. I’ve read it four times. Purrlock never has to colour-code anything.' },
+        { who: 'tabby', mood: 'happy', text: 'Purrlock Holmes, The Clowns of Baskerville. It’s one of my favourite books, a riveting story of deception and intrigue.' },
       ] }],
     },
     {

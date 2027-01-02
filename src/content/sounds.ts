@@ -107,8 +107,8 @@ export const backgrounds = {
   // This one has a photocopier of its own.
   'winding-down': { name: 'Office noises', layers: [{ key: 'bg.winding-down', volume: 0.45, every: 17.9, fade: 1.5 }] },
   'clue-walk': { name: 'Jazz', layers: [clueWalk], extra: photocopier },
-  // The window at half the level it has on its own.
-  'window-jazz': { name: 'Window + jazz', layers: [{ ...openWindow, volume: openWindow.volume / 2 }, clueWalk], extra: photocopier },
+  // The window barely there, at about a quarter of the level it has on its own.
+  'window-jazz': { name: 'Window + jazz', layers: [{ ...openWindow, volume: 0.12 }, clueWalk], extra: photocopier },
 } as const satisfies Record<string, Background>;
 
 export type BackgroundId = keyof typeof backgrounds;

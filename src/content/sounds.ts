@@ -98,17 +98,28 @@ export interface Background {
 
 const photocopier: Background['extra'] = { key: 'office.photocopier', volume: 0.22, first: 25, between: [70, 120] };
 
+/** Sound effects turned down from their file's own level, which is 1. */
+export const levels: Partial<Record<SoundKey, number>> = {
+  'office.book': 0.95,
+  'office.calendar': 0.82,
+};
+
 const openWindow: Layer = { key: 'bg.open-window', volume: 0.45, every: 17.9, fade: 1.5 };
+const officeNoises: Layer = { key: 'bg.winding-down', volume: 0.45, every: 17.9, fade: 1.5 };
 // Eight bars at 85 bpm.
 const clueWalk: Layer = { key: 'bg.clue-walk', volume: 0.45, every: 32 * 60 / 85, fade: 0 };
 
 export const backgrounds = {
   'open-window': { name: 'Open window', layers: [openWindow], extra: photocopier },
   // This one has a photocopier of its own.
-  'winding-down': { name: 'Office noises', layers: [{ key: 'bg.winding-down', volume: 0.45, every: 17.9, fade: 1.5 }] },
+  'winding-down': { name: 'Office noises', layers: [officeNoises] },
   'clue-walk': { name: 'Jazz', layers: [clueWalk], extra: photocopier },
-  // The window barely there, at about a quarter of the level it has on its own.
-  'window-jazz': { name: 'Window + jazz', layers: [{ ...openWindow, volume: 0.12 }, clueWalk], extra: photocopier },
+  // The window and the office barely there. Levels the user set by ear in the sound mixer.
+  'window-jazz': {
+    name: 'Window + jazz',
+    layers: [{ ...openWindow, volume: 0.1 }, clueWalk, { ...officeNoises, volume: 0.02 }],
+    extra: { ...photocopier, volume: 0.2 },
+  },
 } as const satisfies Record<string, Background>;
 
 export type BackgroundId = keyof typeof backgrounds;

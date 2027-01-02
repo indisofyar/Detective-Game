@@ -1,5 +1,5 @@
 import { getItem, setItem } from '../engine/storage';
-import { type Background, type BackgroundId, backgrounds, type Layer, type SoundKey, soundUrl, sounds } from '../content/sounds';
+import { type Background, type BackgroundId, backgrounds, type Layer, levels, type SoundKey, soundUrl, sounds } from '../content/sounds';
 
 export const MUTED_KEY = 'tabby-muted';
 /** The background the player picked: its id, or 'off'. */
@@ -90,7 +90,7 @@ class Sound {
     }
   }
 
-  /** Plays a sound once. The returned function stops it early (with a short fade). */
+  /** Plays a sound once, at `volume` times its own level. The returned function stops it early (with a short fade). */
   play(key: SoundKey, volume = 1): () => void {
     if (!soundUrl(key)) return () => {}; // no sound picked for this moment yet
     let stop = () => {};
@@ -102,7 +102,7 @@ class Sound {
       const src = ctx.createBufferSource();
       const gain = ctx.createGain();
       src.buffer = buf;
-      gain.gain.value = volume;
+      gain.gain.value = volume * (levels[key] ?? 1);
       src.connect(gain).connect(this.master!);
       src.start();
       stop = () => {

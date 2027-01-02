@@ -8,7 +8,7 @@ import { photoById, photos } from '../src/content/photos';
 import { boardItems, boardPlaces, pairs } from '../src/content/board';
 import { quests } from '../src/content/quests';
 import { START_SCENE, scenes } from '../src/content/scenes';
-import { backgrounds, sounds } from '../src/content/sounds';
+import { backgrounds, type Layer, sounds } from '../src/content/sounds';
 import { isProof, words } from '../src/content/words';
 import { blanksOf, check, evidence, hasWordsFor, moveWord, newGame, openQuests, pairId, photoSentence, presentsRight, submitSentence, takePhoto } from '../src/engine/state';
 import type { Action, Condition, Line } from '../src/engine/types';
@@ -94,10 +94,10 @@ describe('content references', () => {
     expect(missing).toEqual([]);
   });
   it('each pass of a background is under way before the last one ends', () => {
-    for (const bg of Object.values(backgrounds)) {
-      const file = join(__dirname, '..', 'public', sounds[bg.key]);
+    for (const layer of Object.values(backgrounds).flatMap((bg): readonly Layer[] => bg.layers)) {
+      const file = join(__dirname, '..', 'public', sounds[layer.key]);
       const seconds = (statSync(file).size * 8) / 128000; // they're all 128 kbps
-      expect(bg.every + bg.fade, bg.name).toBeLessThan(seconds);
+      expect(layer.every + layer.fade, layer.key).toBeLessThan(seconds);
     }
   });
 

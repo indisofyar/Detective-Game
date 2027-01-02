@@ -24,7 +24,7 @@ const owlgilvy: Scene = {
   id: 'owlgilvy',
   name: 'Owlgilvy',
   background: 'bg.owlgilvy',
-  ambience: ['open-window', 'winding-down', 'clue-walk'],
+  ambience: ['open-window', 'winding-down', 'clue-walk', 'window-jazz'],
   width: 1697,
   floor: { top: 505, bottom: 700 },
   spawn: [640, 620],

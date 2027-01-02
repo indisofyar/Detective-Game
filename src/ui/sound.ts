@@ -1,5 +1,5 @@
 import { getItem, setItem } from '../engine/storage';
-import { type Background, type BackgroundId, backgrounds, type SoundKey, soundUrl, sounds } from '../content/sounds';
+import { type Background, type BackgroundId, backgrounds, type Layer, type SoundKey, soundUrl, sounds } from '../content/sounds';
 
 export const MUTED_KEY = 'tabby-muted';
 /** The background the player picked: its id, or 'off'. */
@@ -205,24 +205,26 @@ class Sound {
     const bg: Background = backgrounds[want];
     const gain = ctx.createGain();
     gain.gain.value = 0;
-    gain.gain.setTargetAtTime(bg.volume, ctx.currentTime, SWITCH / 3);
+    gain.gain.setTargetAtTime(1, ctx.currentTime, SWITCH / 3);
     gain.connect(this.master);
     const bed = { id: want, gain, timer: 0, extraAt: ctx.currentTime + (bg.extra?.first ?? 0), stopped: false };
     this.bed = bed;
-    void this.buffer(bg.key).then((buf) => {
-      if (!buf || bed.stopped) return;
-      let next = ctx.currentTime + 0.05;
+    void Promise.all(bg.layers.map((l) => this.buffer(l.key))).then((bufs) => {
+      if (bed.stopped) return;
+      const next = bg.layers.map(() => ctx.currentTime + 0.05);
       // Audio time stands still while the game is in the background, so this only ever looks a few seconds ahead.
       const tick = () => {
-        if (next < ctx.currentTime + 4) {
-          this.pass(bg, buf, gain, next);
-          next += bg.every;
-        }
+        bg.layers.forEach((layer, i) => {
+          const buf = bufs[i];
+          if (!buf || next[i] >= ctx.currentTime + 4) return;
+          this.pass(layer, buf, gain, next[i]);
+          next[i] += layer.every;
+        });
         if (bg.extra && ctx.currentTime >= bed.extraAt) {
           const [least, most] = bg.extra.between;
           bed.extraAt = ctx.currentTime + least + Math.random() * (most - least);
           const noise = bg.extra;
-          void this.buffer(noise.key).then((b) => b && !bed.stopped && this.pass({ every: Infinity, fade: 0 }, b, gain, ctx.currentTime, noise.volume));
+          void this.buffer(noise.key).then((b) => b && !bed.stopped && this.pass({ every: Infinity, fade: 0, volume: noise.volume }, b, gain, ctx.currentTime));
         }
         bed.timer = window.setTimeout(tick, 1000);
       };
@@ -230,8 +232,8 @@ class Sound {
     });
   }
 
-  /** Plays a background's file once through, from `at`, fading in and out over the passes either side. */
-  private pass({ every, fade }: Pick<Background, 'every' | 'fade'>, buf: AudioBuffer, to: GainNode, at: number, volume = 1): void {
+  /** Plays a layer's file once through, from `at`, fading in and out over the passes either side. */
+  private pass({ every, fade, volume }: Omit<Layer, 'key'>, buf: AudioBuffer, to: GainNode, at: number): void {
     const ctx = this.ctx!;
     const src = ctx.createBufferSource();
     const gain = ctx.createGain();

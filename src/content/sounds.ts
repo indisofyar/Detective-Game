@@ -74,29 +74,41 @@ export const awaiting = [
 export type SoundKey = keyof typeof sounds | (typeof awaiting)[number];
 
 /**
- * Something to play under a room for as long as she's in it. The player picks
- * one in the pause menu. Each pass of the file starts `every` seconds after the
- * last one, over the end of it, so there's no gap. `fade` is how long the two
- * take to cross over: 0 for music, which has to come in on the beat.
+ * A file that repeats. Each pass starts `every` seconds after the last one, over
+ * the end of it, so there's no gap. `fade` is how long the two take to cross
+ * over: 0 for music, which has to come in on the beat.
  */
-export interface Background {
-  name: string;
-  key: SoundKey;
+export interface Layer {
+  key: keyof typeof sounds;
   volume: number;
   every: number;
   fade: number;
+}
+
+/**
+ * Something to play under a room for as long as she's in it. The player picks
+ * one in the pause menu. Its layers all play at once.
+ */
+export interface Background {
+  name: string;
+  layers: readonly Layer[];
   /** Seconds between odd noises on top, or none. */
   extra?: { key: SoundKey; volume: number; first: number; between: [number, number] };
 }
 
-const photocopier: Background['extra'] = { key: 'office.photocopier', volume: 0.5, first: 25, between: [70, 120] };
+const photocopier: Background['extra'] = { key: 'office.photocopier', volume: 0.22, first: 25, between: [70, 120] };
+
+const openWindow: Layer = { key: 'bg.open-window', volume: 0.45, every: 17.9, fade: 1.5 };
+// Eight bars at 85 bpm.
+const clueWalk: Layer = { key: 'bg.clue-walk', volume: 0.45, every: 32 * 60 / 85, fade: 0 };
 
 export const backgrounds = {
-  'open-window': { name: 'Open window', key: 'bg.open-window', volume: 0.45, every: 17.9, fade: 1.5, extra: photocopier },
+  'open-window': { name: 'Open window', layers: [openWindow], extra: photocopier },
   // This one has a photocopier of its own.
-  'winding-down': { name: 'Office noises', key: 'bg.winding-down', volume: 0.45, every: 17.9, fade: 1.5 },
-  // Eight bars at 85 bpm.
-  'clue-walk': { name: 'Jazz', key: 'bg.clue-walk', volume: 0.45, every: 32 * 60 / 85, fade: 0, extra: photocopier },
+  'winding-down': { name: 'Office noises', layers: [{ key: 'bg.winding-down', volume: 0.45, every: 17.9, fade: 1.5 }] },
+  'clue-walk': { name: 'Jazz', layers: [clueWalk], extra: photocopier },
+  // The window at half the level it has on its own.
+  'window-jazz': { name: 'Window + jazz', layers: [{ ...openWindow, volume: openWindow.volume / 2 }, clueWalk], extra: photocopier },
 } as const satisfies Record<string, Background>;
 
 export type BackgroundId = keyof typeof backgrounds;

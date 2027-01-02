@@ -15,7 +15,7 @@ const views: Record<CloseUp, () => HTMLElement> = {
       h('img', { class: 'cu-clipboard', src: artUrl('closeup.clipboard'), alt: 'Closing checklist: lights, ovens, till and all guests out, all ticked and signed with a looping O' }),
     ),
   calendar: () => picture('calendar', 'A wall calendar for October, with every day before the 17th crossed off. The 17th is circled three times in red pen: “Dinner w/ Bea!!”'),
-  newspaper: () => picture('newspaper', 'A newspaper with the headline “MONA LIZARD UNVEILED AT STARLIGHT MALL”, over a photo of a painting in a plain gold frame: a round, wide-eyed lizard sitting like the Mona Lisa'),
+  newspaper: () => picture('newspaper', 'A newspaper with the headline “MONA LIZARD UNVEILED AT STARLIGHT MALL”, over a photo of a painting in a plain gold frame: a smirking, heavy-lidded lizard sitting like the Mona Lisa'),
   'secret-room': () => picture('secret-room', 'A tiny secret room: an alligator costume on a hook, a remote control labelled VACUUM, a packet of Drowsamba and an insurance claim'),
   'galleon-open': () => picture('galleon-open', 'The model galleon with its deck lifted off, and the painting rolled up inside the hull'),
   reflection: () =>

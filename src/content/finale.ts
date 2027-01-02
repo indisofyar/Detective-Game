@@ -7,7 +7,7 @@ const part = (id: string, after: string | null, then: SceneEvent['then']): Scene
   id,
   when: { flags: ['morning', ...(after ? [`event:${after}`] : [])] },
   cinematic: true,
-  then: [{ look: [640, 1150], zoom: 0.62 }, ...then],
+  then: [{ look: [640, 1150], zoom: 0.62 }, { lookAtSpeaker: true }, ...then],
 });
 
 export const finale: SceneEvent[] = [
@@ -17,13 +17,16 @@ export const finale: SceneEvent[] = [
       { who: 'narrator', text: 'Morning light pours through the skylights onto the fountain. Everyone is gathered at the empty case, rubbing their eyes. Gerald has brought Alvin out of the meeting room.' },
       { who: 'gerald', mood: 'sleepy', text: 'What’s all this about? The doors open in fifteen minutes.' },
       { who: 'tabby', text: 'Then I’ll be quick. The Mona Lizard wasn’t stolen by Alvin, it was Montegro that stole it.' },
+    ] },
+    { look: 'montegro', zoom: 2.3 }, // the boat in his hands
+    { say: [
       { who: 'narrator', text: 'Gasps and murmurs. Every head turns to Montegro. He doesn’t move. He just turns his model boat over in his feathers.' },
       { who: 'montegro', text: 'Me? How very imaginative. I was in my office all night, with my boat.' },
       { who: 'gerald', mood: 'nervous', text: 'Tabby... he owns the mall. Why would anyone steal their own painting?' },
       { who: 'tabby', text: 'Look around. The mall is broke. Half the fountain lights don’t work, the escalator’s been broken since March, and the rent’s gone up twice for “improvements” nobody has ever seen. Let me explain how he did it.' },
       { who: 'tabby', text: 'First, Alvin had to be out of the way. So Zoe and Alvin got the same message, at the same minute. “smoothie? x”. Each of them thought the other had sent it.' },
     ] },
-    { present: { prompt: 'Which clue shows the messages weren’t real?', answer: ['fake-messages'], hint: 'I worked it out at JUCE, with both phones side by side.' } },
+    { present: { prompt: 'Which clue shows the messages weren’t real?', answer: [['fake-messages', 'photo:zoe-phone', 'photo:alvin-phone']], hint: 'I worked it out at JUCE, with both phones side by side.' } },
     { say: [
       { who: 'zoe', mood: 'sheepish', text: 'Wait. Alvin, you didn’t message me?' },
       { who: 'alvin', text: 'I thought you messaged me.' },
@@ -46,8 +49,9 @@ export const finale: SceneEvent[] = [
       answer: ['photo:zoe-phone', 'photo:alvin-phone', 'repair-ticket'],
       hint: 'Two phones he fixed, and the ticket he wrote about the vacuum.',
     } },
-    { say: { who: 'tabby', text: 'And this is the photo Marcus gave me as his alibi. Taken at 9:05, the very minute that folder appeared on Alvin’s computer. Look at the laptop behind the toaster. “Connected: BRUSH-PC.”' } },
+    { say: { who: 'tabby', text: 'But Marcus gave me an alibi.' } },
     { present: { prompt: 'Show everyone Marcus’s alibi.', answer: ['photo:toaster'], hint: 'It’s a very nice toaster.' } },
+    { say: { who: 'tabby', text: 'Taken at 9:05, the very minute that folder appeared on Alvin’s computer. Look at the laptop behind the toaster. “Connected: BRUSH-PC.”' } },
     { say: [
       { who: 'narrator', text: 'Marcus looks down at his paws for a long moment.' },
       { who: 'marcus', mood: 'suspicious', text: 'He said he’d pay me. All of it. The cameras, the escalator, every bill since March. So I did the wiring. And the messages. And the folder. He said Alvin would only get a fright, and nobody would really get in trouble. I’m sorry, Alvin.' },
@@ -65,9 +69,12 @@ export const finale: SceneEvent[] = [
     { present: { prompt: 'Which two photos show who was in the costume?', answer: ['photo:security-still', 'photo:feather'], hint: 'One is from the cameras. One is from the broken glass.' } },
     { say: [
       { who: 'montegro', text: 'Pigeons. I told you.' },
-      { who: 'tabby', text: 'That feather is far too big for a pigeon. It’s an owl’s. And the costume is in the secret room behind your hallway, with brown feathers caught in the zip, the vacuum remote, a packet of Drowsamba, and an insurance claim for the Mona Lizard. Dated the 16th of October. The day before it was stolen.' },
+      { who: 'tabby', text: 'That feather is far too big for a pigeon. It’s an owl’s.' },
     ] },
     { present: { prompt: 'Where is the costume?', answer: ['secret-room'], hint: 'It was behind a crooked bit of wallpaper.' } },
+    { say: [
+      { who: 'tabby', text: 'The costume is in the secret room behind your hallway, with brown feathers caught in the zip, the vacuum remote, a packet of Drowsamba, and an insurance claim for the Mona Lizard. Dated the 16th of October. The day before it was stolen.' },
+    ] },
   ]),
   part('reveal-painting', 'reveal-costume', [
     { say: [
@@ -76,10 +83,12 @@ export const finale: SceneEvent[] = [
       { who: 'tabby', mood: 'smug', text: 'And I know where it is. You haven’t let go of it all night.' },
     ] },
     { present: { prompt: 'Where is the Mona Lizard?', answer: ['model-boat'], hint: 'What has he been holding this whole time?' } },
+    { look: 'montegro', zoom: 2.3 },
     { say: [
       { who: 'narrator', text: 'Tabby holds out her paw. Montegro clutches the Santa Maria a little tighter. Then, very slowly, he hands it over.' },
       { who: 'tabby', text: 'Three hundred and twelve pieces, and the mast freshly glued. Nobody would ever think to open her up.' },
     ] },
+    { flag: 'boat-taken' },
     { closeUp: 'galleon-open' },
     { sfx: 'case.solved' },
     { wait: 900 },
@@ -88,6 +97,7 @@ export const finale: SceneEvent[] = [
       { who: 'gerald', text: 'Well, I’ll be. That’s going in the report.' },
     ] },
     { closeUp: null },
+    { look: 'montegro' },
     { say: [
       { who: 'narrator', text: 'Montegro is quiet for a long moment. His empty feathers droop.' },
       { who: 'montegro', mood: 'sad', text: 'Do you know what it’s like to do all the work, and watch someone else take the bow?' },
@@ -108,14 +118,28 @@ export const finale: SceneEvent[] = [
       { who: 'narrator', text: 'A loud CLUNK echoes through the mall. The metal shutters roll up, and sunlight floods the entrance. Two police officers step inside.' },
       { who: 'gerald', text: 'Officers! I’ve collected all the evidence for the report. Well. She did.' },
       { who: 'marcus', mood: 'thrilled', text: 'Do you want to see my singing toaster?' },
+    ] },
+    { look: [640, 1240], zoom: 0.85 },
+    { say: [
       { who: 'narrator', text: 'Montegro and Marcus are led away, Montegro gazing back at the Santa Maria, Marcus yawning all the way to the door. Alex quietly holds the door for them.' },
     ] },
-    { sfx: 'footsteps', wait: 900 },
+    { sfx: 'footsteps' },
+    { walk: [
+      { who: 'alex', to: [390, 1395] },
+      { who: 'marcus', to: [590, 1445], leaves: true },
+      { who: 'montegro', to: [665, 1435], leaves: true },
+      { who: 'officers', to: [760, 1445], leaves: true },
+    ] },
     { flag: 'arrested' },
+    { look: 'alvin' },
+    { walk: [{ who: 'freya', to: [790, 1326] }] },
     { say: [
       { who: 'narrator', text: 'Freya takes a deep breath, walks over to Alvin, and straightens his collar.' },
       { who: 'freya', mood: 'distressed', text: 'I wanted to tell you about the whirring last night. I should have. I’m sorry.' },
       { who: 'alvin', text: 'That’s all right. You noticed. That’s what counts.' },
+    ] },
+    { walk: [{ who: 'freya', to: [738, 1318] }, { who: 'zoe', to: [846, 1328] }] },
+    { say: [
       { who: 'narrator', text: 'Zoe hugs Alvin, very hard.' },
       { who: 'zoe', mood: 'sheepish', text: 'Sorry I doubted you.' },
       { who: 'narrator', text: 'Through the open doors, a familiar face comes running in.' },
@@ -127,6 +151,7 @@ export const finale: SceneEvent[] = [
       { who: 'bea', text: 'You wanted adventure.' },
       { who: 'tabby', mood: 'smug', text: 'I did say that, didn’t I.' },
     ] },
+    { lookAtSpeaker: false },
     { effect: 'flash' },
     { flag: 'finale' },
     { look: [640, 900], zoom: 1.15 },

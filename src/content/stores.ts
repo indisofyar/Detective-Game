@@ -866,7 +866,7 @@ const luxeHallway: Scene = {
       look: [
         { nudge: 'crooked-panel' },
         { say: { who: 'narrator', text: 'Behind the panel: a small brass keyhole.' } },
-        { present: { prompt: 'What fits a small brass keyhole?', answer: ['m-key'], hint: 'Alex found it in the bin by the fountain.' } },
+        { present: { prompt: 'What fits a small brass keyhole?', answer: [['m-key', 'photo:boarding-pass']], hint: 'Alex found it in the bin by the fountain.' } },
         { sfx: 'exit.unlock', wait: 500 },
         { say: { who: 'narrator', text: 'Click. The panel swings open onto a tiny secret room.' } },
         { closeUp: 'secret-room' },

@@ -69,6 +69,7 @@ export class Game {
   private talkOpen = false;
   private paused = false;
   onLine: ((line: Line) => void) | null = null;
+  private lookAtSpeaker = false;
 
   readonly notebook: Notebook;
   readonly talk: Talk;
@@ -162,7 +163,11 @@ export class Game {
       else if ('photo' in a) await this.document(a.photo, a.line);
       else if ('pulse' in a) this.pulseNotebook();
       else if ('tip' in a) this.tip(a.tip);
-      else if ('look' in a) this.room.lookAt(a.look, a.zoom);
+      else if ('look' in a) {
+        if (typeof a.look === 'string') this.room.lookAtPerson(a.look, a.zoom);
+        else this.room.lookAt(a.look, a.zoom);
+      } else if ('lookAtSpeaker' in a) this.lookAtSpeaker = a.lookAtSpeaker;
+      else if ('walk' in a) await this.room.walkPeople(a.walk);
       else if ('board' in a) await new Board(this).open();
       else if ('present' in a) await present(this, a.present);
       else if ('leave' in a) this.talk.leave();
@@ -239,6 +244,7 @@ export class Game {
     this.room.captioned = true;
     for (const line of lines) {
       this.onLine?.(line);
+      if (this.lookAtSpeaker) this.room.lookAtPerson(line.who);
       const ch = characters[line.who];
       const portraitKey = ch ? (ch.portraits[line.mood ?? 'neutral'] ?? ch.portraits.neutral) : null;
       const textEl = h('p', { class: 'say-text' });
@@ -1277,24 +1283,31 @@ export class Game {
   }
 
   private async endScreen(): Promise<void> {
+    // Explaining photos is optional, so nobody is told they did none of it.
+    const explained = photos.filter((p) => this.state.solved.includes(photoSentenceId(p.id))).length;
     const end = h(
       'div',
       { class: 'end-screen' },
       h('div', { class: 'title-big neon-text' }, 'THE END'),
       h('p', {}, 'Thanks for playing.'),
-      h('p', { class: 'muted' }, `Words found: ${this.state.words.length}. Photos explained: ${photos.filter((p) => this.state.solved.includes(photoSentenceId(p.id))).length} of ${photos.length}.`),
-      h(
-        'button',
-        {
-          class: 'big-btn',
-          onclick: () => {
-            clearSave();
-            location.reload();
-          },
-        },
-        'Play again',
+      h('p', { class: 'muted' }, `Words found: ${this.state.words.length}.${explained ? ` Photos explained: ${explained} of ${photos.length}.` : ''}`),
+      h('div', { class: 'end-actions' },
+        h('button', { class: 'big-btn', onclick: () => { clearSave(); location.reload(); } }, 'Play again'),
+        h('button', { class: 'big-btn secondary', onclick: () => showChapters() }, 'Chapters'),
       ),
     );
+    // The story is over, so there's no game left to warn about losing.
+    const showChapters = () => {
+      const list = h('div', { class: 'chapter-list' },
+        h('h2', { class: 'chapter-head' }, 'Chapters'),
+        chapterColumns(
+          (c) => { location.href = `${location.pathname}?chapter=${c.id}`; },
+          (r) => { location.href = `${location.pathname}?scene=${r.scene}`; },
+        ),
+        h('button', { class: 'big-btn secondary', onclick: () => list.remove() }, 'Back'),
+      );
+      end.append(list);
+    };
     this.overlayEl.append(end);
     this.busy = true;
     await new Promise<void>(() => {});

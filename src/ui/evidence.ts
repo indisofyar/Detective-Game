@@ -1,7 +1,7 @@
 import { artUrl } from '../content/art';
 import { boardItems, boardPlaces, pairs } from '../content/board';
 import { photoById } from '../content/photos';
-import { wordById } from '../content/words';
+import { isProof, wordById } from '../content/words';
 import { evidence, pairId, presentsRight } from '../engine/state';
 import type { Action } from '../engine/types';
 import { h, reducedMotion } from './dom';
@@ -247,7 +247,7 @@ function middle(el: HTMLElement, within: HTMLElement): [number, number] {
 
 type Ask = Extract<Action, { present: unknown }>['present'];
 
-/** Everything in the notebook, to pick the piece that proves the point. It asks until it's right. */
+/** The photos, and the notes about the theft, to pick the piece that proves the point. It asks until it's right. */
 export function present(game: Game, ask: Ask): Promise<void> {
   return new Promise((resolve) => {
     const need = ask.answer.length;
@@ -255,7 +255,7 @@ export function present(game: Game, ask: Ask): Promise<void> {
     let wrong = 0;
     const note = h('p', { class: 'ev-line', 'aria-live': 'polite' });
     const show = h('button', { class: 'big-btn' }, need === 1 ? 'Show it' : 'Show them') as HTMLButtonElement;
-    const cards = new Map(evidence(game.state).map((id) => [id, card(id)]));
+    const cards = new Map(evidence(game.state).filter(isProof).map((id) => [id, card(id)]));
     const draw = () => {
       for (const [id, el] of cards) {
         el.classList.toggle('picked', picked.includes(id));
@@ -277,13 +277,18 @@ export function present(game: Game, ask: Ask): Promise<void> {
       });
     }
     const list = [...cards.entries()];
+    const scroll = h('div', { class: 'present-scroll' },
+      h('div', { class: 'present-photos' }, ...list.filter(([id]) => id.startsWith('photo:')).map(([, el]) => el)),
+      h('div', { class: 'present-notes' }, ...list.filter(([id]) => !id.startsWith('photo:')).map(([, el]) => el)),
+    );
+    // Only if they don't all fit: says there's more below, and goes there.
+    const more = h('button', { class: 'nb-more', onclick: () => scroll.scrollBy({ top: scroll.clientHeight * 0.7, behavior: reducedMotion() ? 'auto' : 'smooth' }) }, 'More ↓');
+    const checkMore = () => (more.hidden = scroll.scrollTop + scroll.clientHeight > scroll.scrollHeight - 30);
+    scroll.addEventListener('scroll', checkMore);
     const layer = h('div', { class: 'present' },
       h('div', { class: 'present-box' },
         h('h2', {}, ask.prompt),
-        h('div', { class: 'present-scroll' },
-          h('div', { class: 'present-photos' }, ...list.filter(([id]) => id.startsWith('photo:')).map(([, el]) => el)),
-          h('div', { class: 'present-notes' }, ...list.filter(([id]) => !id.startsWith('photo:')).map(([, el]) => el)),
-        ),
+        h('div', { class: 'present-list' }, scroll, more),
         h('div', { class: 'case-actions' }, show, h('span', { class: 'muted' }, need === 1 ? 'Pick one' : `Pick ${need}`), note),
       ),
     );
@@ -303,5 +308,6 @@ export function present(game: Game, ask: Ask): Promise<void> {
     });
     game.overlayEl.append(layer);
     draw();
+    checkMore();
   });
 }

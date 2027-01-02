@@ -125,6 +125,9 @@ const VIEW_SECONDS = 3.2;
 const GLASS_VIEW_SECONDS = 1;
 /** The camera's move to somewhere else in the room. */
 const LOOK_SECONDS = 1.4;
+/** Close enough to see who's talking, with their neighbours still in the picture. */
+const SPEAKER_ZOOM = 1.6;
+const SPEAKER_SECONDS = 0.8;
 
 const SPIN_SECONDS = 1.3;
 
@@ -502,6 +505,52 @@ export class Room3D {
   lookAt(at: [number, number] | null, zoom = 1): void {
     this.moveCamera(at, at ? zoom : 1, LOOK_SECONDS);
     this.framed = !!at;
+  }
+
+  /** Somebody who's in the room now, whichever of their places they're standing in. */
+  private person(who: string): { key: string; at: [number, number]; height: number } | null {
+    if (who === 'tabby') return { key: 'tabby', at: uvToStage(this.pos.x, this.pos.y), height: TABBY_H };
+    for (const [key, { group, height }] of this.actors) {
+      if (group.visible && key.replace(/^c:/, '').split('@')[0] === who) return { key, at: [group.position.x, STAGE_H - group.position.y], height };
+    }
+    return null;
+  }
+
+  /** Moves in on somebody, high enough to clear the dialogue card. The narrator, or anyone who isn't here, leaves the camera where it is. */
+  lookAtPerson(who: string, zoom = SPEAKER_ZOOM): void {
+    const p = this.person(who);
+    if (!p) return;
+    this.moveCamera([p.at[0], p.at[1] - p.height / 2 + 100 / zoom], zoom, SPEAKER_SECONDS);
+    this.framed = true;
+  }
+
+  /** People walk across the room, with their shadows. */
+  async walkPeople(walks: { who: string; to: [number, number]; leaves?: boolean }[]): Promise<void> {
+    await Promise.all(walks.map(async ({ who, to, leaves }) => {
+      const p = this.person(who);
+      if (!p) return;
+      const objs = (this.targetObjs.get(p.key) ?? []).map((o) => ({ o, x: o.position.x, y: o.position.y, z: o.position.z }));
+      const body = this.actors.get(p.key)!.group;
+      const mats = objs.flatMap(({ o }) => {
+        const found: { m: THREE.Material; opacity: number }[] = [];
+        o.traverse((c) => { if (c instanceof THREE.Mesh) found.push({ m: c.material, opacity: c.material.opacity }); });
+        return found;
+      });
+      const [dx, dy] = [to[0] - p.at[0], to[1] - p.at[1]];
+      const seconds = Math.max(0.6, Math.hypot(dx, dy) / 190);
+      const steps = Math.round(seconds * 2.6);
+      await this.tween(seconds, (k) => {
+        for (const { o, x, y, z } of objs) {
+          const hop = o === body ? Math.abs(Math.sin(k * Math.PI * steps)) * 7 : 0;
+          o.position.set(x + dx * k, y - dy * k + hop, z + dy * k * 0.05);
+        }
+        body.traverse((o) => (o.userData.foot = p.at[1] + dy * k));
+        if (leaves) for (const { m, opacity } of mats) {
+          m.transparent = true;
+          m.opacity = opacity * Math.min(1, (1 - k) * 4);
+        }
+      });
+    }));
   }
 
   private moveCamera(at: [number, number] | null, zoom: number, seconds: number): void {
@@ -2051,11 +2100,11 @@ export class Room3D {
     target('h:vacuum-docked', [cx - 50, cy - 88, cx + 50, cy + 14], stageToUV(cx - 100, cy + 24), cy);
 
     // Who is here, and when, is in the scene (src/content/mall.ts).
-    for (const { who, id = who, at: [x, y], up = 0, stand: near, height, flip } of hall.MALL_PEOPLE) {
+    for (const { who, id = who, at: [x, y], up = 0, stand: near, height, flip, art } of hall.MALL_PEOPLE) {
       const key = `c:${id}`;
       const shadow = this.addFlatSprite(this.shadowTex, x, y - up + 13, height * 0.8, 26, up ? -9 : -20);
       (shadow.material as THREE.MeshBasicMaterial).opacity = 0.45;
-      const group = this.addActor(who, x, y - up, height, y * 0.05, key);
+      const group = this.addActor(who, x, y - up, height, y * 0.05, key, art);
       group.traverse((o) => (o.userData.foot = y));
       if (flip) group.scale.x = -1;
       this.ownedBy(key, shadow);
@@ -2093,8 +2142,8 @@ export class Room3D {
   }
 
   /** Somebody who stands with their feet at stage (x, y). */
-  private addActor(id: string, x: number, y: number, height: number, z: number, key = `c:${id}`): THREE.Group {
-    const ent = this.createSpriteEntity(this.getArtTexture(characters[id].sprite), null, height, false);
+  private addActor(id: string, x: number, y: number, height: number, z: number, key = `c:${id}`, art: string = characters[id].sprite): THREE.Group {
+    const ent = this.createSpriteEntity(this.getArtTexture(art), null, height, false);
     ent.group.position.set(x, STAGE_H - y, z);
     this.roomGroup.add(ent.group);
     this.actors.set(key, ent);

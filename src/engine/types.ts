@@ -77,8 +77,12 @@ export type Action =
   | { photo: string; line?: Line }
   /** A tutorial prompt, at the top of the screen for a while. */
   | { tip: string }
-  /** The camera looks at a stage point at this zoom, or goes back to following Tabby. */
-  | { look: [number, number] | null; zoom?: number }
+  /** The camera looks at a stage point or a person at this zoom, or goes back to following Tabby. */
+  | { look: [number, number] | string | null; zoom?: number }
+  /** From here on, the camera moves in on whoever is talking, or stops doing so. */
+  | { lookAtSpeaker: boolean }
+  /** People walk to these stage points, all at once. Anyone who `leaves` fades as they get there. */
+  | { walk: { who: string; to: [number, number]; leaves?: boolean }[] }
   /** Tabby lays her photos out and joins them in pairs (src/content/board.ts), until every pair is found or the player leaves. */
   | { board: true }
   /** The player shows a piece of evidence: each answer is a word id or 'photo:<id>', or a list of either that will all do. */

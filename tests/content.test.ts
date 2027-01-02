@@ -9,7 +9,7 @@ import { boardItems, boardPlaces, pairs } from '../src/content/board';
 import { quests } from '../src/content/quests';
 import { START_SCENE, scenes } from '../src/content/scenes';
 import { sounds } from '../src/content/sounds';
-import { words } from '../src/content/words';
+import { isProof, words } from '../src/content/words';
 import { blanksOf, check, evidence, hasWordsFor, moveWord, newGame, openQuests, pairId, photoSentence, presentsRight, submitSentence, takePhoto } from '../src/engine/state';
 import type { Action, Condition, Line } from '../src/engine/types';
 import { existsSync } from 'node:fs';
@@ -244,6 +244,12 @@ describe('evidence', () => {
     expect(presentsRight(['a'], ['a', 'b'])).toBe(false);
     expect(presentsRight(['a', 'c'], ['a', 'b'])).toBe(false);
     expect(presentsRight(['c'], [['b', 'c']])).toBe(true);
+  });
+
+  it('offers every clue that answers a question, and leaves out the small talk', () => {
+    const answers = refs.evidence.filter((id) => !boardItems.includes(id));
+    expect(answers.filter((id) => !isProof(id))).toEqual([]);
+    expect(words.filter((w) => isProof(w.id)).length).toBeLessThan(16);
   });
   it('is all there by the reveal', () => {
     const have = evidence(chapters.find((c) => c.id === 'reveal')!.state());

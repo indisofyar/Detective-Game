@@ -249,6 +249,7 @@ export const art = {
   'portrait.marcus.suspicious': 'art/characters/marcus-suspicious.png',
   'portrait.marcus.asleep': 'art/characters/marcus-asleep.png',
   'sprite.montegro': 'art/characters/montegro.png',
+  'sprite.montegro-no-boat': 'art/characters/montegro-no-boat.png',
   'portrait.montegro.neutral': 'art/characters/montegro-neutral.png',
   'portrait.montegro.surprised': 'art/characters/montegro-surprised.png',
   'portrait.montegro.sad': 'art/characters/montegro-sad.png',

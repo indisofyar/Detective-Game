@@ -56,4 +56,11 @@ export const words: Word[] = [
   { id: 'nine-oh-two', text: '9:02 pm', kind: 'time' },
 ];
 
+/** The notes worth showing somebody to prove something about the theft. Every photo is, too. */
+const proof = new Set([
+  'fake-messages', 'repair-ticket', 'm-key', 'secret-room', 'model-boat', 'stamped-footprints', 'drowsamba', 'files-planted',
+  'marcus-computer', 'vacuum-driven', 'feathered-thief', 'fly-away', 'rent-up', 'smoothies',
+]);
+export const isProof = (id: string) => id.startsWith('photo:') || proof.has(id);
+
 export const wordById = new Map(words.map((w) => [w.id, w]));

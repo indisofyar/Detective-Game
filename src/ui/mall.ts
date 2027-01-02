@@ -174,6 +174,8 @@ interface Person {
   /** Where Tabby talks to them, for the ones who have something to say. */
   stand?: UV;
   height: number;
+  /** A drawing of them for this place, instead of their usual one. */
+  art?: string;
   /** Mirrors their picture, so they face the other way. */
   flip?: boolean;
 }
@@ -208,6 +210,7 @@ export const MALL_PEOPLE: Person[] = [
   { who: 'gerald', ...onPlatform(0.33), stand: besideFountain(0.24, 0.34), height: 198 },
   ...gathering.map((p) => ({ ...p, id: `${p.who}@gathering` })),
   ...crowd.map((p) => ({ ...p, id: `${p.who}@reveal` })),
+  { who: 'montegro', id: 'montegro@no-boat', ...onPlatform(-0.33), height: 182, art: 'sprite.montegro-no-boat' },
   { who: 'officers', at: [1180, 1310], height: 200 },
   { who: 'bea', at: [545, 1345], height: 160 },
 ];

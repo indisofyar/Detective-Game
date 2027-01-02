@@ -452,6 +452,7 @@ button.chip:hover:not(:disabled) { transform: translateY(-2px); }
 
 .end-screen { background: rgba(36, 31, 51, 0.94); color: var(--paper-bright); font-size: 23px; }
 .end-screen .muted { color: #cfc6df; }
+.end-actions { display: flex; gap: 16px; }
 .neon-text { color: #ffd4e3; text-shadow: 0 0 14px var(--blush), 0 0 38px var(--blush); }
 
 /* ------------------------------------------------------------- lighting effects */
@@ -743,15 +744,18 @@ body:has(#stage.blackout), #stage.blackout { background: #000; transition: backg
 .board-lines path { fill: none; stroke: #d9463c; stroke-width: 4; stroke-linecap: round; filter: drop-shadow(0 2px 2px rgba(20, 14, 32, .5)); }
 .board .ev-line { text-align: center; font-size: 24px; }
 
-.present { display: grid; place-items: end center; padding-bottom: 20px; background: linear-gradient(transparent, rgba(30, 26, 44, .8)); z-index: 32; }
-.present-box { width: 1150px; padding: 16px 28px 12px; background: var(--paper-bright); color: var(--ink); border: 3px solid var(--ink); border-radius: 8px; box-shadow: var(--card-shadow); }
-.present-box h2 { margin: 0 0 10px; font-family: var(--font-display); font-weight: 700; font-size: 28px; }
-.present-scroll { max-height: 400px; overflow-y: auto; padding: 6px 6px 10px; }
-.present-photos, .present-notes { display: flex; flex-wrap: wrap; gap: 14px; }
-.present-notes { margin-top: 16px; gap: 10px; }
+.present { display: grid; place-items: center; overflow: visible; z-index: 32; }
+.present::before { content: ""; position: absolute; inset: -1000px; background: rgba(30, 26, 44, .72); }
+.present-box { position: relative; width: 1240px; padding: 14px 26px 12px; background: var(--paper-bright); color: var(--ink); border: 3px solid var(--ink); border-radius: 8px; box-shadow: var(--card-shadow); }
+.present-box h2 { margin: 0 0 6px; font-family: var(--font-display); font-weight: 700; font-size: 30px; }
+.present-list { position: relative; }
+.present-list .nb-more { right: 50%; translate: 50% 0; bottom: -10px; }
+.present-scroll { max-height: 540px; overflow-y: auto; padding: 6px 6px 10px; display: grid; grid-template-columns: 644px 1fr; gap: 24px; align-items: start; }
+.present-photos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.present-notes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .present .ev-card { touch-action: auto; }
-.present .ev-photo img { width: 122px; height: 101px; }
-.present .ev-note { min-height: 42px; padding: 6px 14px; max-width: none; font-family: var(--font-chip); font-size: 18px; }
+.present .ev-photo img { width: 100%; height: 138px; }
+.present .ev-note { min-height: 66px; padding: 6px 12px; max-width: none; font-family: var(--font-chip); font-size: 20px; line-height: 1.15; }
 .present .case-actions { margin: 10px 0 0; }
 .present .ev-line { color: var(--terracotta); }
 

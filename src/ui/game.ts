@@ -210,7 +210,7 @@ export class Game {
   /** Notes which quests have started, moved on or finished since the last time, and says so. */
   private syncQuests(announce = true): void {
     const { state } = this;
-    const news = (flag: string, title: string, text: string, sfx?: 'word.new' | 'case.solved') => {
+    const news = (flag: string, title: string, text: string, sfx?: 'word.new') => {
       if (state.flags.includes(flag)) return;
       setFlag(state, flag);
       if (!announce) return;
@@ -224,7 +224,7 @@ export class Game {
       if (state.flags.includes(`quest:${q.id}`) || !announce) {
         for (const step of q.steps ?? []) if (!step.nudge && !done && check(state, step.done)) news(`quest:${q.id}:${step.label}`, 'Done', step.label);
       }
-      if (done) news(`quest-done:${q.id}`, 'Quest complete', q.title, 'case.solved');
+      if (done) news(`quest-done:${q.id}`, 'Quest complete', q.title);
     }
   }
 
@@ -758,7 +758,6 @@ export class Game {
       const under = this.underHud(x - side - view.bleedX, x + side - view.bleedX) + view.bleedY + this.promptEl.offsetHeight + 8;
       this.promptEl.style.left = `${x}px`;
       this.promptEl.style.top = `${Math.max(96, under, Math.min(620 + view.bleedY * 2, sy + view.bleedY))}px`;
-      if (this.promptKey !== n.key) sound.play('ui.prompt', 0.8);
       this.promptKey = n.key;
     } else {
       this.promptEl.hidden = true;
@@ -1248,21 +1247,8 @@ export class Game {
     const card = h('div', { class: 'clock-card' }, el);
     this.overlayEl.append(card);
     const turning = wind(start, end, reducedMotion() ? 300 : 5200);
-    // One tick for every few minutes the hands pass, so the sound speeds up and slows down with them.
-    let ticks = 0;
-    const listen = () => {
-      const passed = Math.floor(((turning.effect?.getComputedTiming().progress ?? 0) * (end - start)) / 7.5);
-      if (passed > ticks) sound.play('clock.tick', 0.9);
-      ticks = passed;
-      if (turning.playState !== 'finished') requestAnimationFrame(listen);
-    };
-    listen();
     await turning.finished;
-    for (let i = 0; i < 2 && !reducedMotion(); i++) {
-      await wait(620);
-      sound.play('clock.tick');
-    }
-    await wait(reducedMotion() ? 0 : 500);
+    await wait(reducedMotion() ? 0 : 1740); // time to read it
     card.classList.add('out');
     await wait(reducedMotion() ? 0 : 400);
     card.remove();

@@ -51,10 +51,8 @@ export const sounds = {
   'talk.card': 'sfx/answers-and-buttons/question-card.mp3',
   'clue.react': 'sfx/answers-and-buttons/clue-reaction.mp3',
   'clue.shrug': 'sfx/answers-and-buttons/clue-shrug.mp3',
-  'ui.prompt': 'sfx/answers-and-buttons/hint.mp3', // a prompt bubble appears (soft page fold)
   'ui.use': 'sfx/answers-and-buttons/tap.mp3', // using the nearest thing
   // Night
-  'clock.tick': 'sfx/night/clock-tick.mp3', // the cold-open clock
   'coldopen.clock': 'sfx/night/clock-241.mp3', // title card "2:41 am"
   'breaker.clunk': 'sfx/night/breaker.mp3', // cliffhanger: the lights die
   'footsteps': 'sfx/night/footsteps.mp3', // cliffhanger: someone crosses the dark hall

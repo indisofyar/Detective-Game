@@ -50,11 +50,48 @@ export const sounds = {
   // Cliffhanger
   'blackout': 'sfx/blackout.mp3',
   'neon': 'sfx/neon-flicker.mp3',
+  // Spoken lines (voices.ts decides which line gets which)
+  'tabby.happy-l1': 'sfx/voices/tabby/happy-l1.mp3',
+  'tabby.happy-l2': 'sfx/voices/tabby/happy-l2.mp3',
+  'tabby.happy-m1': 'sfx/voices/tabby/happy-m1.mp3',
+  'tabby.happy-m2': 'sfx/voices/tabby/happy-m2.mp3',
+  'tabby.happy-s1': 'sfx/voices/tabby/happy-s1.mp3',
+  'tabby.neutral-l1': 'sfx/voices/tabby/neutral-l1.mp3',
+  'tabby.neutral-l2': 'sfx/voices/tabby/neutral-l2.mp3',
+  'tabby.neutral-m1': 'sfx/voices/tabby/neutral-m1.mp3',
+  'tabby.neutral-m2': 'sfx/voices/tabby/neutral-m2.mp3',
+  'tabby.neutral-m3': 'sfx/voices/tabby/neutral-m3.mp3',
+  'tabby.neutral-s1': 'sfx/voices/tabby/neutral-s1.mp3',
+  'tabby.neutral-s2': 'sfx/voices/tabby/neutral-s2.mp3',
+  'tabby.neutral-s3': 'sfx/voices/tabby/neutral-s3.mp3',
+  'tabby.ow': 'sfx/voices/tabby/ow.mp3',
+  'tabby.smug-l1': 'sfx/voices/tabby/smug-l1.mp3',
+  'tabby.smug-m1': 'sfx/voices/tabby/smug-m1.mp3',
+  'tabby.smug-m2': 'sfx/voices/tabby/smug-m2.mp3',
+  'tabby.smug-s1': 'sfx/voices/tabby/smug-s1.mp3',
+  'tabby.worried-l1': 'sfx/voices/tabby/worried-l1.mp3',
+  'tabby.worried-l2': 'sfx/voices/tabby/worried-l2.mp3',
+  'tabby.worried-m1': 'sfx/voices/tabby/worried-m1.mp3',
+  'tabby.worried-m2': 'sfx/voices/tabby/worried-m2.mp3',
+  'tabby.worried-m3': 'sfx/voices/tabby/worried-m3.mp3',
+  'tabby.worried-s1': 'sfx/voices/tabby/worried-s1.mp3',
+  'tabby.worried-s2': 'sfx/voices/tabby/worried-s2.mp3',
+  'bea.calling': 'sfx/voices/bea/calling.mp3',
+  'bea.careful': 'sfx/voices/bea/careful.mp3',
+  'bea.fond': 'sfx/voices/bea/fond.mp3',
+  'bea.greeting': 'sfx/voices/bea/greeting.mp3',
+  'bea.keep-at-it': 'sfx/voices/bea/keep-at-it.mp3',
+  'bea.love-it': 'sfx/voices/bea/love-it.mp3',
+  'bea.still-bad': 'sfx/voices/bea/still-bad.mp3',
+  'terrence.monday': 'sfx/voices/terrence/monday.mp3',
+  'terrence.on-the-dot': 'sfx/voices/terrence/on-the-dot.mp3',
+  'terrence.sigh': 'sfx/voices/terrence/sigh.mp3',
+  'terrence.stern': 'sfx/voices/terrence/stern.mp3',
 } as const;
 
 export type SoundKey = keyof typeof sounds;
 
-/** Which speaker's lines get text blips. */
+/** Which speaker's lines get text blips, in rooms that aren't voiced yet (voices.ts). */
 export const voices: Record<string, SoundKey> = {
   tabby: 'voice.tabby',
   gerald: 'voice.gerald',

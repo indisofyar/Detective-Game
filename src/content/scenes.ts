@@ -146,9 +146,9 @@ const owlgilvy: Scene = {
       },
       then: [
         { say: [
-          { who: 'terrence', text: 'Leaving on the dot again, Moretti?' },
+          { who: 'terrence', voice: 'terrence.on-the-dot', text: 'Leaving on the dot again, Moretti?' },
           { who: 'tabby', text: 'It’s six o’clock, Mr Owlgilvy.' },
-          { who: 'terrence', text: 'Hmph. See you Monday.' },
+          { who: 'terrence', voice: 'terrence.monday', text: 'Hmph. See you Monday.' },
         ] },
         { flag: 'left-work' },
         { goto: 'trattoria' },
@@ -166,9 +166,9 @@ const dinner: Action[] = [
   { wait: 3300 },
   {
     say: [
-      { who: 'bea', text: 'So good to see you. It’s been too long.' },
+      { who: 'bea', voice: 'bea.greeting', text: 'So good to see you. It’s been too long.' },
       { who: 'tabby', mood: 'happy', text: 'I’m so happy to see you! It’s been a nightmare trying to find the time with work and all, but I’m glad you’re here.' },
-      { who: 'bea', text: 'Still that bad?' },
+      { who: 'bea', voice: 'bea.still-bad', text: 'Still that bad?' },
     ],
   },
   { dinnerTable: 'both' },
@@ -177,11 +177,11 @@ const dinner: Action[] = [
   {
     // "Purlock" and "clowns of baskerville" are deliberate jokes: keep the spelling.
     say: [
-      { who: 'bea', text: 'Keep at it, girl. You still reading those detective books?' },
+      { who: 'bea', voice: 'bea.keep-at-it', text: 'Keep at it, girl. You still reading those detective books?' },
       { who: 'tabby', mood: 'happy', text: 'Yes, that’s one silver lining at least. I’m reading Purlock Holmes, the clowns of baskerville, it’s so good' },
-      { who: 'bea', text: 'Love, love, love that book.' },
+      { who: 'bea', voice: 'bea.love-it', text: 'Love, love, love that book.' },
       { who: 'tabby', text: 'I know, I wish my life was that exciting. I just want something to happen, you know? A bit of adventure. Something different.' },
-      { who: 'bea', text: 'Careful what you wish for Tabby. I’ll get the bill, my treat.' },
+      { who: 'bea', voice: 'bea.careful', text: 'Careful what you wish for Tabby. I’ll get the bill, my treat.' },
       { who: 'tabby', mood: 'happy', text: 'You’re too good to me' },
     ],
   },
@@ -195,11 +195,11 @@ const dinner: Action[] = [
   { moment: 'duck' },
   { sfx: 'head.bonk' },
   { textCard: 'BONK', style: 'sound', hold: 1100 },
-  { say: { who: 'tabby', mood: 'worried', text: '(muffled) Ow.' } },
+  { say: { who: 'tabby', mood: 'worried', voice: 'tabby.ow', text: '(muffled) Ow.' } },
   { effect: 'fade-to-black' },
   { roomMood: 'dark' },
   { wait: 500 },
-  { say: { who: 'bea', text: '(muffled) Tabby? ...Tabby? Oh, guess she left.' } },
+  { say: { who: 'bea', voice: 'bea.calling', text: '(muffled) Tabby? ...Tabby? Oh, guess she left.' } },
   { sfx: 'footsteps', wait: 1800 },
   { sfx: 'door.close', wait: 1500 },
   { clock: { from: '8:15', to: '9:25' } },

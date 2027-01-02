@@ -4,7 +4,8 @@ import { deductions } from '../content/deductions';
 import { photoById, photos } from '../content/photos';
 import { quests } from '../content/quests';
 import { scenes } from '../content/scenes';
-import { voices } from '../content/sounds';
+import { type SoundKey, voices } from '../content/sounds';
+import { VOICED_SCENES, voiceFor } from '../content/voices';
 import { wordById } from '../content/words';
 import { check, clearSave, giveWords, hasWordsFor, load, openQuests, photoSentenceId, questDone, save, setFlag, takePhoto, type GameState } from '../engine/state';
 import type { Action, CharacterPlacement, Deduction, Effect, Exit, Hotspot, Line, Quest, RoomMood, Scene, SceneEvent, Signpost } from '../engine/types';
@@ -237,6 +238,9 @@ export class Game {
 
   // ------------------------------------------------------------------ talking
 
+  /** The last spoken clip, so the next line picks a different one. */
+  private lastVoice: SoundKey | null = null;
+
   async say(lines: Line[]): Promise<void> {
     const wasBusy = this.busy;
     this.busy = true;
@@ -263,11 +267,15 @@ export class Game {
       this.sayEl.classList.toggle('narrator', !ch);
       this.sayEl.classList.toggle('from-right', line.who === 'tabby');
       if (line.sfx) sound.play(line.sfx);
-      const voice = voices[line.who];
-      const stopVoice = voice && !reducedMotion() ? sound.play(voice, 0.55) : null;
+      const spoken = VOICED_SCENES.includes(this.state.scene);
+      const voice = spoken ? voiceFor(line, this.lastVoice) : voices[line.who];
+      if (spoken && voice) this.lastVoice = voice;
+      const stopVoice = voice && !reducedMotion() ? sound.play(voice, spoken ? 0.8 : 0.55) : null;
       await this.typewrite(textEl, line.text);
-      stopVoice?.();
+      // Blips stop with the typing. Spoken lines finish, unless the player moves on first.
+      if (!spoken) stopVoice?.();
       await nextTap(this.stage);
+      if (spoken) stopVoice?.();
     }
     this.sayEl.hidden = true;
     this.room.captioned = false;

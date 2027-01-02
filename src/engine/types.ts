@@ -35,6 +35,8 @@ export interface Line {
   mood?: string;
   /** A sound effect that plays as this line appears. */
   sfx?: SoundKey;
+  /** The spoken clip for this line, when it has its own (see content/voices.ts). */
+  voice?: SoundKey;
 }
 
 /** 'morning' is daylight: the room as it was painted, with no lights of its own. */

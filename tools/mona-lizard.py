@@ -70,9 +70,11 @@ def galleon():
     mask = Image.new('L', ((x1 - x0) * k, (y1 - y0) * k), 0)
     ImageDraw.Draw(mask).polygon([((x - x0) * k, (y - y0) * k) for x, y in hole], fill=255)
     size = 262 * k
-    big = art.resize((size, size), Image.LANCZOS).rotate(-4, Image.BICUBIC, center=(0, 0))
-    sheet = Image.new('RGB', mask.size, '#cdc58a')
-    sheet.paste(big, (18 * k, 0 * k))
+    # Past the painting's right edge, its own background carries on.
+    bare = art.resize((16, 16), Image.BOX).getpixel((15, 2))
+    big = art.resize((size, size), Image.LANCZOS).rotate(-4, Image.BICUBIC, center=(0, 0), fillcolor=bare)
+    sheet = Image.new('RGB', mask.size, bare)
+    sheet.paste(big, (-8 * k, -27 * k))
     # Round the canvas: darker where it rolls away along the top, and in the hull's shadow.
     shade = Image.new('L', mask.size, 0)
     d = ImageDraw.Draw(shade)

@@ -4,7 +4,7 @@ import { deductions } from '../content/deductions';
 import { photoById, photos } from '../content/photos';
 import { quests } from '../content/quests';
 import { scenes } from '../content/scenes';
-import { type SoundKey, voices } from '../content/sounds';
+import { voices } from '../content/sounds';
 import { VOICED_SCENES, voiceFor } from '../content/voices';
 import { wordById } from '../content/words';
 import { check, clearSave, giveWords, hasWordsFor, load, openQuests, photoSentenceId, questDone, save, setFlag, takePhoto, type GameState } from '../engine/state';
@@ -238,9 +238,6 @@ export class Game {
 
   // ------------------------------------------------------------------ talking
 
-  /** The last spoken clip, so the next line picks a different one. */
-  private lastVoice: SoundKey | null = null;
-
   async say(lines: Line[]): Promise<void> {
     const wasBusy = this.busy;
     this.busy = true;
@@ -268,8 +265,7 @@ export class Game {
       this.sayEl.classList.toggle('from-right', line.who === 'tabby');
       if (line.sfx) sound.play(line.sfx);
       const spoken = VOICED_SCENES.includes(this.state.scene);
-      const voice = spoken ? voiceFor(line, this.lastVoice) : voices[line.who];
-      if (spoken && voice) this.lastVoice = voice;
+      const voice = spoken ? voiceFor(line) : voices[line.who];
       const stopVoice = voice && !reducedMotion() ? sound.play(voice, spoken ? 0.8 : 0.55) : null;
       await this.typewrite(textEl, line.text);
       // Blips stop with the typing. Spoken lines finish, unless the player moves on first.

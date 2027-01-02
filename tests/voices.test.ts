@@ -17,14 +17,14 @@ function linesIn(node: unknown, out: Line[] = []): Line[] {
 describe('spoken lines', () => {
   const lines = VOICED_SCENES.flatMap((id) => linesIn(scenes[id])).filter((l) => l.who !== 'narrator');
 
-  it('everything said in a voiced room has a clip, except Bea’s text message', () => {
-    expect(lines.length).toBeGreaterThan(40);
-    expect(lines.filter((l) => !voiceFor(l)).map((l) => l.sfx)).toEqual(['phone.message']);
-    expect(lines.filter((l) => voiceFor(l) && !(voiceFor(l)! in sounds))).toEqual([]);
+  it('every line of Bea’s and Terrence’s has a clip, except Bea’s text message', () => {
+    const others = lines.filter((l) => l.who !== 'tabby');
+    expect(others.length).toBeGreaterThan(5);
+    expect(others.filter((l) => !voiceFor(l)).map((l) => l.sfx)).toEqual(['phone.message']);
+    expect(others.filter((l) => voiceFor(l) && !(voiceFor(l)! in sounds))).toEqual([]);
   });
 
-  it('a line doesn’t repeat the clip before it when there’s another to use', () => {
-    const line: Line = { who: 'tabby', text: 'Still warm.' };
-    expect(voiceFor(line, voiceFor(line))).not.toBe(voiceFor(line));
+  it('Tabby is silent', () => {
+    expect(lines.filter((l) => l.who === 'tabby' && voiceFor(l))).toEqual([]);
   });
 });

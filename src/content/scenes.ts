@@ -201,7 +201,7 @@ const dinner: Action[] = [
   { moment: 'duck' },
   { sfx: 'head.bonk' },
   { textCard: 'BONK', style: 'sound', hold: 1100 },
-  { say: { who: 'tabby', mood: 'worried', voice: 'tabby.ow', text: '(muffled) Ow.' } },
+  { say: { who: 'tabby', mood: 'worried', text: '(muffled) Ow.' } },
   { effect: 'fade-to-black' },
   { roomMood: 'dark' },
   { wait: 500 },

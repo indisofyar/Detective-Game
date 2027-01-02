@@ -15,6 +15,51 @@ export const sounds = {
   'bg.open-window': 'sfx/office/bg-open-window.mp3',
   'bg.winding-down': 'sfx/office/bg-winding-down.mp3',
   'bg.clue-walk': 'sfx/office/bg-clue-walk.mp3',
+  // The rest of the game, in the same folders as the user's ElevenLabs assets. Cut and levelled by
+  // make-game-files.py in the Claude project's shared files (sounds/elevenlabs/game/).
+  // Restaurant
+  'coldopen.photo': 'sfx/restaurant/dinner-photo.mp3', // each dinner photo appears (a print being folded)
+  'glass.clink': 'sfx/restaurant/glass-clink.mp3', // the cold-open toast
+  'glass.smash': 'sfx/restaurant/glass-smash.mp3', // pushing the water glass
+  'earring.drop': 'sfx/restaurant/earring-drop.mp3', // Tabby's earring drops and rolls under the table
+  'head.bonk': 'sfx/restaurant/head-bonk.mp3', // her head meets the underside of the table
+  'cloth.rustle': 'sfx/restaurant/tablecloth.mp3', // crawling out from under the tablecloth
+  'door.close': 'sfx/restaurant/door-close.mp3', // Bea leaves
+  // Mall
+  'mall.shutters': 'sfx/mall/shutters.mp3',
+  'palm': 'sfx/mall/plastic-palm.mp3',
+  'keypad.press': 'sfx/mall/keypad-press.mp3',
+  'keypad.denied': 'sfx/mall/keypad-denied.mp3',
+  'exit.unlock': 'sfx/mall/unlock.mp3',
+  // Phone and paper
+  'phone.buzz': 'sfx/phone-and-paper/phone-buzz.mp3',
+  'phone.message': 'sfx/phone-and-paper/text-message.mp3',
+  'camera.shutter': 'sfx/phone-and-paper/instant-camera.mp3', // Tabby documents a clue: the click, then the print winding out
+  'paper': 'sfx/phone-and-paper/paper.mp3', // the bill, the podium checklist
+  'paper.2': 'sfx/phone-and-paper/paper-2.mp3',
+  // Notebook
+  'notebook.open': 'sfx/notebook/open.mp3',
+  'notebook.close': 'sfx/notebook/close.mp3',
+  'word.new': 'sfx/notebook/new-word.mp3',
+  'word.pickup': 'sfx/notebook/pick-up-word.mp3',
+  'word.pickup.2': 'sfx/notebook/pick-up-word-2.mp3',
+  'word.place': 'sfx/notebook/place-word.mp3',
+  // Answers and buttons
+  'case.wrong': 'sfx/answers-and-buttons/wrong.mp3',
+  'case.partial': 'sfx/answers-and-buttons/nearly.mp3',
+  'case.solved': 'sfx/answers-and-buttons/solved.mp3',
+  'talk.card': 'sfx/answers-and-buttons/question-card.mp3',
+  'clue.react': 'sfx/answers-and-buttons/clue-reaction.mp3',
+  'clue.shrug': 'sfx/answers-and-buttons/clue-shrug.mp3',
+  'ui.prompt': 'sfx/answers-and-buttons/hint.mp3', // a prompt bubble appears (soft page fold)
+  'ui.use': 'sfx/answers-and-buttons/tap.mp3', // using the nearest thing
+  // Night
+  'clock.tick': 'sfx/night/clock-tick.mp3', // the cold-open clock
+  'coldopen.clock': 'sfx/night/clock-241.mp3', // title card "2:41 am"
+  'breaker.clunk': 'sfx/night/breaker.mp3', // cliffhanger: the lights die
+  'footsteps': 'sfx/night/footsteps.mp3', // cliffhanger: someone crosses the dark hall
+  'blackout': 'sfx/night/blackout.mp3',
+  'neon': 'sfx/night/neon.mp3',
   // Spoken lines (voices.ts decides which line gets which)
   'bea.calling': 'sfx/voices/bea/calling.mp3',
   'bea.careful': 'sfx/voices/bea/careful.mp3',
@@ -29,49 +74,13 @@ export const sounds = {
   'terrence.stern': 'sfx/voices/terrence/stern.mp3',
 } as const;
 
-/**
- * Moments whose old sound was taken out and whose ElevenLabs one hasn't been
- * picked yet. They stay silent. To give one its sound, move it up to `sounds`.
- */
-export const awaiting = [
-  'coldopen.photo', // each dinner photo appears (a print being folded)
-  'coldopen.clock', // title card "2:41 am"
-  'clock.tick', // the cold-open clock
-  'glass.clink', // the cold-open toast
-  'glass.smash', // pushing the water glass
-  'earring.drop', // Tabby's earring drops and rolls under the table
-  'head.bonk', // her head meets the underside of the table
-  'door.close', // Bea leaves
-  'cloth.rustle', // crawling out from under the tablecloth
-  'breaker.clunk', // cliffhanger: the lights die
-  'footsteps', // cliffhanger: someone crosses the dark hall
-  'ui.prompt', // a prompt bubble appears (soft page fold)
-  'ui.use', // using the nearest thing
-  'phone.buzz',
-  'phone.message',
-  'camera.shutter', // Tabby documents a clue: the click, then the print winding out
-  'paper', // the bill, the podium checklist
-  'notebook.open',
-  'notebook.close',
-  'word.new',
-  'word.place',
-  'word.pickup',
-  'case.wrong',
-  'case.partial',
-  'case.solved',
-  'exit.unlock',
-  'mall.shutters',
-  'keypad.press',
-  'keypad.denied',
-  'palm',
-  'talk.card',
-  'clue.react',
-  'clue.shrug',
-  'blackout',
-  'neon',
-] as const;
+/** Sounds with a second take. They play in turn, so a repeat isn't quite the same. */
+export const secondTakes: Partial<Record<SoundKey, SoundKey>> = {
+  'paper': 'paper.2',
+  'word.pickup': 'word.pickup.2',
+};
 
-export type SoundKey = keyof typeof sounds | (typeof awaiting)[number];
+export type SoundKey = keyof typeof sounds;
 
 /**
  * A file that repeats. Each pass starts `every` seconds after the last one, over
@@ -124,7 +133,6 @@ export const backgrounds = {
 
 export type BackgroundId = keyof typeof backgrounds;
 
-/** Where a sound's file is, or null while it's still awaiting one. */
-export function soundUrl(key: SoundKey): string | null {
-  return key in sounds ? import.meta.env.BASE_URL + sounds[key as keyof typeof sounds] : null;
+export function soundUrl(key: SoundKey): string {
+  return import.meta.env.BASE_URL + sounds[key];
 }

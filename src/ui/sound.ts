@@ -1,5 +1,5 @@
 import { getItem, setItem } from '../engine/storage';
-import { type Background, type BackgroundId, backgrounds, type Layer, levels, type SoundKey, soundUrl, sounds } from '../content/sounds';
+import { type Background, type BackgroundId, backgrounds, secondTakes, type Layer, levels, type SoundKey, soundUrl, sounds } from '../content/sounds';
 
 export const MUTED_KEY = 'tabby-muted';
 /** The background the player picked: its id, or 'off'. */
@@ -19,6 +19,8 @@ class Sound {
   private buffers = new Map<SoundKey, AudioBuffer>();
   private raw = new Map<SoundKey, Promise<ArrayBuffer | null>>();
   private loops = new Map<SoundKey, { src: AudioBufferSourceNode; gain: GainNode }>();
+  /** Which take played last, for sounds that have two. */
+  private lastTake = new Map<SoundKey, SoundKey>();
   muted = false;
   /** What this room can have under it, and which the player wants. */
   private offered: readonly BackgroundId[] = [];
@@ -53,7 +55,7 @@ class Sound {
   preload(): void {
     for (const key of Object.keys(sounds) as SoundKey[]) {
       if (!this.raw.has(key)) {
-        this.raw.set(key, fetch(soundUrl(key)!).then((r) => (r.ok ? r.arrayBuffer() : null), () => null));
+        this.raw.set(key, fetch(soundUrl(key)).then((r) => (r.ok ? r.arrayBuffer() : null), () => null));
       }
     }
   }
@@ -92,7 +94,12 @@ class Sound {
 
   /** Plays a sound once, at `volume` times its own level. The returned function stops it early (with a short fade). */
   play(key: SoundKey, volume = 1): () => void {
-    if (!soundUrl(key)) return () => {}; // no sound picked for this moment yet
+    const second = secondTakes[key];
+    if (second) {
+      const again = this.lastTake.get(key) === key;
+      this.lastTake.set(key, again ? second : key);
+      if (again) key = second;
+    }
     let stop = () => {};
     let stopped = false;
     const ctx = this.context();

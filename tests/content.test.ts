@@ -8,11 +8,11 @@ import { photoById, photos } from '../src/content/photos';
 import { boardItems, boardPlaces, pairs } from '../src/content/board';
 import { quests } from '../src/content/quests';
 import { START_SCENE, scenes } from '../src/content/scenes';
-import { sounds } from '../src/content/sounds';
+import { backgrounds, sounds } from '../src/content/sounds';
 import { isProof, words } from '../src/content/words';
 import { blanksOf, check, evidence, hasWordsFor, moveWord, newGame, openQuests, pairId, photoSentence, presentsRight, submitSentence, takePhoto } from '../src/engine/state';
 import type { Action, Condition, Line } from '../src/engine/types';
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const wordIds = new Set(words.map((w) => w.id));
@@ -93,6 +93,14 @@ describe('content references', () => {
     const missing = Object.values(art).filter((p) => !existsSync(join(__dirname, '..', 'public', p)));
     expect(missing).toEqual([]);
   });
+  it('each pass of a background is under way before the last one ends', () => {
+    for (const bg of Object.values(backgrounds)) {
+      const file = join(__dirname, '..', 'public', sounds[bg.key]);
+      const seconds = (statSync(file).size * 8) / 128000; // they're all 128 kbps
+      expect(bg.every + bg.fade, bg.name).toBeLessThan(seconds);
+    }
+  });
+
   it('every sound file in the manifest exists', () => {
     const missing = Object.values(sounds).filter((p) => !existsSync(join(__dirname, '..', 'public', p)));
     expect(missing).toEqual([]);

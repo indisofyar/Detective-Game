@@ -24,6 +24,7 @@ const owlgilvy: Scene = {
   id: 'owlgilvy',
   name: 'Owlgilvy',
   background: 'bg.owlgilvy',
+  ambience: ['open-window', 'winding-down', 'clue-walk'],
   width: 1697,
   floor: { top: 505, bottom: 700 },
   spawn: [640, 620],
@@ -47,7 +48,9 @@ const owlgilvy: Scene = {
       label: 'Calendar',
       rect: [0, 0, 1, 1],
       look: [
+        { sfx: 'office.calendar', wait: 300 },
         { closeUp: 'calendar' },
+        { wait: 600 },
         { say: { who: 'tabby', mood: 'worried', text: 'Dinner with Bea. Tonight. Of course it’s tonight.' } },
         { closeUp: null },
         { give: ['bea'] },
@@ -72,7 +75,7 @@ const owlgilvy: Scene = {
       id: 'bookshelf',
       label: 'Bookshelf',
       rect: [0, 0, 1, 1],
-      look: [{ say: [
+      look: [{ sfx: 'office.book' }, { say: [
         { who: 'narrator', text: 'Rows of well-thumbed Purrlock Holmes and Nancy Mew paperbacks.' },
         { who: 'tabby', mood: 'happy', text: 'Purrlock Holmes, The Clowns of Baskerville. It’s one of my favourite books, a riveting story of deception and intrigue.' },
       ] }],
@@ -90,7 +93,7 @@ const owlgilvy: Scene = {
       id: 'lanyard',
       label: 'Lanyard',
       rect: [0, 0, 1, 1],
-      look: [{ say: [
+      look: [{ sfx: 'office.lanyard' }, { say: [
         { who: 'narrator', text: 'A staff pass: “Tabitha Moretti, Junior Account Coordinator. Owlgilvy: Making Brisbane Sparkle Since 1972.”' },
         { who: 'tabby', mood: 'worried', text: 'Junior Account Coordinator. Four years. I coordinate the accounts of other people’s sparkle.' },
       ] }],
@@ -114,10 +117,12 @@ const owlgilvy: Scene = {
       rect: [0, 0, 1, 1],
       when: { notFlags: ['has-camera'] },
       look: [
+        { sfx: 'office.camera-pickup' },
         { say: [
           { who: 'narrator', text: 'A battered little camera on a strap, covered in stickers.' },
           { who: 'tabby', mood: 'happy', text: 'There you are. I never go anywhere without you.' },
         ] },
+        { sfx: 'office.camera-wind', wait: 1800 },
         { flag: 'has-camera' },
         { give: ['camera'] },
       ],
@@ -151,6 +156,7 @@ const owlgilvy: Scene = {
           { who: 'terrence', voice: 'terrence.monday', text: 'Hmph. See you Monday.' },
         ] },
         { flag: 'left-work' },
+        { sfx: 'office.door', wait: 2300 }, // it shuts as the picture fades
         { goto: 'trattoria' },
       ],
     },

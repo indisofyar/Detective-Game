@@ -360,6 +360,7 @@ export class Game {
     const phase = has('night') ? 2 : has('theft') ? 1 : 0;
     this.refusedAt = null;
     this.room.loadScene(s, { spawn, mood, phase });
+    sound.setRoom(s.ambience);
     this.syncStageMood(mood);
     this.render();
   }
@@ -551,7 +552,7 @@ export class Game {
     this.walked = 0;
   }
 
-  /** The pause menu: resume, sound, chapters, start again. */
+  /** The pause menu: resume, sound, background, chapters, start again. */
   async pause(): Promise<void> {
     if (this.busy || this.paused) return;
     this.paused = true;
@@ -567,6 +568,14 @@ export class Game {
       soundBtn.addEventListener('click', () => {
         sound.setMuted(!sound.muted);
         label();
+      });
+      // Only in rooms that have any. It changes under the menu, so she can listen before going back.
+      const bgBtn = h('button', { class: 'big-btn secondary', hidden: !sound.background });
+      const bgLabel = () => (bgBtn.textContent = `Background: ${sound.backgroundName}`);
+      bgLabel();
+      bgBtn.addEventListener('click', () => {
+        sound.nextBackground();
+        bgLabel();
       });
       const menu = h('div', { class: 'pause-menu' });
       /** What Escape does: one step back, then out of the menu. */
@@ -585,6 +594,7 @@ export class Game {
           h('h2', { class: 'pause-title' }, 'Paused'),
           h('button', { class: 'big-btn', onclick: resume }, 'Resume'),
           soundBtn,
+          bgBtn,
           h('button', { class: 'big-btn secondary', onclick: () => chaptersView() }, 'Chapters'),
           // A visit to one room from the chapter list never touches the save, so the title screen's Continue still picks up the story.
           h('button', { class: 'big-btn secondary', onclick: () => (this.visit ? location.reload() : warn('Start again', () => { clearSave(); location.reload(); }, main)) }, 'Start again'),
@@ -865,6 +875,10 @@ export class Game {
       void this.pause();
     } else if (e.key === 'n' || e.key === 'N') this.openNotebook();
     else if (e.key === 'm' || e.key === 'M') sound.setMuted(!sound.muted);
+    else if ((e.key === 'b' || e.key === 'B') && sound.background) {
+      sound.nextBackground();
+      this.toast('Background', [sound.backgroundName]);
+    }
   }
 
   /** Touches don't hover: a finger only ever taps. */

@@ -29,7 +29,8 @@ for the real art. To replace one, `python3 tools/fit-art.py new.png public/art/<
 fits the new picture to the old one's size.
 
 Controls: arrow keys or WASD to walk, Space/Enter/E to interact with the
-nearest thing, N for the notebook, M to mute sound. On a phone, tap the floor
+nearest thing, N for the notebook, M to mute sound, B to
+change the background noise or music (also in the pause menu). On a phone, tap the floor
 to walk and tap a thing to walk up to it and use it.
 
 ## Play it

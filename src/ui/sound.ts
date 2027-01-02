@@ -1,7 +1,12 @@
 import { getItem, setItem } from '../engine/storage';
-import { type SoundKey, soundUrl, sounds } from '../content/sounds';
+import { type Background, type BackgroundId, backgrounds, type SoundKey, soundUrl, sounds } from '../content/sounds';
 
 export const MUTED_KEY = 'tabby-muted';
+/** The background the player picked: its id, or 'off'. */
+export const BACKGROUND_KEY = 'tabby-background';
+
+/** How long one background takes to fade out, and the next to fade in, in seconds. */
+const SWITCH = 0.8;
 
 /**
  * Small Web Audio player for the sound effects. Buffers are fetched and
@@ -15,9 +20,13 @@ class Sound {
   private raw = new Map<SoundKey, Promise<ArrayBuffer | null>>();
   private loops = new Map<SoundKey, { src: AudioBufferSourceNode; gain: GainNode }>();
   muted = false;
+  /** What this room can have under it, and which the player wants. */
+  private offered: readonly BackgroundId[] = [];
+  private choice: BackgroundId | 'off' | null = null;
+  private bed: { id: BackgroundId; gain: GainNode; timer: number; extraAt: number; stopped: boolean } | null = null;
 
   constructor() {
-    this.loadMuted();
+    this.loadSettings();
     const unlock = () => {
       this.context();
       void this.ctx?.resume();
@@ -33,9 +42,11 @@ class Sound {
     });
   }
 
-  /** Reads the saved mute setting. */
-  loadMuted(): void {
+  /** Reads the saved mute and background settings. */
+  loadSettings(): void {
     this.muted = getItem(MUTED_KEY) === '1';
+    const saved = getItem(BACKGROUND_KEY);
+    this.choice = saved === 'off' || (saved && saved in backgrounds) ? (saved as BackgroundId | 'off') : null;
   }
 
   /** Starts fetching every sound. Call once at boot. */
@@ -57,6 +68,7 @@ class Sound {
     this.master.connect(this.ctx.destination);
     this.preload();
     for (const key of this.raw.keys()) void this.buffer(key);
+    this.syncBackground();
     return this.ctx;
   }
 
@@ -143,6 +155,96 @@ class Sound {
     this.loops.delete(key);
     cur.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1);
     cur.src.stop(this.ctx.currentTime + 0.5);
+  }
+
+  // ---------------------------------------------------------------- backgrounds
+
+  /** The room she's in now. Nothing offered: whatever was playing fades out. */
+  setRoom(offered: readonly BackgroundId[] = []): void {
+    this.offered = offered;
+    this.syncBackground();
+  }
+
+  /** What should be playing: the player's pick if this room has it, or else the room's first. */
+  get background(): BackgroundId | 'off' | null {
+    if (!this.offered.length) return null;
+    if (this.choice === 'off') return 'off';
+    return this.choice && this.offered.includes(this.choice) ? this.choice : this.offered[0];
+  }
+
+  get backgroundName(): string {
+    const b = this.background;
+    return b && b !== 'off' ? backgrounds[b].name : 'off';
+  }
+
+  /** Moves on to this room's next background, with silence after the last. */
+  nextBackground(): void {
+    const now = this.background;
+    if (!now) return;
+    const all = [...this.offered, 'off' as const];
+    this.choice = all[(all.indexOf(now) + 1) % all.length];
+    setItem(BACKGROUND_KEY, this.choice);
+    this.syncBackground();
+  }
+
+  private syncBackground(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.master) return; // starts with the first tap
+    const want = this.background === 'off' ? null : this.background;
+    if (this.bed?.id === want) return;
+    if (this.bed) {
+      const old = this.bed;
+      old.stopped = true;
+      clearTimeout(old.timer);
+      old.gain.gain.setTargetAtTime(0, ctx.currentTime, SWITCH / 3);
+      setTimeout(() => old.gain.disconnect(), SWITCH * 2000);
+      this.bed = null;
+    }
+    if (!want) return;
+    const bg: Background = backgrounds[want];
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    gain.gain.setTargetAtTime(bg.volume, ctx.currentTime, SWITCH / 3);
+    gain.connect(this.master);
+    const bed = { id: want, gain, timer: 0, extraAt: ctx.currentTime + (bg.extra?.first ?? 0), stopped: false };
+    this.bed = bed;
+    void this.buffer(bg.key).then((buf) => {
+      if (!buf || bed.stopped) return;
+      let next = ctx.currentTime + 0.05;
+      // Audio time stands still while the game is in the background, so this only ever looks a few seconds ahead.
+      const tick = () => {
+        if (next < ctx.currentTime + 4) {
+          this.pass(bg, buf, gain, next);
+          next += bg.every;
+        }
+        if (bg.extra && ctx.currentTime >= bed.extraAt) {
+          const [least, most] = bg.extra.between;
+          bed.extraAt = ctx.currentTime + least + Math.random() * (most - least);
+          const noise = bg.extra;
+          void this.buffer(noise.key).then((b) => b && !bed.stopped && this.pass({ every: Infinity, fade: 0 }, b, gain, ctx.currentTime, noise.volume));
+        }
+        bed.timer = window.setTimeout(tick, 1000);
+      };
+      tick();
+    });
+  }
+
+  /** Plays a background's file once through, from `at`, fading in and out over the passes either side. */
+  private pass({ every, fade }: Pick<Background, 'every' | 'fade'>, buf: AudioBuffer, to: GainNode, at: number, volume = 1): void {
+    const ctx = this.ctx!;
+    const src = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    src.buffer = buf;
+    gain.gain.value = volume;
+    if (fade) {
+      gain.gain.setValueAtTime(0, at);
+      gain.gain.linearRampToValueAtTime(volume, at + fade);
+      gain.gain.setValueAtTime(volume, at + every);
+      gain.gain.linearRampToValueAtTime(0, at + every + fade);
+    }
+    src.connect(gain).connect(to);
+    src.onended = () => gain.disconnect();
+    src.start(at);
   }
 
   setMuted(m: boolean): void {

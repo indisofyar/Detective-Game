@@ -23,7 +23,7 @@ import { chapterColumns } from './ui/chapters';
 import { h } from './ui/dom';
 import { eraseWarning } from './ui/erase-warning';
 import { Game } from './ui/game';
-import { MUTED_KEY, sound } from './ui/sound';
+import { BACKGROUND_KEY, MUTED_KEY, sound } from './ui/sound';
 import { fitView, pageSize, view } from './ui/view';
 
 const params = new URLSearchParams(location.search);
@@ -155,8 +155,8 @@ function startScene(id: string) {
 }
 
 async function boot() {
-  await restore([SAVE_KEY, MUTED_KEY]);
-  sound.loadMuted();
+  await restore([SAVE_KEY, MUTED_KEY, BACKGROUND_KEY]);
+  sound.loadSettings();
   sound.preload();
   const fill = h('div', { class: 'loader-fill' });
   const label = h('div', { class: 'loader-label' }, 'Sketching the mall…');

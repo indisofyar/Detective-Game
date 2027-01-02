@@ -1,4 +1,4 @@
-import type { SoundKey } from '../content/sounds';
+import type { BackgroundId, SoundKey } from '../content/sounds';
 
 // Content types. Everything the player sees (scenes, lines, clues, puzzles)
 // is plain data written against these types in src/content/.
@@ -174,6 +174,8 @@ export interface Scene {
   background: ArtKey;
   /** Optional override of the background once a condition holds. */
   backgroundWhen?: { when: Condition; art: ArtKey }[];
+  /** Background noise and music the player can switch between here (sounds.ts). The first plays until they pick. */
+  ambience?: readonly BackgroundId[];
   /** World width in px (the height is always 720). */
   width: number;
   /** The walkable floor band: Tabby's feet stay between these y values. */

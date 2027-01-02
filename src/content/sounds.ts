@@ -50,6 +50,18 @@ export const sounds = {
   // Cliffhanger
   'blackout': 'sfx/blackout.mp3',
   'neon': 'sfx/neon-flicker.mp3',
+  // Owlgilvy. ElevenLabs takes the user picked, cut and levelled by make-game-files.sh
+  // in the Claude project's shared files (sounds/elevenlabs/office/).
+  'office.camera-pickup': 'sfx/office/camera-pickup.mp3',
+  'office.camera-wind': 'sfx/office/camera-wind.mp3', // winding the film on, then one click
+  'office.calendar': 'sfx/office/calendar-page.mp3',
+  'office.lanyard': 'sfx/office/lanyard.mp3',
+  'office.book': 'sfx/office/book-pull.mp3',
+  'office.door': 'sfx/office/office-door.mp3', // creaks open, shuts 2.6 s in
+  'office.photocopier': 'sfx/office/photocopier.mp3', // wakes up by itself now and then
+  'bg.open-window': 'sfx/office/bg-open-window.mp3',
+  'bg.winding-down': 'sfx/office/bg-winding-down.mp3',
+  'bg.clue-walk': 'sfx/office/bg-clue-walk.mp3',
   // Spoken lines (voices.ts decides which line gets which)
   'tabby.happy-l1': 'sfx/voices/tabby/happy-l1.mp3',
   'tabby.happy-l2': 'sfx/voices/tabby/happy-l2.mp3',
@@ -90,6 +102,34 @@ export const sounds = {
 } as const;
 
 export type SoundKey = keyof typeof sounds;
+
+/**
+ * Something to play under a room for as long as she's in it. The player picks
+ * one in the pause menu. Each pass of the file starts `every` seconds after the
+ * last one, over the end of it, so there's no gap. `fade` is how long the two
+ * take to cross over: 0 for music, which has to come in on the beat.
+ */
+export interface Background {
+  name: string;
+  key: SoundKey;
+  volume: number;
+  every: number;
+  fade: number;
+  /** Seconds between odd noises on top, or none. */
+  extra?: { key: SoundKey; volume: number; first: number; between: [number, number] };
+}
+
+const photocopier: Background['extra'] = { key: 'office.photocopier', volume: 0.5, first: 25, between: [70, 120] };
+
+export const backgrounds = {
+  'open-window': { name: 'Open window', key: 'bg.open-window', volume: 0.45, every: 17.9, fade: 1.5, extra: photocopier },
+  // This one has a photocopier of its own.
+  'winding-down': { name: 'Office noises', key: 'bg.winding-down', volume: 0.45, every: 17.9, fade: 1.5 },
+  // Eight bars at 85 bpm.
+  'clue-walk': { name: 'Jazz', key: 'bg.clue-walk', volume: 0.45, every: 32 * 60 / 85, fade: 0, extra: photocopier },
+} as const satisfies Record<string, Background>;
+
+export type BackgroundId = keyof typeof backgrounds;
 
 /** Which speaker's lines get text blips, in rooms that aren't voiced yet (voices.ts). */
 export const voices: Record<string, SoundKey> = {

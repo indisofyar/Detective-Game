@@ -72,7 +72,7 @@ def galleon():
     size = 262 * k
     big = art.resize((size, size), Image.LANCZOS).rotate(-4, Image.BICUBIC, center=(0, 0))
     sheet = Image.new('RGB', mask.size, '#cdc58a')
-    sheet.paste(big, (18 * k, -13 * k))
+    sheet.paste(big, (18 * k, 0 * k))
     # Round the canvas: darker where it rolls away along the top, and in the hull's shadow.
     shade = Image.new('L', mask.size, 0)
     d = ImageDraw.Draw(shade)

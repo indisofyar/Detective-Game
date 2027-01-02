@@ -5,7 +5,7 @@ import type { SoundKey } from './sounds';
 // Claude project's shared files (sounds/elevenlabs/). Each line names its own
 // clip (Line.voice). Tabby is silent in voiced rooms until she has a voice that suits her.
 
-/** The rooms that are voiced so far. Everywhere else still uses the old blips. */
+/** The rooms that are voiced so far. Nobody makes a sound anywhere else. */
 export const VOICED_SCENES: readonly string[] = ['owlgilvy', 'trattoria'];
 
 /** The clip for a line, or null if it has none. */

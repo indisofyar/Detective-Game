@@ -53,7 +53,7 @@ class Sound {
   preload(): void {
     for (const key of Object.keys(sounds) as SoundKey[]) {
       if (!this.raw.has(key)) {
-        this.raw.set(key, fetch(soundUrl(key)).then((r) => (r.ok ? r.arrayBuffer() : null), () => null));
+        this.raw.set(key, fetch(soundUrl(key)!).then((r) => (r.ok ? r.arrayBuffer() : null), () => null));
       }
     }
   }
@@ -92,6 +92,7 @@ class Sound {
 
   /** Plays a sound once. The returned function stops it early (with a short fade). */
   play(key: SoundKey, volume = 1): () => void {
+    if (!soundUrl(key)) return () => {}; // no sound picked for this moment yet
     let stop = () => {};
     let stopped = false;
     const ctx = this.context();

@@ -4,8 +4,7 @@ import { deductions } from '../content/deductions';
 import { photoById, photos } from '../content/photos';
 import { quests } from '../content/quests';
 import { scenes } from '../content/scenes';
-import { voices } from '../content/sounds';
-import { VOICED_SCENES, voiceFor } from '../content/voices';
+import { voiceFor } from '../content/voices';
 import { wordById } from '../content/words';
 import { check, clearSave, giveWords, hasWordsFor, load, openQuests, photoSentenceId, questDone, save, setFlag, takePhoto, type GameState } from '../engine/state';
 import type { Action, CharacterPlacement, Deduction, Effect, Exit, Hotspot, Line, Quest, RoomMood, Scene, SceneEvent, Signpost } from '../engine/types';
@@ -264,14 +263,11 @@ export class Game {
       this.sayEl.classList.toggle('narrator', !ch);
       this.sayEl.classList.toggle('from-right', line.who === 'tabby');
       if (line.sfx) sound.play(line.sfx);
-      const spoken = VOICED_SCENES.includes(this.state.scene);
-      const voice = spoken ? voiceFor(line) : voices[line.who];
-      const stopVoice = voice && !reducedMotion() ? sound.play(voice, spoken ? 0.8 : 0.55) : null;
+      const voice = voiceFor(line);
+      const stopVoice = voice && !reducedMotion() ? sound.play(voice, 0.8) : null;
       await this.typewrite(textEl, line.text);
-      // Blips stop with the typing. Spoken lines finish, unless the player moves on first.
-      if (!spoken) stopVoice?.();
       await nextTap(this.stage);
-      if (spoken) stopVoice?.();
+      stopVoice?.(); // a spoken line finishes, unless the player moves on first
     }
     this.sayEl.hidden = true;
     this.room.captioned = false;

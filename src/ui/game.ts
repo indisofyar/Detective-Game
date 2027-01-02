@@ -198,7 +198,6 @@ export class Game {
     for (const d of deductions) {
       if (!this.seenCases.has(d.id) && check(this.state, d.when)) {
         this.seenCases.add(d.id);
-        if (!fresh.length) sound.play('word.new');
         this.toast('New case page', [d.title]);
         this.notebookUnseen = true;
         this.notebook.openAt('cases');
@@ -210,17 +209,16 @@ export class Game {
   /** Notes which quests have started, moved on or finished since the last time, and says so. */
   private syncQuests(announce = true): void {
     const { state } = this;
-    const news = (flag: string, title: string, text: string, sfx?: 'word.new') => {
+    const news = (flag: string, title: string, text: string) => {
       if (state.flags.includes(flag)) return;
       setFlag(state, flag);
       if (!announce) return;
-      if (sfx) sound.play(sfx);
       this.toast(title, [text], 'quest');
     };
     for (const q of quests) {
       if (!check(state, q.start)) continue;
       const done = questDone(state, q);
-      if (!done) news(`quest:${q.id}`, 'New quest', q.title, 'word.new');
+      if (!done) news(`quest:${q.id}`, 'New quest', q.title);
       if (state.flags.includes(`quest:${q.id}`) || !announce) {
         for (const step of q.steps ?? []) if (!step.nudge && !done && check(state, step.done)) news(`quest:${q.id}:${step.label}`, 'Done', step.label);
       }

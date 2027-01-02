@@ -109,6 +109,7 @@ const photocopier: Background['extra'] = { key: 'office.photocopier', volume: 0.
 export const levels: Partial<Record<SoundKey, number>> = {
   'office.book': 0.95,
   'office.calendar': 0.82,
+  'word.new': 0.5,
 };
 
 const openWindow: Layer = { key: 'bg.open-window', volume: 0.45, every: 17.9, fade: 1.5 };
